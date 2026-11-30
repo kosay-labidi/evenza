@@ -37,18 +37,11 @@
     document.querySelectorAll(".user-menu[open]").forEach(d => { d.removeAttribute("open"); d.querySelector("summary").focus(); });
   });
 
-  // ---------- menu : fond crème après 60 px, se cache en descendant, revient en remontant ----------
+  // ---------- menu : transparent en haut de page, fond crème flouté dès 40 px de défilement ----------
   const nav = document.getElementById("nav");
   if (nav) {
-    let y0 = scrollY, attente = false;
-    const maj = () => {
-      attente = false;
-      const y = scrollY, ouvert = document.querySelector(".nav-links.open, .user-menu[open]");
-      nav.classList.toggle("scrolled", y > 60);
-      if (!ouvert && y > 480 && y > y0 + 6) nav.classList.add("hide");
-      if (y < y0 - 6 || y < 480) nav.classList.remove("hide");
-      y0 = y;
-    };
+    let attente = false;
+    const maj = () => { attente = false; nav.classList.toggle("scrolled", scrollY > 40); };
     addEventListener("scroll", () => { if (!attente) { attente = true; requestAnimationFrame(maj); } }, { passive: true });
     maj();
   }

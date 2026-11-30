@@ -1,0 +1,2 @@
+{# Photo de profil ronde (40 px, liseré or) ou initiales sur fond sable. data-avatar : cible du vol du Polaroid de bienvenue. #}
+<span class="avatar-profil" data-avatar>{% if user.photo %}<img src="{{ user.photo.url }}" alt="" width="40" height="40">{% else %}<span aria-hidden="true">{% if user.first_name %}{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}{% else %}{{ user.username|first|upper }}{% endif %}</span>{% endif %}</span>

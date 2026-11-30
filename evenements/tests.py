@@ -50,11 +50,17 @@ class EvenementTests(TestCase):
     def test_gerer_depuis_mes_evenements_ouvre_le_bon_programme(self):
         self.client.force_login(self.org)
         response = self.client.get(reverse("evenements:mes_evenements"))
-        self.assertContains(response, f'href="{self.e.get_absolute_url()}">Gérer')
+        gestion_url = reverse("evenements:gestion", args=[self.e.pk])
+        self.assertContains(response, f'href="{gestion_url}">Gérer')
         self.assertNotContains(response, f'{self.e.get_absolute_url()}?sans_programmes=1')
+        gestion = self.client.get(gestion_url)
+        self.assertEqual(gestion.context["object"].pk, self.e.pk)
+        self.assertContains(gestion, 'id="programme-timeline"')
+        self.assertContains(gestion, 'id="programme-create"')        # édition du programme : sur la page de gestion
         detail = self.client.get(self.e.get_absolute_url())
-        self.assertEqual(detail.context["object"].pk, self.e.pk)
-        self.assertContains(detail, 'id="programme-timeline"')
+        self.assertContains(detail, 'id="programme-timeline"')       # frise en lecture seule
+        self.assertNotContains(detail, 'id="programme-create"')
+        self.assertNotContains(detail, reverse("evenements:modifier", args=[self.e.pk]))
 
     def test_menu_accueil_sans_programmes_conserve_les_autres_modules(self):
         self.client.force_login(self.org)
@@ -181,3 +187,39 @@ class ScenePageTests(EvenementTests):
     def test_participant_refuse(self):
         self.client.login(username="part", password="Test12345!")
         self.assertNotEqual(self.client.get(reverse("evenements:mes_evenements")).status_code, 200)
+
+
+class GalerieEtGestionTests(TestCase):
+    """Page détail « galerie fixe » : photos différentes par événement, outils déplacés sur la page de gestion."""
+    def setUp(self):
+        self.org = Utilisateur.objects.create_user("orgG", password="Test12345!", role="ORGANISATEUR")
+        self.autre = Utilisateur.objects.create_user("partG", password="Test12345!", role="PARTICIPANT")
+        cat = Categorie.objects.create(nom="Mariage")
+        lieu = Lieu.objects.create(nom="Villa", adresse="Rue 1", ville="Tunis", capacite=500)
+        d = timezone.now() + timedelta(days=5)
+        self.e1, self.e2 = [Evenement.objects.create(titre=f"Mariage {i}", categorie=cat, lieu=lieu, organisateur=self.org,
+                                                     date_debut=d, date_fin=d + timedelta(hours=3), capacite=100,
+                                                     statut=Evenement.Statut.PUBLIE) for i in (1, 2)]
+
+    def test_images_differentes_et_galerie_sans_doublon(self):
+        self.assertNotEqual(self.e1.image_url, self.e2.image_url)
+        self.assertIn("/img/accueil/", self.e1.image_url)
+        self.assertEqual(self.e1.galerie[0], self.e1.image_url)
+        self.assertEqual(len(self.e1.galerie), len(set(self.e1.galerie)))
+        self.assertEqual(len(self.e1.galerie), 3)
+
+    def test_gestion_reservee_a_l_organisateur(self):
+        url = reverse("evenements:gestion", args=[self.e1.pk])
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(self.autre)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.org)
+        self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_detail_sans_outils_organisateur(self):
+        self.client.force_login(self.org)
+        r = self.client.get(self.e1.get_absolute_url())
+        for url in (reverse("evenements:modifier", args=[self.e1.pk]), reverse("participants:checkin", args=[self.e1.pk]),
+                    reverse("evenements:annuler", args=[self.e1.pk])):
+            self.assertNotContains(r, url)
+        self.assertContains(r, 'id="ed-thumbs"')

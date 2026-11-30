@@ -7,8 +7,10 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
 from django.db import IntegrityError, OperationalError, connection, transaction
-from django.db.models import Count
-from django.http import HttpResponseRedirect, QueryDict
+from django.db.models import Count, Q
+from django.core.cache import cache
+from django.http import HttpResponseRedirect, JsonResponse, QueryDict
+from django.views.decorators.http import require_POST
 from django.shortcuts import redirect
 from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, TemplateView, UpdateView
@@ -110,8 +112,11 @@ class ConnexionView(auth_views.LoginView):
         reinitialiser_echecs(self.request, self.request.POST.get("username"))
         if not self.request.POST.get("remember"):
             self.request.session.set_expiry(0)          # session fermée avec le navigateur
-        messages.success(self.request, f"Bonjour {form.get_user().first_name or form.get_user().username} !")
-        return super().form_valid(form)
+        reponse = super().form_valid(form)   # login() a eu lieu : la session appartient maintenant à l'utilisateur
+        # animation de bienvenue (Polaroid) sur la page d'arrivée, une seule fois — jamais avant la connexion ;
+        # elle remplace l'ancien message « Bonjour … ! »
+        self.request.session["bienvenue"] = True
+        return reponse
 
 
 class InscriptionCompteView(CreateView):
@@ -601,3 +606,63 @@ class UtilisateurDeleteView(GestionCompteMixin, SuppressionMixin, DeleteView):
         except OperationalError:
             messages.error(self.request, MSG_OPERATION_CONCURRENTE)
             return redirect("utilisateurs:utilisateur_detail", pk=self.object.pk)
+
+
+# ---------------------------------------------------------------- aperçu de la photo sur la page de connexion
+# RISQUE ASSUMÉ (choix du projet) : cette vue, appelable SANS être connecté, renvoie la photo de profil associée
+# à un identifiant (nom d'utilisateur ou e-mail). Toute personne qui connaît un identifiant peut donc voir la photo,
+# et la réponse révèle si un compte existe. Atténuation : POST + CSRF, 20 demandes par minute et par adresse IP,
+# vignette réduite (400 px) au lieu de la photo d'origine, pas de mise en cache par le navigateur.
+APERCU_MAX_PAR_MINUTE = 20
+
+
+def _initiales(u):
+    if u.first_name:
+        return (u.first_name[:1] + (u.last_name[:1] or u.first_name[1:2])).upper()
+    return u.username[:2].upper()
+
+
+def _vignette(photo, taille=400):
+    """URL d'une copie réduite de la photo (taille max en px), créée une fois ; sinon l'URL d'origine."""
+    from io import BytesIO
+    from pathlib import PurePosixPath
+    from django.core.files.base import ContentFile
+    from django.core.files.storage import default_storage
+    from PIL import Image, ImageOps
+    try:
+        nom = f"utilisateurs/apercus/{PurePosixPath(photo.name).stem}_{taille}.jpg"
+        if not default_storage.exists(nom):
+            with photo.open("rb") as f:
+                im = ImageOps.exif_transpose(Image.open(f))
+                im.thumbnail((taille, taille))
+                tampon = BytesIO(); im.convert("RGB").save(tampon, "JPEG", quality=82, optimize=True)
+            default_storage.save(nom, ContentFile(tampon.getvalue()))
+        return default_storage.url(nom)
+    except Exception:   # fichier manquant, format illisible… : on renvoie la photo telle quelle
+        logger.warning("Vignette d'aperçu impossible pour %s", photo.name, exc_info=True)
+        return photo.url
+
+
+@require_POST
+def apercu_photo(request):
+    """Page de connexion : photo (ou initiales) du compte correspondant à l'identifiant saisi. Voir RISQUE ASSUMÉ ci-dessus."""
+    vide = JsonResponse({"photo": None, "initiales": None})
+    vide["Cache-Control"] = "no-store"
+    ip = request.META.get("REMOTE_ADDR") or "inconnue"
+    cle = f"evenza:apercu_photo:{ip}"
+    if cache.get(cle, 0) >= APERCU_MAX_PAR_MINUTE:
+        return vide
+    if not cache.add(cle, 1, 60):          # fenêtre d'une minute ouverte à la première demande
+        try:
+            cache.incr(cle)
+        except ValueError:                  # la clé vient d'expirer
+            cache.set(cle, 1, 60)
+    identifiant = (request.POST.get("identifiant") or "").strip()
+    if not identifiant:
+        return vide
+    u = Utilisateur.objects.filter(is_active=True).filter(Q(username__iexact=identifiant) | Q(email__iexact=identifiant)).first()
+    if u is None:
+        return vide
+    reponse = JsonResponse({"photo": _vignette(u.photo) if u.photo else None, "initiales": _initiales(u)})
+    reponse["Cache-Control"] = "no-store"
+    return reponse

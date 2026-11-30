@@ -3,14 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#292128">
+  <meta name="theme-color" content="#38302C">
   <title>{% block title %}Évenza{% endblock %} · Évenza</title>
   <script>document.documentElement.classList.remove('no-js')</script>
-  <link rel="icon" href="{% static 'img/favicon.svg' %}?v=ev2" type="image/svg+xml">
-  <link rel="preload" href="{% static 'fonts/CormorantGaramond.woff2' %}" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="{% static 'fonts/Inter.woff2' %}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <link rel="icon" href="{% static 'img/favicon.png' %}?v=ev3" type="image/png" sizes="64x64">
+  <link rel="icon" href="{% static 'img/favicon.ico' %}?v=ev3" sizes="any">
+  <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}?v=ev3">
+  <link rel="preload" href="{% static 'fonts/Manrope.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&display=swap">
+  <link rel="stylesheet" href="{% static 'css/fonts.css' %}?v=5">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=12">
+  <link rel="stylesheet" href="{% static 'css/boutons.css' %}?v=2">
   {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -24,8 +29,10 @@
   </main>
   {% endblock %}
   {% block footer %}{% include "partials/footer.html" %}{% endblock %}
-  <script src="{% static 'js/main.js' %}"></script>
-  <script src="{% static 'js/motion.js' %}"></script>
+  {% if bienvenue %}{% include "partials/bienvenue.html" %}{% endif %}
+  <script src="{% static 'js/main.js' %}?v=9"></script>
+  <script src="{% static 'js/motion.js' %}?v=5"></script>
+  <script src="{% static 'js/boutons.js' %}?v=3"></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

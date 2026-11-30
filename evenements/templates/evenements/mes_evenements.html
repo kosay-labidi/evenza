@@ -1,7 +1,7 @@
 {% extends "app_base.html" %}{% load static %}
 {% block title %}Mes événements{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'css/events-stage.css' %}">{% endblock %}
-{% block extra_js %}<script src="{% static 'js/events-stage.js' %}" defer></script>{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'css/events-stage.css' %}?v=5">{% endblock %}
+{% block extra_js %}<script src="{% static 'js/events-stage.js' %}?v=5" defer></script>{% endblock %}
 {% block content %}
 <section class="es" id="es" aria-label="Mes événements">
   <div class="es-bg es-bg-a" aria-hidden="true"></div><div class="es-bg es-bg-b" aria-hidden="true"></div>
@@ -42,7 +42,7 @@
     {% for e in object_list %}
     <article class="es-card" role="group" aria-roledescription="diapositive" data-i="{{ forloop.counter0 }}" data-st="{{ e.statut }}" data-img="{{ e.image_url }}"
        data-pk="{{ e.pk }}" data-archived="{% if e.pk in archives_ids %}1{% endif %}" data-title="{{ e.titre }}" data-sub="{{ e.date_debut|date:'j F' }} · {{ e.lieu.ville }}" data-start="{{ e.date_debut|date:'c' }}">
-      <a class="es-card-link" href="{{ e.get_absolute_url }}" aria-label="Sélectionner {{ e.titre }} ou ouvrir sa gestion">
+      <a class="es-card-link" href="{% url 'evenements:gestion' e.pk %}" aria-label="Sélectionner {{ e.titre }} ou ouvrir sa gestion">
        <span class="es-tilt"><span class="es-frame"><span class="es-mat"><span class="es-ph" style="background-image:url('{{ e.image_url }}')">
         <span class="es-chip">{{ e.categorie.nom }}</span>
         <span class="es-date"><b>{{ e.date_debut|date:"j" }}</b>{{ e.date_debut|date:"M" }}</span>
@@ -72,7 +72,8 @@
         <p class="es-meta">{{ e.lieu.nom }}, {{ e.lieu.ville }}</p>
         {% if e.statut == "PUBLIE" %}<div class="es-cd" data-cd aria-label="Compte à rebours"><div><b>0</b><small>jours</small></div><div><b>00</b><small>heures</small></div><div><b>00</b><small>min</small></div><div><b>00</b><small>sec</small></div></div>{% endif %}
         <div class="es-acts">
-          <a class="btn es-gold" href="{{ e.get_absolute_url }}">Gérer l'événement</a>
+          <a class="btn es-gold" href="{% url 'evenements:gestion' e.pk %}">Gérer</a>
+          <a class="btn es-ghost" href="{{ e.get_absolute_url }}">Page publique</a>
           <button type="button" class="btn es-ghost" data-open-apercu data-pk="{{ e.pk }}">Aperçu 3D</button>
           <a class="btn es-ghost" href="{% url 'participants:liste' e.pk %}">Participants ({{ e.inscrits_n }})</a>
           {% if e.statut == "PUBLIE" %}<a class="btn es-ghost" href="{% url 'participants:checkin' e.pk %}">Check-in</a>{% endif %}
@@ -100,7 +101,7 @@
         </div>
         <div class="es-pane" id="es-pane-{{ e.pk }}-prog" role="tabpanel" aria-labelledby="es-tab-{{ e.pk }}-prog" tabindex="0" data-pane="prog" hidden>
           {% with s=e.seances.all %}{% if s %}<ul class="es-tl">{% for x in s %}<li><time>{{ x.debut|date:"H:i" }} – {{ x.fin|date:"H:i" }}</time><div><b>{{ x.titre }}</b>{% if x.salle %}<small>{{ x.salle }}</small>{% endif %}</div></li>{% endfor %}</ul>
-          {% else %}<p class="es-none">Aucune séance. <a href="{{ e.get_absolute_url }}">Ajouter le programme</a></p>{% endif %}{% endwith %}
+          {% else %}<p class="es-none">Aucune séance. <a href="{% url 'evenements:gestion' e.pk %}">Ajouter le programme</a></p>{% endif %}{% endwith %}
         </div>
         <div class="es-pane" id="es-pane-{{ e.pk }}-tick" role="tabpanel" aria-labelledby="es-tab-{{ e.pk }}-tick" tabindex="0" data-pane="tick" hidden>
           {% with t=e.types_billet.all %}{% if t %}<div class="es-tk">{% for x in t %}<div class="es-tkr"><div><b>{{ x.nom }}</b><small>{% if x.prix %}{{ x.prix|floatformat:"-2" }} DT{% else %}Gratuit{% endif %}</small></div>

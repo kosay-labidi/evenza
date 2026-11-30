@@ -8,6 +8,7 @@ urlpatterns = [
     path("mes-evenements/", views.MesEvenementsView.as_view(), name="mes_evenements"),
     path("nouveau/", views.EvenementCreateView.as_view(), name="creer"),
     path("<int:pk>/", views.EvenementDetailView.as_view(), name="detail"),
+    path("<int:pk>/gerer/", views.EvenementGestionView.as_view(), name="gestion"),
     path("<int:pk>/modifier/", views.EvenementUpdateView.as_view(), name="modifier"),
     path("<int:pk>/supprimer/", views.EvenementDeleteView.as_view(), name="supprimer"),
     path("<int:pk>/publier/", views.ChangerStatutView.as_view(action="publier"), name="publier"),

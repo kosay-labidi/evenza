@@ -49,6 +49,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.evenza",
                 "core.context_processors.navigation",
+                "core.context_processors.bienvenue",
             ],
         },
     },

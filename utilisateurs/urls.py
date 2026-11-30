@@ -6,6 +6,7 @@ from . import views
 app_name = "utilisateurs"
 urlpatterns = [
     path("connexion/", views.ConnexionView.as_view(), name="login"),
+    path("connexion/apercu/", views.apercu_photo, name="apercu_photo"),
     path("deconnexion/", LogoutView.as_view(), name="logout"),
     path("inscription/", views.InscriptionCompteView.as_view(), name="register"),
     path("profil/", views.ProfilView.as_view(), name="profil"),

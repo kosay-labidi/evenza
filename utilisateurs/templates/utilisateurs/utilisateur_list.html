@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}{% load static %}{% block title %}Utilisateurs{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}">{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=5">{% endblock %}
 {% block banner %}{% include "partials/banner.html" with sur_titre="Comptes" titre="Utilisateurs" texte="Tous les comptes de la plateforme : participants, organisateurs, prestataires, clients et administrateurs." %}{% endblock %}
 {% block content %}
 <style>

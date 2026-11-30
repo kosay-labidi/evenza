@@ -1,10 +1,10 @@
 {% extends "app_base.html" %}{% load static %}{% block title %}{{ compte.username }}{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}">{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=5">{% endblock %}
 {% block banner %}
 {# ---- Identité ---- #}
 <section class="page-banner">
   <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
-  <span class="avatar" aria-hidden="true" style="width:88px;height:88px;font-size:32px;overflow:hidden;border:3px solid rgba(208,160,109,.55)">{% if compte.photo %}<img src="{{ compte.photo.url }}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">{% else %}{{ compte.initiales }}{% endif %}</span>
+  <span class="avatar" aria-hidden="true" style="width:88px;height:88px;font-size:32px;overflow:hidden;border:3px solid rgba(197,168,128,.55)">{% if compte.photo %}<img src="{{ compte.photo.url }}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">{% else %}{{ compte.initiales }}{% endif %}</span>
   <div><span class="eyebrow">{{ compte.get_role_display }}</span><h1>{{ compte.get_full_name|default:compte.username }}</h1>
     <p>@{{ compte.username }} · {% if compte.is_active %}<span class="badge confirmee">Actif</span>{% else %}<span class="badge annulee">Désactivé</span>{% endif %}
       {% if compte.is_superuser %}<span class="badge">Superutilisateur</span>{% endif %}{% if protege %} <span class="chip soft">Compte technique protégé</span>{% endif %}</p></div>

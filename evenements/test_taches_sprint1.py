@@ -121,7 +121,7 @@ class CreationEvenementTests(BaseEvenement):
 
 
 class ConsultationEvenementTests(BaseEvenement):
-    """US 2.2.3 — liste, détail, filtres, pagination."""
+    """US 2.2.3 — liste (chemin des événements), détail, filtres."""
 
     def test_liste_non_vide(self):
         self.creer("Concert visible", statut=Evenement.Statut.PUBLIE)
@@ -155,25 +155,55 @@ class ConsultationEvenementTests(BaseEvenement):
         self.assertNotContains(r, "Gala annulé")
         self.assertEqual(list(r.context["object_list"]), [cible])
 
-    def test_pagination_premiere_derniere_et_page_inexistante(self):
-        for i in range(1, 11):
-            self.creer(f"PageEvent {i:02d}", jours=i, statut=Evenement.Statut.PUBLIE)
-        premiere = self.client.get(reverse("evenements:liste"), {"page": 1})
-        self.assertEqual(premiere.status_code, 200)
-        self.assertContains(premiere, "PageEvent 01")
-        self.assertContains(premiere, "PageEvent 09")
-        self.assertNotContains(premiere, "PageEvent 10")
-        self.assertEqual(premiere.context["page_obj"].number, 1)
-
-        derniere = self.client.get(reverse("evenements:liste"), {"page": 2})
-        self.assertEqual(derniere.status_code, 200)
-        self.assertContains(derniere, "PageEvent 10")
-        self.assertNotContains(derniere, "PageEvent 01")
-        self.assertEqual(derniere.context["page_obj"].number, 2)
-        self.assertFalse(derniere.context["page_obj"].has_next())
-
+    def test_chemin_30_par_page_et_voir_plus_loin(self):
+        # agenda « chemin » : 30 événements par page, « Voir plus loin » vers la page suivante
+        for i in range(1, 33):
+            self.creer(f"PathEvent {i:02d}", jours=i, statut=Evenement.Statut.PUBLIE)
+        r = self.client.get(reverse("evenements:liste"))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.context["evenements"]), 30)
+        self.assertEqual(r.context["total"], 32)
+        self.assertContains(r, "<b>32</b> événements vous attendent")
+        self.assertContains(r, "PathEvent 30")
+        self.assertNotContains(r, "PathEvent 31")
+        self.assertContains(r, "Voir plus loin")
+        self.assertNotContains(r, "Et la suite vous appartient")
+        suite = self.client.get(r.context["page_suivante"])
+        self.assertContains(suite, "PathEvent 32")
+        self.assertContains(suite, "Et la suite vous appartient")
         self.assertEqual(self.client.get(reverse("evenements:liste"), {"page": 99}).status_code, 404)
-        self.assertEqual(self.client.get(reverse("evenements:liste"), {"page": "abc"}).status_code, 404)
+        # un seul « À la une » sur la page
+        self.assertContains(r, "À la une</span>", count=1)
+
+    def test_evenements_passes_absents_du_chemin(self):
+        self.creer("Déjà passé", jours=-3, statut=Evenement.Statut.PUBLIE)
+        self.creer("Bientôt", jours=3, statut=Evenement.Statut.PUBLIE)
+        r = self.client.get(reverse("evenements:liste"))
+        self.assertContains(r, "Bientôt")
+        self.assertNotContains(r, "Déjà passé")
+
+    def test_filtres_categorie_ville_prix_recherche_combines(self):
+        from participants.models import TypeBillet
+        jazz_s = self.creer("Jazz Sousse", lieu=self.autre_lieu, statut=Evenement.Statut.PUBLIE, prix=50)
+        self.creer("Jazz Tunis", statut=Evenement.Statut.PUBLIE, prix=50)
+        self.creer("Jazz Sousse luxe", lieu=self.autre_lieu, statut=Evenement.Statut.PUBLIE, prix=300)
+        libre = self.creer("Jazz Sousse libre", lieu=self.autre_lieu, statut=Evenement.Statut.PUBLIE, prix=40)
+        TypeBillet.objects.create(evenement=libre, nom="Invitation", prix=0)   # le billet le moins cher compte
+        self.creer("Gala Sousse", lieu=self.autre_lieu, categorie=self.autre_cat, statut=Evenement.Statut.PUBLIE, prix=0)
+        url = reverse("evenements:liste")
+        r = self.client.get(url, {"q": "jazz", "ville": "Sousse", "categorie": self.cat.pk, "prix_max": "100"})
+        self.assertEqual([e.titre for e in r.context["evenements"]], ["Jazz Sousse", "Jazz Sousse libre"])
+        self.assertContains(r, "<b>2</b> événements vous attendent")
+        # les vignettes gardent les autres filtres
+        self.assertContains(r, "prix_max=100")
+        self.assertContains(r, "ville=Sousse")
+        gratuits = self.client.get(url, {"prix": "0", "ville": "Sousse"})
+        self.assertEqual({e.titre for e in gratuits.context["evenements"]}, {"Jazz Sousse libre", "Gala Sousse"})
+        self.assertNotIn(jazz_s, gratuits.context["evenements"])
+        vide = self.client.get(url, {"q": "introuvable"})
+        self.assertContains(vide, "Aucun événement sur ce chemin")
+        self.assertContains(vide, "Réinitialiser les filtres")
+        self.assertContains(vide, "<b>0</b> événement vous attend")
 
     def test_detail_existant_et_inexistant(self):
         e = self.creer("Détail public", statut=Evenement.Statut.PUBLIE)

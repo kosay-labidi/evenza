@@ -1,15 +1,68 @@
-{% extends "auth_base.html" %}{% block title %}Connexion{% endblock %}
-{% block card %}
-<div class="auth-head"><span class="eyebrow">Espace membre</span><h1>Bon retour !</h1><p class="muted">Connectez-vous pour gérer vos événements et vos billets.</p></div>
-<form method="post" class="aform" novalidate>{% csrf_token %}
-  {% if bloque %}<div class="msg error" role="alert">Trop de tentatives de connexion. Réessayez dans {{ duree_blocage }} minutes ou utilisez « Mot de passe oublié ».</div>
-  {% elif form.non_field_errors %}<div class="msg error" role="alert">Identifiant ou mot de passe incorrect. Vérifiez les majuscules.</div>{% endif %}
-  {% include "partials/auth_field.html" with field=form.username label="Nom d'utilisateur ou e-mail" %}
-  {% include "partials/auth_field.html" with field=form.password eye=1 %}
-  <div class="arow"><label class="check"><input type="checkbox" name="remember" {% if request.POST.remember %}checked{% endif %}> Se souvenir de moi</label>
-    <a href="{% url 'utilisateurs:password_reset' %}">Mot de passe oublié ?</a></div>
-  <input type="hidden" name="next" value="{{ next }}">
-  <button class="btn primary full" type="submit">Se connecter</button>
-</form>
-<p class="auth-alt">Pas encore de compte ? <a href="{% url 'utilisateurs:register' %}">Créer un compte</a></p>
+{% extends "base_minimal.html" %}{% load static %}
+{% comment %}
+  Connexion « Polaroid » (d'après docs/maquette-connexion.html). Page autonome : ni barre de navigation ni pied de page.
+  La logique Django ne change pas : AuthenticationForm (username / password), « Se souvenir de moi » (remember),
+  next, blocage temporaire (bloque, duree_blocage). Animations : static/js/connexion.js ; styles : static/css/connexion.css.
+  Le Polaroid affiche la photo (ou les initiales) du compte saisi via utilisateurs:apercu_photo — voir le RISQUE ASSUMÉ dans views.py.
+{% endcomment %}
+{% block title %}Connexion{% endblock %}
+{% block body_class %}cx{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/connexion.css' %}?v=5">
 {% endblock %}
+
+{% block body %}
+<div class="cx-page{% if form.errors or bloque %} cx-erreur{% endif %}" id="cx-page">
+  <div class="cx-left">
+    <div class="cx-top">
+      <span class="cx-brand"><img src="{% static 'img/logo-evenza.png' %}" alt="" width="42" height="38">ÉVENZA</span>
+      <a class="cx-back" href="{% url 'core:home' %}">← Retour au site</a>
+    </div>
+
+    <main class="cx-mid" id="contenu">
+      <p class="cx-kick">Espace membre</p>
+      <h1>Un souvenir <span class="cx-it">se révèle</span></h1>
+      <p class="cx-lead">Connectez-vous : votre photo se développe à chaque lettre du mot de passe.</p>
+      {% for m in messages %}<p class="cx-msg cx-msg--{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+
+      <form method="post" id="cx-form" novalidate data-apercu="{% url 'utilisateurs:apercu_photo' %}">{% csrf_token %}
+        <div class="cx-fld{% if form.username.errors %} has-error{% endif %}">
+          <label for="{{ form.username.id_for_label }}">Nom d'utilisateur ou e-mail</label>
+          <div class="cx-in">{{ form.username }}<i aria-hidden="true"></i></div>
+          {% for e in form.username.errors %}<small class="cx-ferr">{{ e }}</small>{% endfor %}
+        </div>
+        <div class="cx-fld{% if form.password.errors %} has-error{% endif %}">
+          <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+          <div class="cx-in">{{ form.password }}<i aria-hidden="true"></i>
+            <button type="button" class="cx-eye" data-eye="{{ form.password.id_for_label }}" aria-pressed="false">Afficher</button></div>
+          {% for e in form.password.errors %}<small class="cx-ferr">{{ e }}</small>{% endfor %}
+        </div>
+        <div class="cx-row">
+          <label><input type="checkbox" name="remember" {% if request.POST.remember %}checked{% endif %}> Se souvenir de moi</label>
+          <a href="{% url 'utilisateurs:password_reset' %}">Mot de passe oublié ?</a>
+        </div>
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="cx-go" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l1.5-2h5L16 6"/></svg>Se connecter</button>
+        <p class="cx-err" id="cx-err" role="alert">{% if bloque %}Trop de tentatives de connexion. Réessayez dans {{ duree_blocage }} minutes ou utilisez « Mot de passe oublié ».{% elif form.non_field_errors %}Identifiant ou mot de passe incorrect. Vérifiez les majuscules.{% endif %}</p>
+      </form>
+      <p class="cx-new">Pas encore de compte ? <a href="{% url 'utilisateurs:register' %}">Créer un compte</a></p>
+    </main>
+
+    <div class="cx-foot"><span>© {% now "Y" %} Évenza</span></div>
+  </div>
+
+  <div class="cx-right" aria-hidden="true"></div>
+  <div class="cx-stage" aria-hidden="true">
+    <span class="cx-stack cx-s1"></span><span class="cx-stack cx-s2"></span>
+    <div class="cx-pol" id="cx-pol">
+      <span class="cx-tape"></span>
+      <div class="cx-ph" id="cx-ph" data-mode="vide"><img id="cx-photo" alt="" width="400" height="400" hidden><span class="cx-init" id="cx-init" hidden></span></div>
+      <div class="cx-cap"><span class="cx-nm" id="cx-nm"></span><span class="cx-dt" id="cx-dt"></span></div>
+    </div>
+  </div>
+  <p class="cx-quote" aria-hidden="true">Des instants précieux, des souvenirs éternels<small>Évenza</small></p>
+</div>
+<div class="cx-flash" id="cx-flash" aria-hidden="true"></div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/connexion.js' %}?v=2"></script>{% endblock %}
