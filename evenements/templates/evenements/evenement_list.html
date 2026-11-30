@@ -1,20 +1,103 @@
-{% extends "base.html" %}{% load static %}{% block title %}Événements{% endblock %}
-{% block body_class %}has-hero{% endblock %}
-{% block banner %}{% static 'img/home/festival.jpg' as photo %}{% include "partials/banner.html" with image=photo sur_titre="L'agenda" titre="Événements à venir" texte="Concerts, mariages, conférences, galas et festivals en Tunisie, réservés en quelques minutes." %}{% endblock %}
+{% extends "base.html" %}{% load static %}
+{% comment %} Agenda public — « chemin doré en S » (maquette-chemin.html).
+  Toutes les classes propres à cette page commencent par « ch- » et toutes les règles de chemin.css par « .chemin » :
+  aucune ne touche les boutons du site (boutons.js découpe leurs lettres en <span class="ch">, d'où le préfixe).
+  Les boutons utilisent les classes communes (.btn dark / ghost / sm) et gardent l'effet calligraphie.
+  Les cartes sont rendues ici ; static/js/chemin.js trace le SVG et anime. Sans JavaScript, tout reste visible :
+  les états « non développés » n'existent que sous .chemin.ch-js. {% endcomment %}
+{% block title %}L'agenda{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/chemin.css' %}?v=2">{% endblock %}
 {% block content %}
-<form class="filters" method="get" role="search">
-  <input type="search" name="q" value="{{ q }}" placeholder="Titre, mot-clé…" aria-label="Mot-clé">
-  <select name="categorie" aria-label="Catégorie"><option value="">Toutes les catégories</option>{% for c in categories %}<option value="{{ c.pk }}" {% if request.GET.categorie == c.pk|stringformat:"s" %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
-  <select name="ville" aria-label="Ville"><option value="">Toute la Tunisie</option>{% for v in villes %}<option {% if request.GET.ville == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
-  <select name="statut" aria-label="Statut">
-    <option value="">Publiés</option>
-    <option value="PUBLIE" {% if statut == "PUBLIE" %}selected{% endif %}>Publiés</option>
-    <option value="ANNULE" {% if statut == "ANNULE" %}selected{% endif %}>Annulés</option>
-    <option value="TERMINE" {% if statut == "TERMINE" %}selected{% endif %}>Terminés</option>
-  </select>
-  <input type="date" name="date" value="{{ request.GET.date }}" aria-label="À partir du">
-  <button class="btn primary sm">Rechercher</button>
-</form>
-<div class="grid grid-3">{% for e in object_list %}{% include "evenements/_carte.html" %}{% empty %}<p class="muted">Aucun événement ne correspond à cette recherche.</p>{% endfor %}</div>
-{% include "partials/pagination.html" %}
+<div class="chemin" id="chemin">
+  <script>document.getElementById("chemin").classList.add("ch-js")</script>
+  <header class="ch-intro">
+    <p class="ch-kick">L'agenda Évenza</p>
+    <h1 class="ch-h1">Le <span class="ch-it">chemin</span> des événements</h1>
+    <p class="ch-compteur"><b>{{ total }}</b> {% if total > 1 %}événements vous attendent{% else %}événement vous attend{% endif %}</p>
+
+    <nav class="ch-univers" aria-label="Univers">
+      <ul class="ch-vignettes">
+        {% for u in univers %}<li><a class="ch-vignette{% if u.active %} ch-actif{% endif %}" href="{{ u.url }}"{% if u.active %} aria-current="true"{% endif %}>
+          <span class="ch-vignette-ph">{% if u.image %}<img src="{{ u.image }}" alt="" loading="lazy" decoding="async" width="72" height="72">{% else %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1c.7 6 3.2 9 9 10-5.8 1-8.3 4-9 10-.7-6-3.2-9-9-10 5.8-1 8.3-4 9-10z"/></svg>{% endif %}</span>
+          <span class="ch-vignette-nom">{{ u.nom }}</span>
+        </a></li>{% endfor %}
+      </ul>
+    </nav>
+  </header>
+
+  {% if evenements %}
+  {% if page_precedente %}<p class="ch-prec"><a href="{{ page_precedente }}">← Plus tôt sur le chemin</a></p>{% endif %}
+  <div class="ch-trace" id="ch-trace">
+    <svg class="ch-svg" id="ch-svg" aria-hidden="true" focusable="false">
+      <defs><linearGradient id="ch-degrade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C5A880"/><stop offset="1" stop-color="#A58A68"/></linearGradient></defs>
+      <path class="ch-fond" id="ch-fond"/><path class="ch-halo" id="ch-halo"/><path class="ch-or" id="ch-or"/>
+    </svg>
+    <div class="ch-etoile" id="ch-etoile" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 1c.7 6 3.2 9 9 10-5.8 1-8.3 4-9 10-.7-6-3.2-9-9-10 5.8-1 8.3-4 9-10z"/></svg></div>
+
+    <ol class="ch-lignes">
+      {% for e in evenements %}
+      <li class="ch-ligne{% ifchanged e.date_debut|date:'Ym' %} ch-nouveau-mois{% endifchanged %}{% if e.pk == une_pk %} ch-une{% endif %}" data-cote="{% cycle 'g' 'd' %}">
+        {% ifchanged e.date_debut|date:"Ym" %}<h2 class="ch-mois">{{ e.date_debut|date:"F"|capfirst }}<small>{{ e.date_debut|date:"Y" }}</small></h2>{% endifchanged %}
+        <span class="ch-noeud" aria-hidden="true"></span>
+        <div class="ch-quand" aria-hidden="true"><b>{{ e.date_debut|date:"j" }}</b>{{ e.date_debut|date:"l · H:i" }}</div>
+        <div class="ch-carte">
+          <a class="ch-carte-lien" href="{{ e.get_absolute_url }}">
+            <div class="ch-photo">
+              <img class="ch-img" src="{{ e.image_url }}" alt="" loading="lazy" decoding="async">
+              <img class="ch-img ch-img-ancienne" src="{{ e.image_url }}" alt="" loading="lazy" decoding="async" aria-hidden="true">
+              <span class="ch-categorie">{{ e.categorie.nom }}</span>
+              {% if e.pk == une_pk %}<span class="ch-badge-une">À la une</span>{% endif %}
+              <span class="ch-prix">{% if e.prix_bas %}dès {{ e.prix_bas|floatformat:0 }} DT{% else %}Gratuit{% endif %}</span>
+            </div>
+            <div class="ch-corps">
+              <h3 class="ch-titre">{{ e.titre }}</h3>
+              <p class="ch-infos">{{ e.lieu.nom }}, {{ e.lieu.ville }} · {{ e.date_debut|date:"l j F · H:i" }}</p>
+              <div class="ch-pied">
+                <span class="ch-remplissage"><span class="ch-anneau"><svg viewBox="0 0 42 42" aria-hidden="true"><circle class="ch-anneau-fond" cx="21" cy="21" r="18"/><circle class="ch-anneau-val" cx="21" cy="21" r="18" style="--off:{{ e.ring_off|stringformat:'.1f' }}"/></svg><span class="ch-anneau-txt">{{ e.pct_reserve }}%</span></span>réservé</span>
+                <span class="btn dark sm">Réserver →</span>
+              </div>
+            </div>
+          </a>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+
+  {% if page_suivante %}
+  <div class="ch-suite"><a class="btn dark" href="{{ page_suivante }}">Voir plus loin</a></div>
+  {% else %}
+  <div class="ch-finale"><b>Et la suite vous appartient</b><p>Vous organisez un événement ? Ajoutez-le au chemin.</p><a class="btn dark" href="{{ proposer_url }}">Proposer un événement</a></div>
+  {% endif %}
+  {% else %}
+  <p class="ch-vide">Aucun événement sur ce chemin…{% if filtres_actifs %} <a href="{{ reinitialiser }}">Réinitialiser les filtres</a>{% endif %}</p>
+  {% endif %}
+
+  <form class="ch-barre" id="ch-barre" method="get" action="{{ request.path }}" role="search" aria-label="Filtres de l'agenda">
+    {% for k, v in conserves %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    {% if tarif == "0" %}<input type="hidden" name="prix" value="0" data-tarif>{% elif tarif == "100" %}<input type="hidden" name="prix_max" value="100" data-tarif>{% endif %}
+    <label class="ch-filtre"><span class="sr-only">Ville</span>
+      <select class="ch-select" name="ville" data-auto>
+        <option value="">Ville</option>
+        {% for v in villes %}<option value="{{ v }}"{% if v == ville %} selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select>
+    </label>
+    <span class="ch-sep" aria-hidden="true"></span>
+    <label class="ch-filtre"><span class="sr-only">Prix</span>
+      <select class="ch-select" id="ch-tarif" data-auto>
+        <option value="">Prix</option>
+        <option value="0"{% if tarif == "0" %} selected{% endif %}>Gratuit</option>
+        <option value="100"{% if tarif == "100" %} selected{% endif %}>Moins de 100 DT</option>
+      </select>
+    </label>
+    <span class="ch-sep" aria-hidden="true"></span>
+    <div class="ch-recherche{% if q %} ch-ouvert{% endif %}" id="ch-recherche">
+      <button class="btn ghost sm ch-loupe" type="button" aria-label="Rechercher" aria-expanded="{% if q %}true{% else %}false{% endif %}" aria-controls="ch-q"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+      <input class="ch-q" type="search" name="q" id="ch-q" value="{{ q }}" placeholder="Rechercher…" aria-label="Rechercher un événement" enterkeyhint="search">
+    </div>
+    {% if filtres_actifs %}<a class="btn ghost sm" href="{{ reinitialiser }}">Réinitialiser</a>{% endif %}
+    <noscript><button class="btn dark sm" type="submit">OK</button></noscript>
+  </form>
+</div>
 {% endblock %}
+{% block extra_js %}<script src="{% static 'js/chemin.js' %}?v=2" defer></script>{% endblock %}

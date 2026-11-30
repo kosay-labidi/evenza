@@ -1,0 +1,114 @@
+/* =====================================================================
+   ÉVENZA · Connexion « Polaroid » (d'après docs/maquette-connexion.html)
+   Un Polaroid se développe pendant la saisie ; à l'envoi, flash + prénom écrit au feutre, puis envoi à Django.
+   Page autonome (templates/base_minimal.html) : pas de barre de navigation ni de pied de page.
+   ===================================================================== */
+:root{--cream:#F7F2EA;--sand:#E5D5C3;--gold:#C5A880;--bronze:#A58A68;--ink:#38302C;--mute:#7A6C62;--e:cubic-bezier(.65,.05,0,1);color-scheme:light}
+.cx *{box-sizing:border-box;margin:0;padding:0;min-width:0}
+body.cx{margin:0;background:var(--cream);color:var(--ink);font:400 15px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.cx a{color:inherit;text-decoration:none}
+.cx button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.cx-it{font-family:"Bodoni Moda",serif;font-style:italic;color:var(--bronze);font-weight:400}
+
+.cx-page{position:relative;min-height:100vh;min-height:100svh;display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);overflow:hidden}
+/* moitié droite sable + fin cadre doré */
+.cx-right{position:relative;background:var(--sand)}
+.cx-right::before{content:"";position:absolute;inset:22px;border:1px solid rgba(165,138,104,.45);pointer-events:none}
+
+/* colonne formulaire */
+.cx-left{position:relative;z-index:3;display:flex;flex-direction:column;padding:34px clamp(24px,6vw,96px) 30px;background:var(--cream)}
+.cx-top{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.cx-brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.3em;font-size:13px}
+.cx-brand img{height:38px;width:auto}
+.cx-back{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px;transition:color .3s}
+.cx-back:hover{color:var(--bronze)}
+.cx-mid{margin:auto 0;padding:40px 0;max-width:400px}
+.cx-kick{display:flex;align-items:center;gap:12px;font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--bronze);margin-bottom:18px!important}
+.cx-kick::before{content:"";width:34px;height:1px;background:var(--gold)}
+.cx h1{font:400 clamp(40px,4.4vw,66px)/.98 "Bodoni Moda",serif;text-transform:uppercase;letter-spacing:-.01em;color:var(--ink)}
+.cx h1 .cx-it{text-transform:none;display:block;font-size:1.08em}
+.cx-lead{color:var(--mute);margin:18px 0 34px!important;max-width:34ch}
+.cx-msg{margin:-14px 0 22px!important;padding:10px 14px;border-left:2px solid var(--gold);background:rgba(229,213,195,.45);font-size:13.5px}
+
+/* champs : label en petites majuscules, ligne fine, ligne dorée qui se dessine au focus */
+.cx-fld{position:relative;margin-bottom:20px!important}
+.cx-fld label{display:block;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-bottom:6px!important}
+.cx-in{position:relative}
+.cx-in input{width:100%;font:16px Manrope,system-ui,sans-serif;color:inherit;background:transparent;border:0;border-bottom:1px solid rgba(56,48,44,.22);border-radius:0;padding:9px 2px;outline:none}
+.cx-in input[type=password],.cx-in input[data-pw]{padding-right:84px}
+.cx-in i{position:absolute;left:0;bottom:0;height:1.5px;width:100%;background:var(--bronze);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--e);pointer-events:none}
+.cx-in input:focus~i{transform:scaleX(1)}
+.cx-eye{position:absolute;right:0;bottom:6px;padding:4px 6px;font-size:12px!important;font-weight:600!important;letter-spacing:.08em;text-transform:uppercase;color:var(--bronze)!important}
+.cx-eye:hover{color:var(--ink)!important}
+.cx-in input::-ms-reveal,.cx-in input::-ms-clear{display:none}   /* pas de second « œil » ajouté par Edge */
+.cx-fld.has-error input{border-bottom-color:#9e3b3b}
+.cx-ferr{display:block;margin-top:6px;font-size:12.5px;color:#9e3b3b}
+.cx-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;margin:-6px 0 24px!important}
+.cx-row label{display:flex;align-items:center;gap:8px;color:var(--mute);cursor:pointer}
+.cx-row input{accent-color:var(--bronze);width:15px;height:15px}
+.cx-row a{color:var(--bronze)}
+.cx-row a:hover{text-decoration:underline}
+.cx-go{width:100%;height:54px;border-radius:40px;background:var(--ink)!important;color:var(--cream)!important;font-weight:600!important;font-size:13px!important;letter-spacing:.12em;text-transform:uppercase;transition:background .3s;display:flex;align-items:center;justify-content:center;gap:10px}
+.cx-go[disabled]{cursor:progress}
+.cx-go svg{width:17px;height:17px}
+.cx-eye:focus-visible,.cx a:focus-visible,.cx-row input:focus-visible{outline:2px solid var(--bronze);outline-offset:3px}
+.cx-in input:focus{outline:none}   /* champs : la ligne dorée (1,5 px) qui se dessine sert d'indicateur de focus */
+.cx-err{min-height:20px;font-size:13px;color:#9e3b3b;margin-top:12px!important}
+.cx-new{margin-top:22px!important;font-size:14px;color:var(--mute)}
+.cx-new a{color:var(--ink);font-weight:600;border-bottom:1px solid var(--gold);padding-bottom:1px;transition:color .3s}
+.cx-new a:hover{color:var(--bronze)}
+.cx-foot{font-size:12px;color:var(--mute);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+/* Polaroid à cheval sur les deux moitiés */
+.cx-stage{position:absolute;z-index:2;left:73%;top:45%;translate:-50% -50%;width:min(400px,29vw)}
+.cx-stack{position:absolute;inset:0;background:#fffdf9;box-shadow:0 30px 50px -24px rgba(56,48,44,.4)}
+.cx-stack::before{content:"";position:absolute;inset:20px 20px 96px;background:url("../img/accueil/wedding_bouquet.jpg") center/cover;filter:sepia(.35) saturate(.8)}
+.cx-s1{rotate:9deg;translate:46px 18px}
+.cx-s2{rotate:-11deg;translate:-50px 26px}
+.cx-s2::before{background-image:url("../img/accueil/candles_settings.jpg")}
+.cx-quote{position:absolute;z-index:2;left:73%;bottom:9%;translate:-50% 0;text-align:center;font:italic 400 clamp(18px,1.6vw,24px) "Bodoni Moda",serif;color:var(--ink);white-space:nowrap}
+.cx-quote small{display:block;font:600 10px Manrope,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--bronze);margin-top:8px;font-style:normal}
+.cx-pol{--b:1;position:relative;background:#fffdf9;padding:20px 20px 96px;box-shadow:0 50px 80px -30px rgba(56,48,44,.55),0 2px 6px rgba(56,48,44,.08);rotate:-4deg;transition:rotate 1s var(--e)}
+.cx-tape{position:absolute;left:50%;top:-16px;width:120px;height:32px;translate:-50% 0;rotate:3deg;background:rgba(247,242,234,.75);box-shadow:0 1px 2px rgba(56,48,44,.08)}
+.cx-ph{position:relative;aspect-ratio:1;background:#1d1815;overflow:hidden}
+/* --b : 1 = photo pas encore développée (floue, sépia, sombre) → 0 = nette */
+/* photo de profil (ou initiales) du compte saisi ; « non développée » à --b:1 (très floue, sépia, sombre) */
+.cx-ph img,.cx-init{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.04);
+  filter:blur(calc(var(--b) * 22px)) sepia(calc(var(--b) * .9 + .08)) brightness(calc(.45 + (1 - var(--b)) * .57)) contrast(calc(.65 + (1 - var(--b)) * .35)) saturate(calc(.4 + (1 - var(--b)) * .6));
+  opacity:calc(.5 + (1 - var(--b)) * .5);   /* non développée : on devine la photo, floue et sépia */transition:filter .8s ease,opacity .8s ease}
+.cx-init{display:grid;place-items:center;background:var(--sand);color:var(--ink);font:400 clamp(72px,9vw,128px)/1 "Bodoni Moda",serif;letter-spacing:.02em}
+.cx-init[hidden],.cx-ph img[hidden]{display:none}
+.cx-ph img{animation:cx-charge .6s ease}
+@keyframes cx-charge{from{opacity:0}}
+.cx-ph::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.16),transparent 55%);transition:background .6s}
+.cx-cap{position:absolute;left:22px;right:22px;bottom:22px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.cx-nm{font:700 36px/1 Caveat,cursive;color:var(--ink);clip-path:inset(0 100% 0 0);transition:clip-path 1.3s var(--e) .4s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cx-dt{font:500 18px Caveat,cursive;color:var(--bronze);opacity:0;transition:opacity .6s 1.2s;white-space:nowrap}
+.cx-done .cx-nm{clip-path:inset(0 0 0 0)}
+.cx-done .cx-dt{opacity:1}
+.cx-done .cx-pol{rotate:2deg}
+.cx-flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:50}
+.cx-flash.on{animation:cx-fl .8s ease-out}
+@keyframes cx-fl{0%{opacity:.95}100%{opacity:0}}
+
+/* erreur renvoyée par Django : Polaroid « voilé » (blanc) et léger tremblement */
+.cx-erreur .cx-ph{background:#f4efe6}
+.cx-erreur .cx-ph img,.cx-erreur .cx-init{filter:blur(18px) brightness(1.6) saturate(.2);opacity:.18}
+.cx-erreur .cx-ph::after{background:linear-gradient(rgba(255,253,249,.85),rgba(255,253,249,.7))}
+.cx-erreur .cx-pol{animation:cx-tremble .55s cubic-bezier(.36,.07,.19,.97) .3s both}
+@keyframes cx-tremble{10%,90%{translate:-1px 0}20%,80%{translate:3px 0}30%,50%,70%{translate:-6px 0}40%,60%{translate:6px 0}100%{translate:0 0}}
+
+@media(max-width:899px){
+  .cx-page{grid-template-columns:1fr}
+  .cx-right{order:-1;min-height:430px}
+  .cx-stage{left:50%;top:215px;translate:-50% -50%;width:min(260px,66vw)}
+  .cx-stack::before{inset:14px 14px 70px}
+  .cx-pol{padding:14px 14px 70px}
+  .cx-nm{font-size:28px}
+  .cx-cap{left:16px;right:16px;bottom:16px}
+  .cx-quote{display:none}
+  .cx-s1{translate:24px 10px}.cx-s2{translate:-26px 14px}
+  .cx-mid{padding-top:20px}
+  .cx-left{padding-top:26px}
+}
+@media(prefers-reduced-motion:reduce){.cx *,.cx *::before,.cx *::after{animation:none!important;transition:none!important}}

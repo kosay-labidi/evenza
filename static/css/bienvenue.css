@@ -1,0 +1,35 @@
+/* =====================================================================
+   Animation de bienvenue (templates/partials/bienvenue.html) — une fois, après la connexion, pour tous les rôles.
+   Polaroid au centre + « Bienvenue, … » ; à 0,5 s le Polaroid vole (1 s) jusqu'à l'avatar de la barre (data-avatar)
+   en devenant rond ; le texte s'efface à 1,5 s (0,4 s) ; tout est fini avant 2 s. La couche ne capte aucun clic.
+   ===================================================================== */
+.bv{position:fixed;inset:0;z-index:300;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;
+  /* filet de sécurité : tout disparaît même si le JS ne se charge pas */
+  animation:bv-fin .2s ease 1.8s forwards}   /* fini à 2 s même sans JS */
+@keyframes bv-fin{to{opacity:0;visibility:hidden}}
+
+/* le Polaroid (même style que la page de connexion) */
+.bv-pol{position:relative;z-index:1;width:min(250px,58vw);background:#fffdf9;padding:14px 14px 64px;box-shadow:0 40px 70px -30px rgba(56,48,44,.55),0 2px 6px rgba(56,48,44,.08);
+  rotate:-4deg;transform-origin:50% 50%;animation:bv-entree .45s cubic-bezier(.16,1,.3,1) both}
+@keyframes bv-entree{from{opacity:0;transform:translateY(30px) scale(.9)}to{opacity:1;transform:none}}
+.bv-ph{aspect-ratio:1;overflow:hidden;background:#E5D5C3;display:grid;place-items:center}
+.bv-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.bv-init{font:400 clamp(56px,9vw,84px)/1 "Bodoni Moda",Georgia,serif;color:#38302C;letter-spacing:.02em}
+.bv-cap{position:absolute;left:16px;right:16px;bottom:16px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.bv-nm{font:700 28px/1 Caveat,cursive;color:#38302C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bv-dt{font:700 15px Caveat,cursive;color:#A58A68;white-space:nowrap}
+
+/* le texte */
+.bv-txt{position:relative;z-index:1;text-align:center;padding:14px 30px;border-radius:24px;background:rgba(247,242,234,.88);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:bv-texte .45s ease .1s both}   /* fond crème discret : lisible au-dessus de la page */
+@keyframes bv-texte{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.bv-titre{margin:0;font:italic 400 clamp(30px,3.6vw,46px)/1.15 "Bodoni Moda",Georgia,serif;color:#A58A68;text-shadow:0 2px 18px rgba(247,242,234,.9)}
+.bv-role{margin:10px 0 0;font:600 12px/1.4 Manrope,system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#38302C;text-shadow:0 1px 10px rgba(247,242,234,.9)}
+.bv-txt.bv-efface{animation:none;opacity:0;transition:opacity .4s ease}   /* sinon l'animation d'entrée (fill both) garde l'opacité à 1 */
+
+/* « réduire les animations » : pas de vol, seulement le message (retiré après 1,8 s par bienvenue.js) */
+@media (prefers-reduced-motion:reduce){
+  .bv{animation:none}
+  .bv-pol{display:none}
+  .bv-txt{animation:none;background:#F7F2EA;box-shadow:0 14px 34px -14px rgba(56,48,44,.4)}
+  .bv-titre{font-size:24px}
+}

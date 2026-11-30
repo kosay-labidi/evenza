@@ -13,3 +13,19 @@ def navigation(request):
     if not getattr(request, "user", None) or not request.user.is_authenticated:
         return {}
     return {"nav_espace": navigation_pour(request)}
+
+
+
+# libellé affiché sous « Bienvenue, <prénom> » selon le rôle
+LIBELLES_BIENVENUE = {"ORGANISATEUR": "Espace organisateur", "PARTICIPANT": "Vos billets et événements",
+                      "PRESTATAIRE": "Espace prestataire", "CLIENT": "Espace client"}
+
+
+def bienvenue(request):
+    """Animation de bienvenue juste après la connexion : drapeau posé par ConnexionView.form_valid,
+    retiré ici dès la première page affichée (elle ne se rejoue pas au rechargement)."""
+    session, user = getattr(request, "session", None), getattr(request, "user", None)
+    if session is None or not (user and user.is_authenticated) or not session.pop("bienvenue", False):
+        return {}
+    libelle = "Espace administrateur" if user.est_admin else LIBELLES_BIENVENUE.get(user.role, "Votre espace")
+    return {"bienvenue": {"prenom": user.first_name or user.username, "libelle": libelle}}

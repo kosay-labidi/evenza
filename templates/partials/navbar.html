@@ -1,55 +1,45 @@
-{% load static %}{% with app=request.resolver_match.app_name url=request.resolver_match.url_name %}
+{% load static %}{% comment %}
+  Barre de navigation du site (une seule barre pleine largeur, 76 px). Chaque destination n'y figure qu'une fois :
+  le même bloc #nav-panel s'affiche au centre de la barre (ordinateur) ou en panneau plein écran (mobile, bouton « Menu »).
+  Événements / Prestataires mènent aux sections de l'accueil ; sur l'accueil, accueil.js fait défiler en douceur
+  et met à jour le lien actif (data-section).
+{% endcomment %}{% with app=request.resolver_match.app_name url=request.resolver_match.url_name %}{% url 'core:home' as accueil %}
 <header class="nav" id="nav">
-  <div class="container nav-in">
-    <a class="logo" href="{% url 'core:home' %}" aria-label="Évenza, accueil">
-      <img src="{% static 'img/logo.svg' %}?v=ev2" alt="" width="36" height="36">
-      <span>Évenza</span>
+  <div class="nav-in">
+    <a class="logo" href="{{ accueil }}" aria-label="Évenza, accueil">
+      <img class="logo-sombre" src="{% static 'img/logo-evenza.png' %}" alt="" width="44" height="40">
+      <img class="logo-clair" src="{% static 'img/logo-evenza-clair.png' %}" alt="" width="44" height="40">
+      <span>ÉVENZA</span>
     </a>
 
-    <nav class="nav-links" id="nav-links" aria-label="Menu principal">
-      <a href="{% url 'core:home' %}" class="{% if app == 'core' and url == 'home' %}active{% endif %}" {% if app == 'core' and url == 'home' %}aria-current="page"{% endif %}><span class="n">01</span>Accueil</a>
-      <a href="{% url 'evenements:liste' %}" class="{% if app == 'evenements' and url == 'liste' or app == 'evenements' and url == 'detail' %}active{% endif %}" {% if app == 'evenements' and url == 'liste' %}aria-current="page"{% endif %}><span class="n">02</span>Événements</a>
-      <a href="{% url 'core:a_propos' %}" class="{% if url == 'a_propos' %}active{% endif %}" {% if url == 'a_propos' %}aria-current="page"{% endif %}><span class="n">03</span>À propos</a>
-      <a href="{% url 'core:faq' %}" class="{% if url == 'faq' %}active{% endif %}" {% if url == 'faq' %}aria-current="page"{% endif %}><span class="n">04</span>FAQ</a>
-      <a href="{% url 'core:contact' %}" class="{% if url == 'contact' %}active{% endif %}" {% if url == 'contact' %}aria-current="page"{% endif %}><span class="n">05</span>Contact</a>
-      {% if user.is_authenticated %}
-        <a href="{% url 'participants:mes_inscriptions' %}" class="{% if app == 'participants' %}active{% endif %}"><span class="n">06</span>Mes billets</a>
-      {% endif %}
-      <div class="nav-mobile-actions">
+    <div class="nav-menu" id="nav-panel">
+      <button class="nav-menu-btn nav-fermer" type="button" data-close="nav-panel">Fermer</button>
+      <nav class="nav-links" aria-label="Menu principal">
+        <a href="{{ accueil }}#univers" data-section="univers"{% if app == 'evenements' %} class="active" aria-current="page"{% endif %}>Événements</a>
+        <a href="{{ accueil }}#prestataires" data-section="prestataires"{% if app == 'prestataires' %} class="active" aria-current="page"{% endif %}>Prestataires</a>
+        <a href="{% url 'core:a_propos' %}"{% if url == 'a_propos' %} class="active" aria-current="page"{% endif %}>À propos</a>
+      </nav>
+      {# mobile seulement : Contact (seule destination autorisée plusieurs fois) et le compte #}
+      <a class="nav-panel-contact" href="{% url 'core:contact' %}">Contact</a>
+      {# bouton contour : à gauche de « Contact » sur ordinateur, dans le panneau sur mobile (un seul exemplaire) #}
+      {% if user.is_authenticated %}<a class="nav-compte" href="{% url 'core:dashboard' %}">Mon espace</a>
+      {% else %}<a class="nav-compte" href="{% url 'utilisateurs:login' %}">Se connecter</a>{% endif %}
+      <div class="nav-panel-compte">
         {% if user.is_authenticated %}
-          <a class="btn primary sm" href="{% url 'core:dashboard' %}">Tableau de bord</a>
-          <a href="{% url 'utilisateurs:profil' %}">Mon profil</a>
-          {% if user.est_organisateur %}<a href="{% url 'evenements:mes_evenements' %}">Mes événements</a><a href="{% url 'evenements:creer' %}">Créer un événement</a>{% endif %}
-          <form method="post" action="{% url 'utilisateurs:logout' %}">{% csrf_token %}<button class="btn ghost sm" type="submit">Déconnexion</button></form>
+          <a href="{% url 'participants:mes_inscriptions' %}">Mes billets</a>
+          <form method="post" action="{% url 'utilisateurs:logout' %}">{% csrf_token %}<button type="submit">Déconnexion</button></form>
         {% else %}
-          <a class="btn primary sm" href="{% url 'evenements:liste' %}">Réserver un événement</a>
-          <a href="{% url 'utilisateurs:login' %}">Connexion</a><a href="{% url 'utilisateurs:register' %}">Créer un compte</a>
+          <a href="{% url 'utilisateurs:register' %}">Pas encore de compte ? Créer un compte</a>
         {% endif %}
       </div>
-      <p class="nav-mobile-foot">{{ CONTACT.email }}{% if CONTACT.telephone %} · {{ CONTACT.telephone }}{% endif %}</p>
-    </nav>
+    </div>
 
     <div class="nav-actions">
       {% if user.is_authenticated %}
-        {% if user.est_organisateur %}<a class="btn primary sm hide-sm" href="{% url 'evenements:creer' %}">Créer un événement</a>{% endif %}
-        <details class="user-menu">
-          <summary aria-label="Mon compte"><span class="avatar">{{ user.username|first|upper }}</span><span class="hide-sm">{{ user.first_name|default:user.username }}</span></summary>
-          <div class="menu-pop">
-            <small>{{ user.get_role_display }}</small>
-            <a href="{% url 'core:dashboard' %}">Vue d'ensemble</a>
-            <a href="{% url 'participants:mes_inscriptions' %}">Mes billets</a>
-            <a href="{% url 'utilisateurs:profil' %}">Mon profil</a>
-            {% if nav_espace.principale|length > 1 %}<hr>{% for m in nav_espace.principale %}{% if m.cle != "apercu" and m.cle != "programmes" %}<a href="{% url m.url_name %}">{{ m.label }}</a>{% endif %}{% endfor %}{% endif %}
-            {% if user.est_admin %}<a href="{% url 'admin:index' %}">Administration</a>{% endif %}
-            <hr>
-            <form method="post" action="{% url 'utilisateurs:logout' %}">{% csrf_token %}<button type="submit">Déconnexion</button></form>
-          </div>
-        </details>
-      {% else %}
-        <a class="nav-login hide-sm" href="{% url 'utilisateurs:login' %}">Connexion</a>
-        <a class="btn primary sm hide-sm" href="{% url 'evenements:liste' %}">Réserver <svg class="arrow" width="16" height="10" viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M0 7h28M22 1l6 6-6 6"/></svg></a>
+        <a class="nav-avatar" href="{% url 'utilisateurs:profil' %}" aria-label="Mon profil">{% include "partials/avatar_profil.html" %}</a>
       {% endif %}
-      <button class="burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="nav-links" data-toggle="nav-links"><span></span><span></span><span></span></button>
+      <a class="nav-contact{% if url == 'contact' %} active{% endif %}" href="{% url 'core:contact' %}"{% if url == 'contact' %} aria-current="page"{% endif %}>Contact</a>
+      <button class="nav-menu-btn" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="nav-panel" data-toggle="nav-panel">Menu</button>
     </div>
   </div>
 </header>

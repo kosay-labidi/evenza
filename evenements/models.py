@@ -6,7 +6,24 @@ from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.text import slugify
 
-IMAGES_CATEGORIES = {"concert", "mariage", "conference", "gala", "festival"}
+# Banque de photos par catégorie (static/img/accueil/) : chaque événement sans affiche reçoit l'une d'elles
+# (choisie avec pk % 3, donc toujours la même pour un événement donné) ; les autres servent à sa galerie.
+BANQUE_PHOTOS = {
+    "mariage": ["wedding_reception.jpg", "venue.jpg", "wedding_bouquet.jpg"],
+    "reception": ["dinner_table.jpg", "table_seeting.jpg", "candles_settings.jpg"],
+    "gala": ["gala.jpg", "candles.jpg", "sparkles.jpg"],
+    "conference": ["conference.jpg", "decor.jpg", "table_seeting.jpg"],
+    "concert": ["concert.jpg", "sparkles.jpg", "candles.jpg"],
+    "festival": ["sparkles.jpg", "concert.jpg", "candles.jpg"],
+}
+BANQUE_DEFAUT = "gala"   # catégorie inconnue
+
+
+def banque_photos(nom_categorie):
+    """URLs statiques des photos de la banque d'une catégorie (« Mariages », « Conférence »… → slug sans « s » final)."""
+    slug = slugify(nom_categorie or "")
+    cle = slug if slug in BANQUE_PHOTOS else slug.rstrip("s")
+    return [static(f"img/accueil/{f}") for f in BANQUE_PHOTOS.get(cle, BANQUE_PHOTOS[BANQUE_DEFAUT])]
 
 
 class Categorie(models.Model):
@@ -21,9 +38,8 @@ class Categorie(models.Model):
 
     @property
     def image_url(self):
-        """Photo par défaut de la catégorie (static/img/categories/<slug>.jpg)."""
-        slug = slugify(self.nom)
-        return static(f"img/categories/{slug if slug in IMAGES_CATEGORIES else 'gala'}.jpg")
+        """Photo de la catégorie : la première de sa banque (static/img/accueil/), gala.jpg si la catégorie est inconnue."""
+        return banque_photos(self.nom)[0]
 
 
 class Lieu(models.Model):
@@ -80,9 +96,25 @@ class Evenement(models.Model):
         return reverse("evenements:detail", args=[self.pk])
 
     @property
+    def _banque(self):
+        return banque_photos(self.categorie.nom if self.categorie_id else "")
+
+    @property
     def image_url(self):
-        """Affiche de l'événement si elle existe, sinon la photo de sa catégorie."""
-        return self.affiche.url if self.affiche else self.categorie.image_url
+        """Affiche de l'événement si elle existe, sinon une photo de la banque de sa catégorie (pk % 3 : toujours la même)."""
+        if self.affiche:
+            return self.affiche.url
+        banque = self._banque
+        return banque[(self.pk or 0) % len(banque)]
+
+    @property
+    def galerie(self):
+        """Photos de la page détail : image_url puis les autres photos de la banque, sans doublon."""
+        photos = [self.image_url]
+        for url in self._banque:
+            if url not in photos:
+                photos.append(url)
+        return photos
 
     @property
     def prix_min(self):

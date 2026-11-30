@@ -1,6 +1,6 @@
 {% load static %}{# Barre latérale de l'espace professionnel. Contenu calculé par core.navigation (un fichier navigation.py par gestion). #}
 <aside class="app-side" id="app-side" aria-label="Navigation de l'espace">
-  <a class="logo" href="{% url 'core:home' %}" aria-label="Évenza, retour au site"><img src="{% static 'img/logo.svg' %}?v=ev2" alt="" width="36" height="36"><span>Évenza</span></a>
+  <a class="logo" href="{% url 'core:home' %}" aria-label="Évenza, retour au site"><img src="{% static 'img/logo-evenza-clair.png' %}" alt="" width="48" height="44"><span>ÉVENZA</span></a>
   <nav class="side-nav" aria-label="Navigation principale">
     <p class="side-label">Navigation principale</p>
     {% for m in nav_espace.principale %}
