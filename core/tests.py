@@ -240,3 +240,34 @@ class PanneauPublicTests(Fixtures):
 
     def test_mes_billets_pour_le_participant(self):
         self.assertContains(self.accueil(self.part), reverse("participants:mes_inscriptions"))
+
+class BarreLateraleVerreTests(Fixtures):
+    """Tâche 9 : plus de bouton « Créer » dans la barre du haut ; animation d'entrée de la barre latérale
+    seulement à la première page après la connexion (drapeau de session « bienvenue »)."""
+    ENTREE = "app-side--entree"
+
+    @staticmethod
+    def barre_du_haut(r):
+        html = r.content.decode()
+        debut = html.index('<header class="app-top">')
+        return html[debut:html.index("</header>", debut)]
+
+    def test_barre_du_haut_sans_lien_de_creation(self):
+        creer = reverse("evenements:creer")
+        for u in (self.orga, self.admin):
+            r, _ = self.nav(u)
+            self.assertNotIn(creer, self.barre_du_haut(r), u.role)
+            self.assertNotIn("Créer", self.barre_du_haut(r), u.role)
+            self.assertContains(r, creer)          # l'action reste dans l'en-tête de la page (« Nouvel événement »)
+
+    def test_entree_seulement_a_la_premiere_page_apres_connexion(self):
+        r = self.client.post(reverse("utilisateurs:login"), {"username": "orga", "password": MDP}, follow=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, self.ENTREE, count=1)                        # page d'arrivée
+        self.assertNotContains(self.client.get(reverse("core:dashboard")), self.ENTREE)          # rechargement
+        self.assertNotContains(self.client.get(reverse("evenements:mes_evenements")), self.ENTREE)
+
+    def test_pas_d_entree_sans_connexion_recente(self):
+        r, _ = self.nav(self.orga)                                          # session ouverte sans connexion
+        self.assertNotContains(r, self.ENTREE)
+        self.assertContains(r, 'class="side-scroll"')                       # la liste défile, le pied reste fixe
