@@ -360,7 +360,8 @@ class UtilisateurDetailView(AdminRequiredMixin, DetailView):
         ctx["fiche_role"] = roles.fiche_role(c.role)
         ctx["acces_admin_django"] = c.is_staff and c.is_active
         # Activité métier : uniquement ce qui existe réellement dans les modèles (lecture seule, comptages).
-        activite = {"nb_evenements": c.evenements_organises.count()}
+        activite = {"nb_evenements": c.evenements_organises.count(), "nb_demandes": c.demandes_evenement.count(),
+                    "nb_evenements_commandes": c.evenements_commandes.count()}
         par_statut = dict(c.inscriptions.order_by().values_list("statut").annotate(n=Count("pk")))
         activite["inscriptions"] = {"total": sum(par_statut.values()), "confirmees": par_statut.get("CONFIRMEE", 0),
                                     "attente": par_statut.get("ATTENTE", 0), "annulees": par_statut.get("ANNULEE", 0)}

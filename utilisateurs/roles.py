@@ -3,8 +3,8 @@
 Aucune deuxième source de vérité : les modules accessibles sont CALCULÉS en simulant un compte de chaque
 rôle et en interrogeant les mêmes fonctions que le menu et les contrôles serveur (``core.navigation``,
 ``core.permissions``). Seuls les textes de présentation (description, responsabilités, restrictions)
-sont rédigés ici. Les règles « préparées » de core.permissions (pas encore utilisées par une vue) sont
-signalées comme telles, jamais présentées comme des fonctionnalités disponibles.
+sont rédigés ici. Une règle « préparée » de core.permissions (pas encore utilisée par une vue) serait
+signalée comme telle (PREPAREES), jamais présentée comme une fonctionnalité disponible.
 """
 from core import navigation, permissions
 
@@ -30,15 +30,22 @@ TEXTES = {
         "niveau": "Intermédiaire · ses événements",
         "fonctions": ["Crée et gère ses événements, leur programme et leurs types de billets",
                       "Suit les inscrits, la liste d'attente et le contrôle d'entrée de ses événements",
-                      "Réserve des prestataires et affecte des ressources à ses événements"],
+                      "Réserve des prestataires et affecte des ressources à ses événements",
+                      "Traite les demandes des clients : prise en charge, devis, création de l'événement"],
         "restrictions": ["N'agit que sur les événements qu'il organise",
                          "Aucun accès à la gestion des utilisateurs"],
     },
     R.CLIENT: {
         "description": "Commanditaire : confie l'organisation de son événement à l'agence.",
         "niveau": "Externe · espace personnel",
-        "fonctions": ["Se connecte, gère son profil et peut réserver des billets comme tout compte"],
-        "restrictions": ["Aucun module de gestion de l'agence"],
+        "fonctions": ["Dépose des demandes d'organisation et suit leur avancement (« Mes demandes »)",
+                      "Annule une demande tant qu'elle n'a pas reçu de devis ; accepte ou refuse le devis proposé",
+                      "Suit en lecture seule l'événement organisé pour lui : programme, prestataires, ressources, "
+                      "remplissage"],
+        "restrictions": ["Ne réserve pas de billets (il est le commanditaire, pas un participant)",
+                         "Ne crée ni ne modifie d'événement : l'agence l'organise pour lui",
+                         "Ne voit que ses propres demandes et événements",
+                         "Aucun module de gestion de l'agence"],
     },
     R.PARTICIPANT: {
         "description": "Participation aux événements et réservation de billets.",
@@ -50,16 +57,19 @@ TEXTES = {
     R.PRESTATAIRE: {
         "description": "Fournisseur de prestations (traiteur, son, lumière…) réservé par l'agence.",
         "niveau": "Externe · espace personnel",
-        "fonctions": ["Se connecte et gère son profil ; peut être rattaché à une fiche prestataire"],
-        "restrictions": ["Aucun module de gestion de l'agence"],
+        "fonctions": ["Consulte les réservations de sa fiche prestataire (« Mes réservations »)",
+                      "Confirme ou refuse une réservation encore demandée",
+                      "Consulte sa fiche prestataire en lecture seule (« Ma fiche »)"],
+        "restrictions": ["N'annule pas une réservation déjà confirmée (organisateur de l'événement ou admin)",
+                         "Ne voit que les réservations de la fiche rattachée à son compte",
+                         "Ne réserve pas de billets",
+                         "Aucun module de gestion de l'agence"],
     },
 }
 
 # Règles de core.permissions écrites et testées, mais utilisées par aucune vue (voir ce fichier).
-PREPAREES = {
-    R.PRESTATAIRE: ["Confirmer ou annuler ses propres réservations (peut_traiter_reservation) : règle prête, "
-                    "aucune page ne l'utilise encore"],
-}
+# Vide : toutes les règles client et prestataire sont désormais appliquées.
+PREPAREES = {}
 
 
 def _compte_fictif(role):
@@ -74,8 +84,10 @@ def modules_accessibles(role):
 
 
 def espace_personnel(role):
+    """Pages personnelles communes (Mes billets, Mon profil) autorisées pour ce rôle ; les pages propres à
+    un rôle sont dans ``espaces_dedies`` (les deux listes sont affichées l'une après l'autre)."""
     u = _compte_fictif(role)
-    return [m.label for m in navigation.espace_personnel() if m.acces(u)]
+    return [m.label for m in navigation.ESPACE_PERSONNEL if m.acces(u)]
 
 
 ESPACES_A_VENIR = {R.CLIENT: "espace client (suivi des demandes)",

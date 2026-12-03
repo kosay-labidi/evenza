@@ -4,6 +4,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.templatetags.static import static
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import slugify
 
 # Banque de photos par catégorie (static/img/accueil/) : chaque événement sans affiche reçoit l'une d'elles
@@ -75,6 +76,9 @@ class Evenement(models.Model):
     categorie = models.ForeignKey(Categorie, on_delete=models.PROTECT, related_name="evenements", verbose_name="catégorie")
     lieu = models.ForeignKey(Lieu, on_delete=models.PROTECT, related_name="evenements")
     organisateur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="evenements_organises")
+    client = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                               related_name="evenements_commandes", limit_choices_to={"role": "CLIENT"},
+                               help_text="Commanditaire de l'événement (rôle Client), s'il y en a un.")
     date_debut = models.DateTimeField("date de début")
     date_fin = models.DateTimeField("date de fin")
     capacite = models.PositiveIntegerField("capacité")
@@ -158,3 +162,154 @@ class Evenement(models.Model):
     def annuler(self):
         self.statut = self.Statut.ANNULE
         self.save(update_fields=["statut"])
+
+
+class DemandeEvenement(models.Model):
+    """Demande d'organisation déposée par un client (commanditaire) auprès de l'agence.
+
+    Cycle de vie : SOUMISE → EN_ETUDE → DEVIS_PROPOSE → ACCEPTEE → EN_ORGANISATION,
+    avec les sorties ANNULEE (client), REFUSEE (agence) et DEVIS_REFUSE (client ; l'agence peut re-proposer).
+    Les droits (qui peut agir) sont dans ``core.permissions`` ; ce modèle ne valide que les transitions.
+    """
+
+    class Statut(models.TextChoices):
+        SOUMISE = "SOUMISE", "Soumise"
+        EN_ETUDE = "EN_ETUDE", "En étude"
+        DEVIS_PROPOSE = "DEVIS_PROPOSE", "Devis proposé"
+        ACCEPTEE = "ACCEPTEE", "Devis accepté"
+        DEVIS_REFUSE = "DEVIS_REFUSE", "Devis refusé"
+        REFUSEE = "REFUSEE", "Refusée"
+        ANNULEE = "ANNULEE", "Annulée"
+        EN_ORGANISATION = "EN_ORGANISATION", "En organisation"
+
+    TRANSITIONS = {
+        Statut.SOUMISE: {Statut.EN_ETUDE, Statut.REFUSEE, Statut.ANNULEE},
+        Statut.EN_ETUDE: {Statut.DEVIS_PROPOSE, Statut.REFUSEE, Statut.ANNULEE},
+        Statut.DEVIS_PROPOSE: {Statut.ACCEPTEE, Statut.DEVIS_REFUSE},
+        Statut.DEVIS_REFUSE: {Statut.DEVIS_PROPOSE},
+        Statut.ACCEPTEE: {Statut.EN_ORGANISATION},
+        Statut.REFUSEE: set(),
+        Statut.ANNULEE: set(),
+        Statut.EN_ORGANISATION: set(),
+    }
+    # étapes du parcours normal, affichées dans la frise
+    PARCOURS = (Statut.SOUMISE, Statut.EN_ETUDE, Statut.DEVIS_PROPOSE, Statut.ACCEPTEE, Statut.EN_ORGANISATION)
+    EN_COURS = (Statut.SOUMISE, Statut.EN_ETUDE, Statut.DEVIS_PROPOSE, Statut.DEVIS_REFUSE, Statut.ACCEPTEE)
+
+    client = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="demandes_evenement",
+                               limit_choices_to={"role": "CLIENT"})
+    titre = models.CharField(max_length=150)
+    type_evenement = models.ForeignKey(Categorie, on_delete=models.PROTECT, null=True, blank=True,
+                                       related_name="demandes", verbose_name="type d'événement")
+    description = models.TextField(help_text="Votre projet : ambiance, déroulé souhaité, contraintes…")
+    date_souhaitee = models.DateField("date souhaitée")
+    ville = models.CharField(max_length=80, blank=True)
+    nb_invites = models.PositiveIntegerField("nombre d'invités", validators=[MinValueValidator(1)])
+    budget_indicatif = models.DecimalField("budget indicatif (DT)", max_digits=10, decimal_places=2, null=True,
+                                           blank=True, validators=[MinValueValidator(0)])
+    statut = models.CharField(max_length=16, choices=Statut.choices, default=Statut.SOUMISE)
+    responsable = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="demandes_suivies")
+    montant_devis = models.DecimalField("montant du devis (DT)", max_digits=10, decimal_places=2, null=True,
+                                        blank=True, validators=[MinValueValidator(0)])
+    message_devis = models.TextField("message du devis", blank=True)
+    motif_refus = models.TextField("motif du refus", blank=True)
+    evenement = models.OneToOneField(Evenement, null=True, blank=True, on_delete=models.SET_NULL,
+                                     related_name="demande")
+    date_creation = models.DateTimeField(auto_now_add=True)
+    date_maj = models.DateTimeField("dernière mise à jour", auto_now=True)
+
+    class Meta:
+        verbose_name = "demande d'organisation"
+        verbose_name_plural = "demandes d'organisation"
+        ordering = ["-date_creation"]
+
+    def __str__(self):
+        return self.titre
+
+    def get_absolute_url(self):
+        return reverse("evenements:demande_detail", args=[self.pk])
+
+    def clean(self):
+        # à la création seulement : une demande ancienne reste modifiable dans l'admin
+        if self._state.adding and self.date_souhaitee and self.date_souhaitee <= timezone.localdate():
+            raise ValidationError({"date_souhaitee": "La date souhaitée doit être dans le futur."})
+
+    # ---- transitions (lèvent ValidationError si l'action n'est pas permise dans l'état actuel) ----
+    def peut_passer_a(self, statut):
+        return statut in self.TRANSITIONS.get(self.statut, set())
+
+    def _verifier(self, statut):
+        if not self.peut_passer_a(statut):
+            raise ValidationError(f"Action impossible : la demande est « {self.get_statut_display().lower()} ».")
+
+    def _passer_a(self, statut, champs=()):
+        self._verifier(statut)
+        self.statut = statut
+        self.save(update_fields=["statut", "date_maj", *champs])
+
+    @staticmethod
+    def _motif_obligatoire(motif):
+        motif = (motif or "").strip()
+        if not motif:
+            raise ValidationError("Le motif est obligatoire.")
+        return motif
+
+    def prendre_en_charge(self, user):
+        self._verifier(self.Statut.EN_ETUDE)
+        self.responsable = user
+        self._passer_a(self.Statut.EN_ETUDE, ["responsable"])
+
+    def proposer_devis(self, montant, message=""):
+        self._verifier(self.Statut.DEVIS_PROPOSE)
+        if montant is None or montant <= 0:
+            raise ValidationError("Le montant du devis doit être supérieur à 0.")
+        self.montant_devis, self.message_devis, self.motif_refus = montant, message or "", ""
+        self._passer_a(self.Statut.DEVIS_PROPOSE, ["montant_devis", "message_devis", "motif_refus"])
+
+    def accepter_devis(self):
+        self._passer_a(self.Statut.ACCEPTEE)
+
+    def refuser_devis(self, motif):
+        self._verifier(self.Statut.DEVIS_REFUSE)
+        self.motif_refus = self._motif_obligatoire(motif)
+        self._passer_a(self.Statut.DEVIS_REFUSE, ["motif_refus"])
+
+    def refuser(self, motif):
+        self._verifier(self.Statut.REFUSEE)
+        self.motif_refus = self._motif_obligatoire(motif)
+        self._passer_a(self.Statut.REFUSEE, ["motif_refus"])
+
+    def annuler(self):
+        self._passer_a(self.Statut.ANNULEE)
+
+    def lier_evenement(self, evenement):
+        self._verifier(self.Statut.EN_ORGANISATION)
+        self.evenement = evenement
+        self._passer_a(self.Statut.EN_ORGANISATION, ["evenement"])
+
+    # ---- affichage ----
+    @property
+    def etapes(self):
+        """Frise du parcours normal : [{libelle, etat}] avec etat = fait / courant / a_venir."""
+        if self.statut in self.PARCOURS:
+            rang = self.PARCOURS.index(self.statut)
+        elif self.statut == self.Statut.DEVIS_REFUSE:
+            rang = self.PARCOURS.index(self.Statut.DEVIS_PROPOSE)
+        else:   # REFUSEE / ANNULEE : arrêtée avant le devis
+            rang = 1 if self.responsable_id else 0
+        return [{"libelle": self.Statut(s).label, "etat": "fait" if i < rang else "courant" if i == rang else "a_venir"}
+                for i, s in enumerate(self.PARCOURS)]
+
+    BADGES = {"SOUMISE": "attente", "EN_ETUDE": "", "DEVIS_PROPOSE": "demandee", "ACCEPTEE": "confirmee",
+              "EN_ORGANISATION": "publie", "DEVIS_REFUSE": "annulee", "REFUSEE": "annulee", "ANNULEE": "annulee"}
+
+    @property
+    def classe_badge(self):
+        """Classe CSS de badge existante (static/css/style.css) correspondant au statut."""
+        return self.BADGES.get(self.statut, "")
+
+    @property
+    def est_close(self):
+        """Plus aucune action possible (refusée, annulée ou en organisation)."""
+        return not self.TRANSITIONS.get(self.statut)

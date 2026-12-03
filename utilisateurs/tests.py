@@ -682,16 +682,25 @@ class FonctionsPermissionsTests(RolesBase):
         self.assertEqual(fiche_prestataire(presta), fiche)
         self.assertIsNone(fiche_prestataire(self.u["CLIENT"]))
 
-    def test_preparee_traiter_reservation(self):
+    def test_traiter_reservation(self):
         from types import SimpleNamespace
         from core.permissions import peut_traiter_reservation
         presta, orga = self.u["PRESTATAIRE"], self.u["ORGANISATEUR"]
-        resa = SimpleNamespace(evenement=SimpleNamespace(organisateur_id=orga.pk),
-                               prestataire=SimpleNamespace(compte_id=presta.pk))
-        self.assertEqual(self.autorises(lambda u: peut_traiter_reservation(u, resa)),
-                         {"ADMIN", "ORGANISATEUR", "PRESTATAIRE", "root"})
-        autre = SimpleNamespace(evenement=SimpleNamespace(organisateur_id=-1), prestataire=SimpleNamespace(compte_id=-1))
-        self.assertEqual(self.autorises(lambda u: peut_traiter_reservation(u, autre)), {"ADMIN", "root"})
+
+        def resa(statut, compte_id=presta.pk, organisateur_id=orga.pk):
+            return SimpleNamespace(evenement=SimpleNamespace(organisateur_id=organisateur_id),
+                                   prestataire=SimpleNamespace(compte_id=compte_id), statut=statut)
+        # le prestataire confirme ou refuse une réservation DEMANDEE de sa fiche
+        for cible in ("CONFIRMEE", "ANNULEE"):
+            self.assertEqual(self.autorises(lambda u: peut_traiter_reservation(u, resa("DEMANDEE"), cible)),
+                             {"ADMIN", "ORGANISATEUR", "PRESTATAIRE", "root"}, cible)
+        # il n'annule pas une réservation déjà CONFIRMEE (organisateur et admin seulement)
+        self.assertEqual(self.autorises(lambda u: peut_traiter_reservation(u, resa("CONFIRMEE"), "ANNULEE")),
+                         {"ADMIN", "ORGANISATEUR", "root"})
+        # sans statut cible : pas de droit pour le prestataire
+        self.assertNotIn("PRESTATAIRE", self.autorises(lambda u: peut_traiter_reservation(u, resa("DEMANDEE"))))
+        autre = resa("DEMANDEE", compte_id=-1, organisateur_id=-1)
+        self.assertEqual(self.autorises(lambda u: peut_traiter_reservation(u, autre, "CONFIRMEE")), {"ADMIN", "root"})
 
 
 class MixinsTests(RolesBase):
@@ -770,10 +779,14 @@ class NavigationRolesTests(RolesBase):
         metier = ["evenements", "participants", "programmes", "prestataires", "ressources"]
         attendu = {"ADMIN": ["apercu", *metier, "utilisateurs"], "ORGANISATEUR": ["apercu", *metier],
                    "CLIENT": ["apercu"], "PARTICIPANT": ["apercu"], "PRESTATAIRE": ["apercu"]}
+        # client et prestataire n'achètent pas de billets : pas de « Mes billets »
+        espace = {"ADMIN": ["billets", "profil"], "ORGANISATEUR": ["billets", "profil"],
+                  "PARTICIPANT": ["billets", "profil"], "CLIENT": ["profil", "demandes"],
+                  "PRESTATAIRE": ["profil", "mes_reservations", "ma_fiche"]}
         for r, modules in attendu.items():
             principale, personnelle, _ = self.nav(self.u[r])
             self.assertEqual(principale, modules, r)
-            self.assertEqual(personnelle, ["billets", "profil"], r)
+            self.assertEqual(personnelle, espace[r], r)
 
     def test_tous_les_liens_existent(self):
         for r in ROLES:
@@ -792,17 +805,20 @@ class NavigationRolesTests(RolesBase):
 
     def test_espace_declare_par_une_gestion(self):
         """Point d'extension : une gestion déclare ``ESPACE`` dans son navigation.py ; le lien n'apparaît
-        qu'aux rôles autorisés. (Simulé ici : aucune gestion ne le déclare encore.)"""
+        qu'aux rôles autorisés (simulé ici avec une page fictive, en plus des espaces réels)."""
         from core.navigation import Module
         from core.permissions import acces_espace_client
         import utilisateurs.navigation as nav_u
-        demo = Module("demandes", "Mes demandes", "utilisateurs:profil", "profil", acces_espace_client,
+        demo = Module("demo_espace", "Démo", "utilisateurs:profil", "profil", acces_espace_client,
                       namespace="utilisateurs", urls_actives=())
         with mock.patch.object(nav_u, "ESPACE", (demo,), create=True):
             for r, voit in {"CLIENT": True, "ADMIN": True, "PARTICIPANT": False, "PRESTATAIRE": False,
                             "ORGANISATEUR": False}.items():
-                self.assertEqual("demandes" in self.nav(self.u[r])[1], voit, r)
-        self.assertNotIn("demandes", self.nav(self.u["CLIENT"])[1])   # sans déclaration : rien d'ajouté
+                self.assertEqual("demo_espace" in self.nav(self.u[r])[1], voit, r)
+        self.assertNotIn("demo_espace", self.nav(self.u["CLIENT"])[1])   # sans déclaration : rien d'ajouté
+        # espace réel déclaré par evenements/navigation.py : « Mes demandes », au client seulement
+        for r in ROLES:
+            self.assertEqual("demandes" in self.nav(self.u[r])[1], r == "CLIENT", r)
 
 
 class MatriceAccesServeurTests(RolesBase):
@@ -810,8 +826,9 @@ class MatriceAccesServeurTests(RolesBase):
 
     def test_matrice(self):
         tous, orga = {*ROLES}, {"ADMIN", "ORGANISATEUR"}
+        billetterie = {"ADMIN", "ORGANISATEUR", "PARTICIPANT"}   # client et prestataire n'achètent pas de billets
         pages = {
-            "core:dashboard": tous, "utilisateurs:profil": tous, "participants:mes_inscriptions": tous,
+            "core:dashboard": tous, "utilisateurs:profil": tous, "participants:mes_inscriptions": billetterie,
             "evenements:liste": tous,
             "evenements:mes_evenements": orga, "evenements:creer": orga, "evenements:lieux": orga,
             "participants:index": orga, "programmes:index": orga,

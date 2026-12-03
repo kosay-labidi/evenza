@@ -38,12 +38,14 @@
       {% if billets %}<ul class="ed-tl">{% for t in billets %}<li><span>{{ t.nom }}{% if t.restants is not None %} <small>· {{ t.restants }} restant{{ t.restants|pluralize }}</small>{% endif %}</span><b>{% if t.prix %}{{ t.prix|floatformat:0 }} DT{% else %}Gratuit{% endif %}</b></li>{% endfor %}</ul>{% endif %}
       <div class="ed-fill"><span>{{ object.nb_inscrits }} / {{ object.capacite }} places · {{ object.places_restantes }} restante{{ object.places_restantes|pluralize }}</span><span>{{ object.taux_remplissage }} %</span></div>
       <div class="ed-bar" role="progressbar" aria-label="Taux de remplissage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ object.taux_remplissage }}"><i style="width:{% widthratio object.nb_inscrits object.capacite 100 %}%"></i></div>
-      {% if object.statut == "PUBLIE" %}
+      {% if suivi_url %}<a class="btn dark ed-cta" href="{{ suivi_url }}">Suivre mon événement</a>
+      {% elif object.statut == "PUBLIE" %}
         {% if mon_inscription and mon_inscription.statut != "ANNULEE" %}
           <a class="btn dark ed-cta" href="{{ mon_inscription.get_absolute_url }}">Voir mon billet</a>
-        {% elif user.is_authenticated %}
+        {% elif peut_reserver_billet %}
           <a class="btn dark ed-cta" href="{% url 'participants:reserver' object.pk %}">{% if object.est_complet %}Rejoindre la liste d'attente{% else %}Réserver mes billets{% endif %}</a>
-        {% else %}<a class="btn dark ed-cta" href="{% url 'utilisateurs:login' %}?next={% url 'participants:reserver' object.pk %}">Se connecter pour réserver</a>{% endif %}
+        {% elif not user.is_authenticated %}<a class="btn dark ed-cta" href="{% url 'utilisateurs:login' %}?next={% url 'participants:reserver' object.pk %}">Se connecter pour réserver</a>
+        {% else %}<p class="ed-note">La billetterie est réservée aux participants.</p>{% endif %}
       {% elif object.statut == "ANNULE" %}<p class="ed-note">Cet événement est annulé : la billetterie est fermée.</p>
       {% elif object.statut == "TERMINE" %}<p class="ed-note">Cet événement est terminé.</p>
       {% else %}<p class="ed-note">Brouillon : la billetterie ouvrira à la publication.</p>{% endif %}

@@ -64,11 +64,14 @@ class MenuParRoleTests(Fixtures):
         self.assertEqual(cles, ["apercu", "evenements", "participants", "programmes", "prestataires", "ressources"])
 
     def test_participant_client_prestataire_ne_voient_que_la_vue_d_ensemble(self):
+        # « Mes billets » : billetterie du participant uniquement (ni client ni prestataire)
+        attendu = {"PARTICIPANT": ["billets", "profil"], "CLIENT": ["profil", "demandes"],
+                   "PRESTATAIRE": ["profil", "mes_reservations", "ma_fiche"]}
         for u in (self.part, self.client_, self.presta):
             r, cles = self.nav(u)
             self.assertEqual(cles, ["apercu"], u.role)
             perso = [m["cle"] for m in r.context["nav_espace"]["personnelle"]]
-            self.assertEqual(perso, ["billets", "profil"])
+            self.assertEqual(perso, attendu[u.role], u.role)
 
     def test_libelles_de_la_barre_laterale_du_dashboard(self):
         r, _ = self.nav(self.admin)
@@ -149,3 +152,91 @@ class SitePublicTests(TestCase):
             r = self.client.get(reverse(url))
             self.assertEqual(r.status_code, 200, url)
             self.assertNotContains(r, 'id="app-side"')
+
+
+# ======================================================================= vue d'ensemble selon le rôle
+class DashboardRolesTests(Fixtures):
+    """Chaque rôle a sa vue d'ensemble : ni le client ni le prestataire n'ont de compteurs de billets."""
+
+    def dashboard(self, user):
+        self.client.force_login(user)
+        r = self.client.get(reverse("core:dashboard"))
+        self.assertEqual(r.status_code, 200, user.role)
+        return r
+
+    def test_pas_de_billets_pour_client_et_prestataire(self):
+        for u in (self.client_, self.presta):
+            ctx = self.dashboard(u).context
+            for cle in ("mes_inscriptions", "nb_billets", "nb_attente", "nb_a_venir"):
+                self.assertNotIn(cle, ctx, f"{u.role} : {cle}")
+        for u in (self.part, self.orga, self.admin):
+            self.assertIn("nb_billets", self.dashboard(u).context, u.role)
+
+    def test_vue_client(self):
+        from decimal import Decimal
+        from evenements.models import DemandeEvenement
+        d = DemandeEvenement.objects.create(client=self.client_, titre="Gala d'entreprise", description="x",
+                                            date_souhaitee=timezone.localdate() + timedelta(days=40), nb_invites=50)
+        d.prendre_en_charge(self.orga)
+        d.proposer_devis(Decimal("8000"))
+        r = self.dashboard(self.client_)
+        self.assertEqual(list(r.context["devis_en_attente"]), [d])
+        self.assertEqual(r.context["nb_demandes_en_cours"], 1)
+        self.assertContains(r, "Répondre au devis")
+        self.assertContains(r, d.get_absolute_url())
+
+    def test_vue_prestataire(self):
+        from decimal import Decimal
+        from prestataires.models import Prestataire, Reservation, Service
+        service = Service.objects.create(nom="Sono", type="SON")
+        fiche = Prestataire.objects.create(nom="Son Pro", compte=self.presta)
+        fiche.services.add(service)
+        evt = Evenement.objects.filter(organisateur=self.orga).first()
+        Reservation.objects.create(evenement=evt, prestataire=fiche, service=service, montant=Decimal("100"))
+        ctx = self.dashboard(self.presta).context
+        self.assertEqual((ctx["nb_presta_demandees"], ctx["nb_presta_confirmees"]), (1, 0))
+        self.assertEqual(len(ctx["prochaines_prestations"]), 1)
+
+    def test_compteur_demandes_pour_l_agence(self):
+        from evenements.models import DemandeEvenement
+        DemandeEvenement.objects.create(client=self.client_, titre="Mariage", description="x",
+                                        date_souhaitee=timezone.localdate() + timedelta(days=40), nb_invites=50)
+        for u in (self.orga, self.admin):
+            self.assertEqual(self.dashboard(u).context["nb_demandes_a_traiter"], 1, u.role)
+
+
+class LienAdminDjangoTests(Fixtures):
+    """Le lien « Administration Django » suit peut_acceder_admin_django (is_staff), pas le rôle ADMIN."""
+
+    def test_lien_selon_is_staff(self):
+        url = reverse("admin:index")
+        self.client.force_login(self.admin)   # rôle ADMIN sans is_staff
+        self.assertNotContains(self.client.get(reverse("core:dashboard")), f'href="{url}"')
+        staff = Utilisateur.objects.create_user("tech", "tech@ex.tn", MDP, role="ORGANISATEUR", is_staff=True)
+        self.client.force_login(staff)
+        self.assertContains(self.client.get(reverse("core:dashboard")), f'href="{url}"')
+
+
+class PanneauPublicTests(Fixtures):
+    """Pages publiques : le panneau du compte (barre de navigation mobile) liste les pages personnelles
+    autorisées pour le rôle (nav_espace.personnelle), jamais un lien « Mes billets » en dur."""
+
+    def accueil(self, user):
+        self.client.force_login(user)
+        r = self.client.get(reverse("core:home"))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("nav_espace", r.context, user.role)   # disponible aussi hors de l'espace professionnel
+        return r
+
+    def test_pas_de_mes_billets_pour_client_et_prestataire(self):
+        r = self.accueil(self.client_)
+        self.assertNotContains(r, "Mes billets")
+        self.assertNotContains(r, reverse("participants:mes_inscriptions"))
+        self.assertContains(r, reverse("evenements:mes_demandes"))
+        r = self.accueil(self.presta)
+        self.assertNotContains(r, "Mes billets")
+        self.assertNotContains(r, reverse("participants:mes_inscriptions"))
+        self.assertContains(r, reverse("prestataires:mes_reservations"))
+
+    def test_mes_billets_pour_le_participant(self):
+        self.assertContains(self.accueil(self.part), reverse("participants:mes_inscriptions"))

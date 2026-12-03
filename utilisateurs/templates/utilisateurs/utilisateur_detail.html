@@ -41,11 +41,12 @@
       {% if compte.est_organisateur or activite.nb_evenements %}<li><span class="muted">Événements organisés</span><b>{{ activite.nb_evenements }}</b></li>{% endif %}
       <li><span class="muted">Réservations de billets</span><b>{{ activite.inscriptions.total }}</b></li>
       {% if activite.inscriptions.total %}<li><span class="muted">… dont confirmées / en attente / annulées</span><b>{{ activite.inscriptions.confirmees }} / {{ activite.inscriptions.attente }} / {{ activite.inscriptions.annulees }}</b></li>{% endif %}
+      {% if compte.est_client or activite.nb_demandes %}<li><span class="muted">Demandes d'organisation</span><b>{{ activite.nb_demandes }}</b></li>
+      <li><span class="muted">Événements commandés</span><b>{{ activite.nb_evenements_commandes }}</b></li>{% endif %}
       {% if activite.prestataire %}<li><span class="muted">Fiche prestataire</span><b>{{ activite.prestataire.fiche }}</b></li>
       <li><span class="muted">Réservations reçues</span><b>{{ activite.prestataire.nb_reservations }}</b></li>
       {% elif compte.est_prestataire %}<li><span class="muted">Fiche prestataire</span><b>Aucune fiche rattachée</b></li>{% endif %}
     </ul>
-    {% if compte.est_client %}<p class="muted small" style="margin:10px 0 0">Aucune donnée « client » propre (demande d'événement) n'existe encore dans l'application.</p>{% endif %}
   </section>
 </div>
 

@@ -210,12 +210,16 @@ class FicheTests(Base):
         Prestataire.objects.create(nom="Son Pro", compte=self.presta, email="son@ex.tn")
         r = self.fiche(self.presta)
         self.assertEqual(str(r.context["activite"]["prestataire"]["fiche"]), "Son Pro")
-        self.assertContains(r, "Préparées, pas encore appliquées")
+        # règles prestataire désormais appliquées : espace dédié, plus de section « préparées »
+        self.assertContains(r, "Mes réservations")
+        self.assertNotContains(r, "Préparées, pas encore appliquées")
 
     def test_client_sans_fonctionnalite_fictive(self):
         r = self.fiche(self.client_)
-        self.assertContains(r, "Aucune donnée « client » propre")
-        self.assertContains(r, "fonctionnalité future, non disponible")
+        self.assertContains(r, "Demandes d'organisation")   # activité réelle du client (plus de texte fictif)
+        # l'espace client existe désormais (« Mes demandes ») : plus de mention de fonctionnalité future
+        self.assertContains(r, "Mes demandes")
+        self.assertNotContains(r, "fonctionnalité future, non disponible")
 
     def test_compte_protege(self):
         r = self.fiche(self.root)

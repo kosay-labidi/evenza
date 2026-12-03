@@ -842,3 +842,126 @@ class TelephoneTests(BaseTests):
                                                              "services": [self.traiteur.pk]})
         self.assertContains(r, '<small class="pr-err" role="alert">Ce numéro n&#x27;est pas un numéro tunisien valide.')
         self.assertFalse(Prestataire.objects.filter(nom="X").exists())
+
+
+# ======================================================================= espace du prestataire
+class EspacePrestataireTests(BaseTests):
+    """Le compte prestataire voit les réservations de SA fiche, confirme ou refuse celles encore demandées,
+    mais n'annule jamais une réservation confirmée. Sans fiche rattachée : état vide, jamais d'erreur 500."""
+
+    def setUp(self):
+        super().setUp()
+        mk = Utilisateur.objects.create_user
+        self.compte = mk("presta", password=MDP, role="PRESTATAIRE")
+        self.compte2 = mk("presta2", password=MDP, role="PRESTATAIRE")
+        self.sans_fiche = mk("presta3", password=MDP, role="PRESTATAIRE")
+        self.client_ = mk("cli", password=MDP, role="CLIENT")
+        self.p.compte = self.compte
+        self.p.save()
+        self.p2 = Prestataire.objects.create(nom="P2", email="p2@ex.tn", compte=self.compte2)
+        self.p2.services.add(self.son)
+        self.resa = Reservation.objects.create(evenement=self.evt, prestataire=self.p, service=self.traiteur,
+                                               montant=Decimal("500"))
+        self.resa_confirmee = Reservation.objects.create(evenement=self.evt_autre, prestataire=self.p,
+                                                         service=self.traiteur, montant=Decimal("300"),
+                                                         statut=Reservation.Statut.CONFIRMEE)
+        self.resa_autre = Reservation.objects.create(evenement=self.evt, prestataire=self.p2, service=self.son,
+                                                     montant=Decimal("200"))
+
+    def statut_url(self, r, statut):
+        return reverse("prestataires:reservation_statut", args=[r.pk, statut])
+
+    def test_ne_voit_que_les_reservations_de_sa_fiche(self):
+        self.login(self.compte)
+        r = self.client.get(reverse("prestataires:mes_reservations"))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(set(r.context["reservations"]), {self.resa, self.resa_confirmee})
+        self.assertEqual(list(r.context["reservations"])[0], self.resa)   # les « Demandée » d'abord
+        r = self.client.get(reverse("prestataires:mes_reservations") + "?statut=CONFIRMEE")
+        self.assertEqual(list(r.context["reservations"]), [self.resa_confirmee])
+
+    def test_confirme_une_reservation_demandee_de_sa_fiche(self):
+        self.login(self.compte)
+        r = self.client.post(self.statut_url(self.resa, "CONFIRMEE"))
+        self.assertRedirects(r, reverse("prestataires:mes_reservations"))
+        self.resa.refresh_from_db()
+        self.assertEqual(self.resa.statut, Reservation.Statut.CONFIRMEE)
+
+    def test_refuse_une_reservation_demandee_de_sa_fiche(self):
+        self.login(self.compte)
+        self.client.post(self.statut_url(self.resa, "ANNULEE"))
+        self.resa.refresh_from_db()
+        self.assertEqual(self.resa.statut, Reservation.Statut.ANNULEE)
+
+    def test_next_sur_reste_prioritaire(self):
+        self.login(self.compte)
+        r = self.client.post(self.statut_url(self.resa, "CONFIRMEE"), {"next": reverse("core:dashboard")})
+        self.assertRedirects(r, reverse("core:dashboard"))
+
+    def test_refuse_sur_la_fiche_d_un_autre(self):
+        self.login(self.compte)
+        self.assertEqual(self.client.post(self.statut_url(self.resa_autre, "CONFIRMEE")).status_code, 403)
+        self.resa_autre.refresh_from_db()
+        self.assertEqual(self.resa_autre.statut, Reservation.Statut.DEMANDEE)
+
+    def test_n_annule_pas_une_reservation_confirmee(self):
+        self.login(self.compte)
+        self.assertEqual(self.client.post(self.statut_url(self.resa_confirmee, "ANNULEE")).status_code, 403)
+        self.resa_confirmee.refresh_from_db()
+        self.assertEqual(self.resa_confirmee.statut, Reservation.Statut.CONFIRMEE)
+        # l'organisateur de l'événement le peut toujours (règle inchangée)
+        self.login(self.autre_org)
+        self.client.post(self.statut_url(self.resa_confirmee, "ANNULEE"))
+        self.resa_confirmee.refresh_from_db()
+        self.assertEqual(self.resa_confirmee.statut, Reservation.Statut.ANNULEE)
+
+    def test_organisateur_et_admin_inchanges(self):
+        self.login(self.org)
+        r = self.client.post(self.statut_url(self.resa, "CONFIRMEE"))
+        self.assertRedirects(r, reverse("prestataires:reservations_evenement", args=[self.evt.pk]))
+        self.login(self.autre_org)   # pas son événement
+        self.assertEqual(self.client.post(self.statut_url(self.resa_autre, "CONFIRMEE")).status_code, 403)
+        self.login(self.admin)
+        self.client.post(self.statut_url(self.resa_autre, "CONFIRMEE"))
+        self.resa_autre.refresh_from_db()
+        self.assertEqual(self.resa_autre.statut, Reservation.Statut.CONFIRMEE)
+
+    def test_compte_sans_fiche(self):
+        self.login(self.sans_fiche)
+        for nom in ("prestataires:mes_reservations", "prestataires:ma_fiche", "core:dashboard"):
+            r = self.client.get(reverse(nom))
+            self.assertEqual(r.status_code, 200, nom)
+            self.assertContains(r, "rattaché à aucune fiche prestataire", msg_prefix=nom)
+        self.assertEqual(self.client.post(self.statut_url(self.resa, "CONFIRMEE")).status_code, 403)
+
+    def test_ma_fiche_en_lecture_seule(self):
+        self.login(self.compte)
+        r = self.client.get(reverse("prestataires:ma_fiche"))
+        self.assertEqual(r.context["fiche"], self.p)
+        self.assertContains(r, "p@ex.tn")
+        self.assertNotContains(r, reverse("prestataires:modifier", args=[self.p.pk]))
+
+    def test_acces_selon_le_role(self):
+        for nom in ("prestataires:mes_reservations", "prestataires:ma_fiche"):
+            for u in (self.client_, self.participant, self.org):
+                self.login(u)
+                self.assertEqual(self.client.get(reverse(nom)).status_code, 403, f"{u.username} → {nom}")
+            self.login(self.admin)   # supervision
+            self.assertEqual(self.client.get(reverse(nom)).status_code, 200, nom)
+            self.client.logout()
+            self.assertEqual(self.client.get(reverse(nom)).status_code, 302, nom)
+        self.login(self.admin)
+        r = self.client.get(reverse("prestataires:mes_reservations"))
+        self.assertEqual(set(r.context["reservations"]), {self.resa, self.resa_confirmee, self.resa_autre})
+
+    def test_menu_du_prestataire(self):
+        for u, attendu in ((self.compte, True), (self.admin, False), (self.org, False)):
+            self.login(u)
+            cles = [m["cle"] for m in self.client.get(reverse("core:dashboard")).context["nav_espace"]["personnelle"]]
+            self.assertEqual("mes_reservations" in cles and "ma_fiche" in cles, attendu, u.username)
+
+    def test_pas_de_gestion_de_l_agence(self):
+        self.login(self.compte)
+        for url in (reverse("prestataires:liste"), reverse("prestataires:detail", args=[self.p.pk]),
+                    reverse("prestataires:reservations_evenement", args=[self.evt.pk])):
+            self.assertEqual(self.client.get(url).status_code, 403, url)

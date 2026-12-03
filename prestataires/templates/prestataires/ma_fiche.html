@@ -1,0 +1,19 @@
+{% extends "detail_base.html" %}{% block title %}Ma fiche{% endblock %}
+{% block eyebrow %}Espace prestataire{% endblock %}
+{% block heading %}{% if fiche %}{{ fiche.nom }}{% else %}Ma fiche{% endif %}{% endblock %}
+{% block intro_wrap %}{% if fiche %}<p>Fiche tenue par l'agence, en lecture seule. Pour la modifier, contactez l'agence.</p>{% endif %}{% endblock %}
+{% block page_actions %}{% if fiche %}<a class="btn primary" href="{% url 'prestataires:mes_reservations' %}">Mes réservations</a>{% endif %}{% endblock %}
+{% block detail %}
+{% if fiche %}
+<div class="panel-head"><h2>Coordonnées</h2></div>
+<dl class="dl">
+  <dt>E-mail</dt><dd>{{ fiche.email|default:"—" }}</dd>
+  <dt>Téléphone</dt><dd>{{ fiche.telephone|default:"—" }}</dd>
+  <dt>Validation</dt><dd>{{ fiche.get_statut_validation_display }}</dd>
+</dl>
+<div class="panel-head" style="margin-top:28px"><h2>Services</h2></div>
+<ul>{% for s in services %}<li>{{ s }}</li>{% empty %}<li class="muted">Aucun service renseigné.</li>{% endfor %}</ul>
+{% else %}
+{% include "partials/empty_state.html" with icone="prestataires" titre="Aucune fiche prestataire rattachée" texte="Votre compte n'est rattaché à aucune fiche prestataire, contactez l'agence." %}
+{% endif %}
+{% endblock %}

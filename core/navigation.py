@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from importlib import import_module
 from typing import Callable
 
-from .permissions import est_connecte
+from .permissions import est_connecte, peut_reserver_billet
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,8 @@ APERCU = Module("apercu", "Vue d'ensemble", "core:dashboard", "apercu", est_conn
 
 # Espace personnel (« Retour au site » et « Déconnexion » sont ajoutés par le template).
 ESPACE_PERSONNEL = (
-    Module("billets", "Mes billets", "participants:mes_inscriptions", "billet", est_connecte, namespace="participants",
+    Module("billets", "Mes billets", "participants:mes_inscriptions", "billet", peut_reserver_billet,
+           namespace="participants",
            urls_actives=("mes_inscriptions", "billet", "avis", "reserver", "inscrire", "annuler")),
     Module("profil", "Mon profil", "utilisateurs:profil", "profil", est_connecte, namespace="utilisateurs",
            urls_actives=("profil",)),

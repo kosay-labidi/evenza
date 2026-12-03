@@ -93,7 +93,7 @@ La plateforme est organisée en **deux espaces** :
 | Espace | Gabarit | Contenu |
 |---|---|---|
 | **Site public** | `templates/base.html` + `partials/navbar.html` | Accueil (vidéos, animations), catalogue et détail des événements, réservation de billets, connexion / inscription, À propos, Contact, FAQ |
-| **Espace professionnel** | `templates/app_base.html` + `partials/sidebar.html` | Vue d'ensemble puis un module par gestion : Événements, Participants, Programmes, Prestataires, Ressources, Utilisateurs ; espace personnel (Mes billets, Mon profil, Retour au site, Déconnexion) |
+| **Espace professionnel** | `templates/app_base.html` + `partials/sidebar.html` | Vue d'ensemble puis un module par gestion : Événements, Participants, Programmes, Prestataires, Ressources, Utilisateurs ; espace personnel selon le rôle (Mes billets, Mes demandes, Mes réservations, Ma fiche, Mon profil, Retour au site, Déconnexion) |
 
 La barre latérale est **générée** : chaque application déclare son module dans `<app>/navigation.py`
 (intitulé, icône, page d'entrée, sous-liens, règle d'accès) et `core/navigation.py` les assemble.
@@ -104,7 +104,9 @@ qu'un lien masqué correspond toujours à une page refusée (HTTP 403).
 |---|---|
 | Administrateur | Vue d'ensemble + les six modules + Administration Django |
 | Organisateur | Vue d'ensemble, Événements, Participants, Programmes, Prestataires, Ressources |
-| Participant, Client, Prestataire | Vue d'ensemble, Mes billets, Mon profil |
+| Participant | Vue d'ensemble, Mes billets, Mon profil |
+| Client | Vue d'ensemble, Mes demandes (demandes d'organisation, devis, suivi de son événement), Mon profil |
+| Prestataire | Vue d'ensemble, Mes réservations (confirmer / refuser), Ma fiche, Mon profil |
 
 ## Stack technique
 
@@ -160,7 +162,8 @@ Créés par `seed_demo` :
 | `admin` | `Admin12345!` | Administrateur (accès à `/admin/`) |
 | `organisateur` | `Demo12345!` | Organisateur |
 | `participant` | `Demo12345!` | Participant |
-| `prestataire` | `Demo12345!` | Prestataire |
+| `prestataire` | `Demo12345!` | Prestataire (rattaché à la fiche « Délices de Carthage ») |
+| `client` | `Demo12345!` | Client (une demande d'organisation de chaque statut) |
 
 > ⚠️ Ces identifiants servent uniquement au développement local. Ne les utilisez pas en production.
 

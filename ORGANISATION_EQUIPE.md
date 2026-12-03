@@ -238,10 +238,35 @@ Les cinq acteurs existent bien dans le code. Aucune règle d'héritage n'a été
 | Prestataires | ✓ | ✓ | — | — | — | `peut_organiser` (annuaire partagé) |
 | Ressources | ✓ | ✓ | — | — | — | `peut_organiser` (catalogue partagé) |
 | Utilisateurs | ✓ | — | — | — | — | `est_administrateur` |
-| Mes billets, Mon profil | ✓ | ✓ | ✓ | ✓ | ✓ | `est_connecte` |
+| Mon profil | ✓ | ✓ | ✓ | ✓ | ✓ | `est_connecte` |
+| Mes billets (billetterie : réserver, billet, annuler, avis…) | ✓ | ✓ | ✓ | — | — | `peut_reserver_billet` + `BilletterieMixin` |
+| Mes demandes (espace client) | supervision¹ | — | — | ✓ (les siennes) | — | `est_client` (menu), `ClientRequiredMixin` |
+| Demandes clients (sous-lien du module Événements) | ✓ (toutes) | ✓ (libres + les siennes) | — | — | — | `peut_traiter_demandes` + `peut_gerer_demande` |
+| Suivi d'un événement (lecture seule) | ✓ | ✓ (les siens) | — | ✓ (le sien) | — | `peut_suivre_evenement` |
+| Mes réservations, Ma fiche (espace prestataire) | supervision¹ | — | — | — | ✓ (sa fiche) | `est_prestataire` (menu), `PrestataireRequiredMixin` |
+
+¹ L'admin accède aux pages des espaces client et prestataire pour la supervision, mais leurs liens ne
+s'affichent pas dans son menu.
+
+### Actions sur les demandes d'organisation et les réservations de prestataires
+
+| Action | Admin | Organisateur | Participant | Client | Prestataire |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Créer une demande d'organisation | — | — | — | ✓ | — |
+| Annuler sa demande (soumise ou en étude), accepter / refuser un devis | — | — | — | ✓ (les siennes) | — |
+| Prendre en charge, proposer un devis, refuser, créer l'événement | ✓ (toutes) | ✓ (libres + les siennes) | — | — | — |
+| Confirmer / refuser une réservation DEMANDEE | ✓ | ✓ (ses événements) | — | — | ✓ (sa fiche) |
+| Annuler une réservation CONFIRMEE | ✓ | ✓ (ses événements) | — | — | — |
+
+Cycle d'une demande (`evenements.DemandeEvenement`) : `SOUMISE` → `EN_ETUDE` (prise en charge) →
+`DEVIS_PROPOSE` → `ACCEPTEE` → `EN_ORGANISATION` (événement créé, rattaché au client) ; sorties
+`ANNULEE` (client), `REFUSEE` (agence, motif obligatoire) et `DEVIS_REFUSE` (client, motif obligatoire ;
+l'agence peut re-proposer un devis). Une fois une demande prise en charge, seuls son responsable et
+l'admin peuvent agir dessus.
 
 - Toutes les vues de gestion sont protégées par un mixin (`OrganisateurRequiredMixin`,
-  `ProprietaireEvenementMixin`, `AdminRequiredMixin`, `ModuleRequiredMixin`) : un utilisateur non autorisé
+  `ProprietaireEvenementMixin`, `AdminRequiredMixin`, `ModuleRequiredMixin`, `BilletterieMixin`,
+  `AgenceDemandesMixin`, `ClientRequiredMixin`, `PrestataireRequiredMixin`) : un utilisateur non autorisé
   reçoit une **403**, un visiteur anonyme est redirigé vers la connexion.
 - Les données sont filtrées côté serveur : un organisateur ne voit et ne modifie que ses événements
   (et leurs séances, inscrits, réservations, affectations) ; l'administrateur voit tout.
@@ -249,10 +274,6 @@ Les cinq acteurs existent bien dans le code. Aucune règle d'héritage n'a été
 
 ### Points à décider par le groupe
 
-- **Client** et **Prestataire** n'ont pas encore de fonctionnalités dédiées : ils disposent du même espace
-  qu'un participant (vue d'ensemble, billets, profil). Les cas d'utilisation correspondants (ex. « consulter
-  mes demandes de réservation » pour un prestataire, « demander l'organisation d'un événement » pour un
-  client) restent à développer par les gestions concernées (voir §8).
 - Les référentiels **Lieux, Intervenants, Prestataires, Ressources** sont partagés entre organisateurs :
   tout organisateur peut les modifier. C'est le comportement existant ; à confirmer.
 

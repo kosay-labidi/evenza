@@ -21,7 +21,7 @@
       <a href="{% url m.url_name %}" class="side-link{% if m.actif %} active{% endif %}"{% if m.actif %} aria-current="page"{% endif %} data-module="{{ m.cle }}">
         {% include "partials/icon.html" with nom=m.icone %}<span>{{ m.label }}</span></a>
     {% endfor %}
-    {% if user.est_admin %}<a href="{% url 'admin:index' %}" class="side-link">{% include "partials/icon.html" with nom="admin" %}<span>Administration Django</span></a>{% endif %}
+    {% if lien_admin_django %}<a href="{% url 'admin:index' %}" class="side-link">{% include "partials/icon.html" with nom="admin" %}<span>Administration Django</span></a>{% endif %}
   </nav>
   <div class="side-foot">
     <a href="{% url 'core:home' %}">{% include "partials/icon.html" with nom="site" taille=18 %}Retour au site</a>

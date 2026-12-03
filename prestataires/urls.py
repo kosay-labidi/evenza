@@ -17,4 +17,7 @@ urlpatterns = [
     path("evenement/<int:evenement_pk>/reservations/", views.ReservationsEvenementView.as_view(),
          name="reservations_evenement"),
     path("reservation/<int:pk>/<str:statut>/", views.ReservationStatutView.as_view(), name="reservation_statut"),
+    # espace du prestataire
+    path("mes-reservations/", views.MesReservationsPrestataireView.as_view(), name="mes_reservations"),
+    path("ma-fiche/", views.MaFichePrestataireView.as_view(), name="ma_fiche"),
 ]

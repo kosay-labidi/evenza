@@ -66,6 +66,16 @@ class PrestataireRequiredMixin(PermissionRequiseMixin):
     permission = permissions.acces_espace_prestataire
 
 
+class BilletterieMixin(PermissionRequiseMixin):
+    """Pages de billetterie (réserver, mes billets, billet, annuler, modifier, transférer, avis)."""
+    permission = permissions.peut_reserver_billet
+
+
+class AgenceDemandesMixin(PermissionRequiseMixin):
+    """Traitement des demandes d'organisation : admin + organisateurs."""
+    permission = permissions.peut_traiter_demandes
+
+
 class ModuleRequiredMixin(PermissionRequiseMixin):
     """Accès à la page d'entrée d'un module : applique la règle déclarée dans ``<app>/navigation.py``.
 

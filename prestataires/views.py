@@ -1,16 +1,19 @@
 from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.messages.views import SuccessMessageMixin
 from django.core.exceptions import ValidationError
-from django.db.models import Count, Q, Sum
+from django.db.models import Case, Count, IntegerField, Q, Sum, Value, When
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views import View
-from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
+from django.views.generic import CreateView, DeleteView, DetailView, ListView, TemplateView, UpdateView
 
-from core.mixins import AdminRequiredMixin, OrganisateurRequiredMixin, ProprietaireEvenementMixin, SuppressionMixin
-from core.permissions import est_administrateur, evenements_geres, peut_organiser
+from core.mixins import (AdminRequiredMixin, OrganisateurRequiredMixin, PrestataireRequiredMixin,
+                         ProprietaireEvenementMixin, SuppressionMixin)
+from core.permissions import (est_administrateur, est_prestataire, evenements_geres, fiche_prestataire,
+                              peut_organiser, peut_traiter_reservation, reservations_prestataire)
 from evenements.models import Evenement
 
 from .forms import PrestataireForm, RefusPrestataireForm, ReservationForm
@@ -241,15 +244,18 @@ class ReservationsEvenementView(ProprietaireEvenementMixin, ListView):
                                         **kwargs)
 
 
-class ReservationStatutView(ProprietaireEvenementMixin, View):
+class ReservationStatutView(LoginRequiredMixin, UserPassesTestMixin, View):
     """POST : fait évoluer le statut d'une réservation selon ``Reservation.TRANSITIONS``.
 
-    Redirige vers le paramètre « next » s'il est sûr, sinon vers « Réservations de l'événement ».
+    Droits : ``peut_traiter_reservation`` (organisateur de l'événement, admin, ou prestataire concerné pour
+    confirmer / refuser une réservation encore demandée). Redirige vers « next » s'il est sûr, sinon vers
+    « Mes réservations » (prestataire) ou « Réservations de l'événement ».
     """
     http_method_names = ["post"]
 
-    def get_evenement(self):
-        return get_object_or_404(Reservation, pk=self.kwargs["pk"]).evenement
+    def test_func(self):
+        r = get_object_or_404(Reservation, pk=self.kwargs["pk"])
+        return peut_traiter_reservation(self.request.user, r, self.kwargs["statut"])
 
     def post(self, request, pk, statut):
         r = get_object_or_404(Reservation, pk=pk)
@@ -259,7 +265,53 @@ class ReservationStatutView(ProprietaireEvenementMixin, View):
             messages.error(request, " ".join(e.messages))
         else:
             messages.success(request, f"Réservation de « {r.prestataire} » : {r.get_statut_display().lower()}.")
-        return redirect(_next_sur(request) or reverse("prestataires:reservations_evenement", args=[r.evenement_id]))
+        defaut = (reverse("prestataires:mes_reservations") if est_prestataire(request.user)
+                  else reverse("prestataires:reservations_evenement", args=[r.evenement_id]))
+        return redirect(_next_sur(request) or defaut)
+
+
+# ---- Espace du prestataire (compte rattaché à une fiche) ----
+class MesReservationsPrestataireView(PrestataireRequiredMixin, ListView):
+    """« Mes réservations » : celles de la fiche rattachée au compte (toutes pour l'admin, en supervision),
+    les « Demandée » d'abord. Filtre GET : statut. Sans fiche rattachée : état vide explicatif."""
+    template_name = "prestataires/mes_reservations.html"
+    context_object_name = "reservations"
+    paginate_by = 20
+
+    def get_statut(self):
+        statut = self.request.GET.get("statut", "")
+        return statut if statut in Reservation.Statut.values else ""
+
+    def get_queryset(self):
+        qs = (reservations_prestataire(self.request.user)
+              .select_related("evenement", "evenement__lieu", "service", "prestataire")
+              .annotate(rang=Case(When(statut=Reservation.Statut.DEMANDEE, then=Value(0)), default=Value(1),
+                                  output_field=IntegerField()))
+              .order_by("rang", "evenement__date_debut", "pk"))
+        statut = self.get_statut()
+        return qs.filter(statut=statut) if statut else qs
+
+    def get_context_data(self, **kwargs):
+        u = self.request.user
+        toutes = reservations_prestataire(u)
+        compteurs = {code: toutes.filter(statut=code).count() for code in Reservation.Statut.values}
+        statut = self.get_statut()
+        fiche = fiche_prestataire(u)
+        onglets = [{"code": code, "libelle": f"{libelle}s", "nb": compteurs[code]}
+                   for code, libelle in Reservation.Statut.choices]
+        return super().get_context_data(fiche=fiche, sans_fiche=est_prestataire(u) and fiche is None,
+                                        onglets=onglets, statut_actif=statut, nb_total=sum(compteurs.values()),
+                                        filtres=f"statut={statut}" if statut else "", **kwargs)
+
+
+class MaFichePrestataireView(PrestataireRequiredMixin, TemplateView):
+    """« Ma fiche » : la fiche prestataire rattachée au compte, en lecture seule (ou un état vide)."""
+    template_name = "prestataires/ma_fiche.html"
+
+    def get_context_data(self, **kwargs):
+        fiche = fiche_prestataire(self.request.user)
+        services = fiche.services.all() if fiche else []
+        return super().get_context_data(fiche=fiche, services=services, **kwargs)
 
 
 # ---- Validation des prestataires par l'administrateur ----

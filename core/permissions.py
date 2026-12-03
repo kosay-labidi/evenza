@@ -93,16 +93,80 @@ def evenements_geres(user):
     return qs if user.est_admin else qs.filter(organisateur=user)
 
 
-# ------------------------------------------------------------------ préparées, pas encore appliquées
-# Ces règles correspondent aux constats de l'audit des rôles. Elles sont testées, mais aucune vue
-# ni aucun template ne les utilise encore : leur application relève d'autres gestions ou de
-# fichiers partagés (voir le rapport transmis à chaque membre du groupe).
 def peut_acceder_admin_django(user):
     """L'admin Django exige ``is_staff`` : un compte ADMIN sans ce drapeau y est refusé.
-    À utiliser pour afficher (ou non) le lien « Administration Django »."""
+    Sert à afficher (ou non) le lien « Administration Django »."""
     return est_connecte(user) and user.is_active and user.is_staff
 
 
+# ------------------------------------------------------------------ billetterie
+def peut_reserver_billet(user):
+    """Billetterie : participant, organisateur et admin. Client et prestataire n'achètent pas de billets."""
+    return est_connecte(user) and not (user.est_client or user.est_prestataire)
+
+
+# ------------------------------------------------------------------ client / demandes d'organisation
+def peut_traiter_demandes(user):
+    """L'agence : administrateur et organisateurs."""
+    return peut_organiser(user)
+
+
+def peut_creer_demande(user):
+    """Déposer une demande d'organisation : le client seulement (l'admin supervise mais ne commande pas)."""
+    return est_client(user)
+
+
+def est_client_de_demande(user, demande):
+    """Agir comme commanditaire (annuler, accepter ou refuser le devis) : le client auteur de la demande."""
+    return est_client(user) and demande.client_id == user.id
+
+
+def peut_voir_demande(user, demande):
+    """Le client auteur, l'admin, ou un organisateur : celles dont il est responsable, et les demandes
+    sans responsable seulement tant qu'elles sont SOUMISE (même règle que ``demandes_visibles``)."""
+    if not est_connecte(user):
+        return False
+    if est_administrateur(user) or demande.client_id == user.id:
+        return True
+    if not peut_organiser(user):
+        return False
+    if demande.responsable_id is None:
+        from evenements.models import DemandeEvenement   # import tardif
+        return demande.statut == DemandeEvenement.Statut.SOUMISE
+    return demande.responsable_id == user.id
+
+
+def peut_gerer_demande(user, demande):
+    """Agir comme agence sur la demande : admin, ou organisateur responsable (ou demande encore libre)."""
+    if est_administrateur(user):
+        return True
+    return peut_organiser(user) and demande.responsable_id in (None, user.id)
+
+
+def demandes_visibles(user):
+    """QuerySet des demandes visibles selon le rôle (client : les siennes ; organisateur : libres + les siennes ;
+    admin : toutes)."""
+    from django.db.models import Q
+
+    from evenements.models import DemandeEvenement   # import tardif : évite toute dépendance circulaire
+
+    qs = DemandeEvenement.objects.select_related("client", "responsable", "type_evenement", "evenement")
+    if est_administrateur(user):
+        return qs
+    if peut_organiser(user):
+        libres = Q(statut=DemandeEvenement.Statut.SOUMISE, responsable__isnull=True)
+        return qs.filter(libres | Q(responsable=user))
+    if est_client(user):
+        return qs.filter(client=user)
+    return qs.none()
+
+
+def peut_suivre_evenement(user, evenement):
+    """Lecture seule du suivi : le client de l'événement, l'organisateur propriétaire, l'admin."""
+    return peut_gerer_evenement(user, evenement) or (est_client(user) and evenement.client_id == user.id)
+
+
+# ------------------------------------------------------------------ prestataire
 def fiche_prestataire(user):
     """Fiche ``Prestataire`` rattachée au compte (champ ``Prestataire.compte``), ou None."""
     if not est_prestataire(user):
@@ -112,10 +176,26 @@ def fiche_prestataire(user):
     return Prestataire.objects.filter(compte=user).first()
 
 
-def peut_traiter_reservation(user, reservation):
-    """Confirmer / annuler une réservation de prestataire : l'admin, l'organisateur de l'événement,
-    ou le prestataire concerné (compte rattaché à la fiche réservée)."""
+def reservations_prestataire(user):
+    """Réservations de la fiche rattachée au compte (aucune si pas de fiche) ; toutes pour l'admin."""
+    from prestataires.models import Reservation   # import tardif
+
+    if est_administrateur(user):
+        return Reservation.objects.all()
+    fiche = fiche_prestataire(user)
+    return Reservation.objects.filter(prestataire=fiche) if fiche else Reservation.objects.none()
+
+
+def peut_traiter_reservation(user, reservation, statut=None):
+    """Faire évoluer une réservation de prestataire vers ``statut`` :
+    l'admin et l'organisateur de l'événement (toute transition permise par le modèle) ;
+    le prestataire concerné, seulement pour confirmer ou refuser une réservation encore DEMANDEE."""
     if peut_gerer_evenement(user, reservation.evenement):
         return True
-    return est_prestataire(user) and reservation.prestataire.compte_id == user.id
+    if not (est_prestataire(user) and reservation.prestataire.compte_id == user.id):
+        return False
+    from prestataires.models import Reservation   # import tardif
+
+    S = Reservation.Statut
+    return statut in (S.CONFIRMEE, S.ANNULEE) and reservation.statut == S.DEMANDEE
 
