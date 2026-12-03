@@ -2,14 +2,13 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import render
 from django.utils import timezone
 from django.contrib import messages
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, TemplateView
+from django.db.models import Count, Min
 
-from django.db.models import Count, Q, Sum
-
-from evenements.models import Categorie, Evenement, Lieu
-from participants.models import Avis, Inscription
-from prestataires.models import Prestataire, Reservation, Service
+from evenements.models import Categorie, Evenement
+from participants.models import Inscription
+from prestataires.models import Prestataire, Reservation
 from ressources.models import Affectation
 
 from .forms import ContactForm
@@ -17,43 +16,72 @@ from .models import MessageContact
 
 
 class HomeView(TemplateView):
-    """Page d'accueil publique : prochains événements, catégories, chiffres réels."""
+    """Page d'accueil publique : hero en colonnes de photos, carrousel « Nos univers », panneaux des prestataires, appel au contact."""
     template_name = "core/home.html"
+
+    DOSSIER = "img/accueil/"
+    # Hero : 4 colonnes de photos qui défilent en boucle (1 et 3 vers le haut, 2 et 4 vers le bas)
+    HERO_COLONNES = [["candles.jpg", "wedding_reception.jpg", "wedding_cake.jpg", "wedding_bouquet.jpg"],
+                     ["gala.jpg", "table_seeting.jpg", "wedding_hanging_dress.jpg", "sparkles.jpg"],
+                     ["venue.jpg", "candles_settings.jpg", "champagne_glasses.jpg", "pexels-nudethephotographer-37987881.jpg"],
+                     ["decor.jpg", "dinner_table.jpg", "wedding_detail.png", "traiteur1.jpg"]]
+    # Carrousel 3D « Nos univers » : (libellé, image)
+    UNIVERS = [("Mariages", "wedding_reception.jpg"), ("Réceptions", "venue.jpg"), ("Galas", "gala.jpg"),
+               ("Conférences", "conference.jpg"), ("Concerts", "concert.jpg")]
+    DESCRIPTIONS = {"Mariages": "Cérémonies et réceptions, du lieu au dernier slow.",
+                    "Réceptions": "Dîners, fiançailles et fêtes de famille autour d'une belle table.",
+                    "Galas": "Soirées d'exception, lustres et tenues de soirée.",
+                    "Conférences": "Séminaires et congrès organisés dans les moindres détails.",
+                    "Concerts": "Scènes, lumières et foules en fête."}
+
+    # Image de chaque prestataire selon le type de son service principal ; si le type manque ou si l'image
+    # est déjà prise par un autre prestataire, on prend la suivante libre dans la réserve.
+    IMAGES_SERVICE = {"TRAITEUR": "traiteur1.jpg", "SON": "concert.jpg", "LUMIERE": "candles_settings.jpg",
+                      "DECOR": "decor.jpg", "PHOTO": "photographer.jpg", "SECURITE": "conference.jpg"}
+    IMAGES_RESERVE = ["wedding_cake.jpg", "wedding_bouquet.jpg", "wedding_hanging_dress.jpg",
+                      "table_seeting.jpg", "wedding_detail.png"]
+
+    @classmethod
+    def _image_prestataire(cls, service, prises):
+        image = cls.IMAGES_SERVICE.get(service.type) if service else None
+        if image is None or image in prises:
+            libres = [i for i in cls.IMAGES_RESERVE if i not in prises]
+            image = libres[0] if libres else cls.IMAGES_RESERVE[len(prises) % len(cls.IMAGES_RESERVE)]
+        prises.add(image)
+        return image
+
+    @staticmethod
+    def _categorie(libelle, categories):
+        """pk de la catégorie au nom équivalent (insensible à la casse, « Mariages » → « Mariage »), sinon None."""
+        cle = libelle.casefold()
+        return categories.get(cle) or categories.get(cle.rstrip("s"))
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        a_venir = (Evenement.objects.publies().filter(date_debut__gte=timezone.now())
-                   .select_related("lieu", "categorie").prefetch_related("types_billet"))
-        ctx["prochains"] = a_venir[:6]
-        ctx["vedette"] = a_venir.filter(categorie__nom__iexact="Mariage").first() or a_venir.first()
-        ctx["categories"] = (Categorie.objects.annotate(
-            nb=Count("evenements", filter=Q(evenements__statut=Evenement.Statut.PUBLIE,
-                                            evenements__date_debut__gte=timezone.now()))).order_by("-nb", "nom"))
-        ctx["chiffres"] = {
-            "evenements": Evenement.objects.publies().count(),
-            "places": Inscription.objects.filter(statut=Inscription.Statut.CONFIRMEE).aggregate(n=Sum("quantite"))["n"] or 0,
-            "prestataires": Prestataire.objects.count(),
-            "lieux": Lieu.objects.count(),
-        }
-        # FAQ : quelques questions de chaque groupe
-        ctx["faq_extrait"] = FAQ[0][1][:3] + FAQ[1][1][:2]
-        # Témoignages : uniquement les vrais avis laissés par les participants (aucun texte inventé)
-        ctx["avis"] = (Avis.objects.exclude(commentaire="").filter(note__gte=4)
-                       .select_related("inscription__participant", "inscription__evenement").order_by("-date")[:3])
-        # Services réellement proposés par les prestataires enregistrés
-        ctx["types_services"] = [Service.Type(t).label for t in
-                                 Service.objects.values_list("type", flat=True).distinct().order_by("type")]
-        ctx["galerie"] = list(a_venir[:6])
-        ctx["galerie_cats"] = list({e.categorie_id: e.categorie for e in ctx["galerie"]}.values())
-        # Maison éditoriale : 4 événements à l'affiche (index 01–04), 2 en alternance, 1 en coupe diagonale
-        liste = list(a_venir[:8])
-        vedette = ctx["vedette"]
-        autres = [e for e in liste if e != vedette]
-        ctx["affiche"] = ([vedette] if vedette else []) + autres[:3]
-        ctx["alternance"] = autres[:2]
-        ctx["mise_en_avant"] = autres[2] if len(autres) > 2 else (autres[0] if autres else vedette)
-        ctx["agenda"] = liste[:5]
-        ctx["villes"] = Lieu.objects.values_list("ville", flat=True).distinct().order_by("ville")
+        liste = reverse("evenements:liste")
+        categories = {nom.casefold(): pk for pk, nom in Categorie.objects.values_list("pk", "nom")}
+        ctx["hero_colonnes"] = [[self.DOSSIER + i for i in col] for col in self.HERO_COLONNES]
+        ctx["univers"] = []
+        # événements publiés à venir, par catégorie : nombre et date du prochain (info réelle de la fiche « univers actif »)
+        a_venir = {c["categorie"]: c for c in Evenement.objects.publies().filter(date_debut__gte=timezone.now())
+                   .values("categorie").annotate(nb=Count("pk"), prochain=Min("date_debut"))}
+        for libelle, image in self.UNIVERS:
+            pk = self._categorie(libelle, categories)
+            stats = a_venir.get(pk) if pk else None
+            # pas de catégorie du même nom en base : carte sans lien (sinon doublon de « Tous les événements »)
+            ctx["univers"].append({"nom": libelle, "image": self.DOSSIER + image,
+                                   "url": f"{liste}?categorie={pk}" if pk else None,
+                                   "description": self.DESCRIPTIONS.get(libelle, ""),
+                                   "nb": stats["nb"] if stats else 0,
+                                   "prochain": stats["prochain"] if stats else None})
+        # Panneaux « Nos prestataires » : prestataires approuvés de la base (6 au plus), avec les images de l'accueil
+        ctx["prestataires"] = []
+        prises = set()
+        for p in Prestataire.objects.approuves().prefetch_related("services")[:6]:
+            service = p.service_principal
+            ctx["prestataires"].append({"nom": p.nom, "service": service.nom if service else "",
+                                        "url": p.get_absolute_url(),
+                                        "image": self.DOSSIER + self._image_prestataire(service, prises)})
         return ctx
 
 
