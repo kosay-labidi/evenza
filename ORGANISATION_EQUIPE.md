@@ -220,12 +220,30 @@ Le rôle est le champ `Utilisateur.role` (`TextChoices`), qui remplace la géné
 | Acteur (cas d'utilisation) | Rôle Django | Inscription publique | Héritage |
 |---|---|---|---|
 | Administrateur | `ADMIN` (ou `is_superuser`) | non (créé par l'admin) | ⊇ Organisateur (`est_admin` ⇒ `est_organisateur`) |
-| Organisateur | `ORGANISATEUR` | oui | — |
+| Organisateur | `ORGANISATEUR` | non (créé par l'admin) | — |
 | Participant | `PARTICIPANT` (défaut) | oui | — |
 | Client | `CLIENT` | oui | — |
-| Prestataire | `PRESTATAIRE` | non (créé par l'admin, lié via `Prestataire.compte`) | — |
+| Prestataire | `PRESTATAIRE` | oui, fiche validée par l'admin | — |
 
 Les cinq acteurs existent bien dans le code. Aucune règle d'héritage n'a été modifiée et aucun rôle n'a été ajouté.
+
+**Compte prestataire ⇔ fiche prestataire.** Un compte `PRESTATAIRE` est toujours rattaché à une fiche
+(`Prestataire.compte`). Il naît de deux façons seulement :
+
+- **inscription publique** : le prestataire remplit aussi sa fiche (nom, services, téléphone ; e-mail
+  facultatif, celui du compte par défaut). Compte et fiche sont créés dans la même transaction ; la fiche
+  est `EN_ATTENTE` : absente du catalogue et non réservable tant que l'admin ne l'a pas approuvée ;
+- **invitation** (`peut_inviter_prestataire` : admin, fiche sans compte et non refusée) : depuis la fiche,
+  « Inviter le prestataire » crée le compte sans mot de passe utilisable et envoie le lien de choix du
+  mot de passe (même mécanisme que « Mot de passe oublié »). « Renvoyer l'invitation » tant que le compte
+  n'est pas activé (`peut_renvoyer_invitation`).
+
+Garde-fous (`utilisateurs/securite.py`, appliqués aussi dans l'admin Django) : la création d'un compte
+par l'admin ne propose pas le rôle Prestataire ; passer un compte au rôle Prestataire ou réactiver un
+compte prestataire sans fiche est refusé ; quitter le rôle détache la fiche ; supprimer une fiche
+rattachée désactive le compte (dans la même transaction ; rien ne change si la fiche est protégée par
+des réservations). Le prestataire modifie sa fiche dans « Ma fiche » : un changement de nom ou de
+services la renvoie en validation (`EN_ATTENTE`), sans toucher aux réservations existantes.
 
 ### Accès aux modules (menu **et** contrôle serveur)
 
@@ -238,12 +256,14 @@ Les cinq acteurs existent bien dans le code. Aucune règle d'héritage n'a été
 | Prestataires | ✓ | ✓ | — | — | — | `peut_organiser` (annuaire partagé) |
 | Ressources | ✓ | ✓ | — | — | — | `peut_organiser` (catalogue partagé) |
 | Utilisateurs | ✓ | — | — | — | — | `est_administrateur` |
-| Mon profil | ✓ | ✓ | ✓ | ✓ | ✓ | `est_connecte` |
+| Mon profil (toujours en dernier dans l'espace personnel) | ✓ | ✓ | ✓ | ✓ | ✓ | `est_connecte` |
 | Mes billets (billetterie : réserver, billet, annuler, avis…) | ✓ | ✓ | ✓ | — | — | `peut_reserver_billet` + `BilletterieMixin` |
 | Mes demandes (espace client) | supervision¹ | — | — | ✓ (les siennes) | — | `est_client` (menu), `ClientRequiredMixin` |
 | Demandes clients (sous-lien du module Événements) | ✓ (toutes) | ✓ (libres + les siennes) | — | — | — | `peut_traiter_demandes` + `peut_gerer_demande` |
 | Suivi d'un événement (lecture seule) | ✓ | ✓ (les siens) | — | ✓ (le sien) | — | `peut_suivre_evenement` |
 | Mes réservations, Ma fiche (espace prestataire) | supervision¹ | — | — | — | ✓ (sa fiche) | `est_prestataire` (menu), `PrestataireRequiredMixin` |
+| Modifier ma fiche, Créer ma fiche | — | — | — | — | ✓ (sa fiche) | `est_prestataire` (`MaFicheUpdateView`, `MaFicheCreateView`) |
+| Inviter le prestataire, Renvoyer l'invitation | ✓ | — | — | — | — | `peut_inviter_prestataire`, `peut_renvoyer_invitation` |
 
 ¹ L'admin accède aux pages des espaces client et prestataire pour la supervision, mais leurs liens ne
 s'affichent pas dans son menu.

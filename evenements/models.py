@@ -194,7 +194,9 @@ class DemandeEvenement(models.Model):
     }
     # étapes du parcours normal, affichées dans la frise
     PARCOURS = (Statut.SOUMISE, Statut.EN_ETUDE, Statut.DEVIS_PROPOSE, Statut.ACCEPTEE, Statut.EN_ORGANISATION)
-    EN_COURS = (Statut.SOUMISE, Statut.EN_ETUDE, Statut.DEVIS_PROPOSE, Statut.DEVIS_REFUSE, Statut.ACCEPTEE)
+    # demandes « en cours » côté client : en attente d'une décision ou d'une action (devis refusé : en attente
+    # d'un nouveau devis de l'agence, il n'est pas compté)
+    EN_COURS = (Statut.SOUMISE, Statut.EN_ETUDE, Statut.DEVIS_PROPOSE, Statut.ACCEPTEE)
 
     client = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="demandes_evenement",
                                limit_choices_to={"role": "CLIENT"})

@@ -85,14 +85,41 @@ class PrestataireForm(forms.ModelForm):
         return photo
 
     def clean_email(self):
-        """E-mail unique sans tenir compte des majuscules (US 4.1.3)."""
-        email = self.cleaned_data["email"].strip().lower()
+        """E-mail unique sans tenir compte des majuscules (US 4.1.3). Un e-mail vide n'est jamais un doublon."""
+        email = (self.cleaned_data.get("email") or "").strip().lower()
+        if not email:
+            return email
         doublons = Prestataire.objects.filter(email__iexact=email)
         if self.instance.pk:
             doublons = doublons.exclude(pk=self.instance.pk)
         if doublons.exists():
             raise forms.ValidationError("Un prestataire utilise déjà cette adresse e-mail.")
         return email
+
+
+class FichePrestataireForm(PrestataireForm):
+    """Fiche remplie par le prestataire lui-même : à l'inscription, dans « Ma fiche » et « Créer ma fiche ».
+
+    Mêmes validations que le formulaire de l'agence (nom, au moins un service, téléphone obligatoire et
+    unique, photo) ; seul l'e-mail est facultatif : vide, il reprend celui du compte (``email_par_defaut``).
+    Le compte, le créateur et le statut de validation sont fixés par la vue, jamais saisis ici.
+    """
+    email_par_defaut = ""   # renseigné par la vue avant la validation
+
+    def __init__(self, *args, email_par_defaut="", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.email_par_defaut = email_par_defaut
+        self.fields["email"].required = False
+        self.fields["nom"].label = "Nom de l'entreprise"
+        self.fields["telephone"].label = "Téléphone professionnel"
+        self.fields["email"].label = "E-mail professionnel"
+        self.fields["email"].help_text = "Facultatif : sans e-mail, celui de votre compte est utilisé."
+        self.fields["nom"].help_text = "Nom commercial affiché aux organisateurs."
+
+    def clean_email(self):
+        if not (self.cleaned_data.get("email") or "").strip():
+            self.cleaned_data["email"] = self.email_par_defaut or ""
+        return super().clean_email()
 
 
 class PrestataireAdminForm(PrestataireForm):
@@ -108,3 +135,20 @@ class RefusPrestataireForm(forms.Form):
     motif = forms.CharField(label="Motif du refus", max_length=1000, strip=True,
                             widget=forms.Textarea(attrs={"rows": 3}),
                             error_messages={"required": "Indiquez le motif du refus."})
+
+class InvitationPrestataireForm(forms.Form):
+    """« Inviter le prestataire » : l'e-mail du futur compte (pré-rempli avec celui de la fiche) et, en option,
+    le nom du contact. Une adresse déjà utilisée par un compte est refusée : on ne rattache jamais une fiche
+    à un compte existant par ce chemin."""
+    email = forms.EmailField(label="E-mail du compte", max_length=254,
+                             help_text="Le lien d'activation sera envoyé à cette adresse.")
+    first_name = forms.CharField(label="Prénom du contact", max_length=150, required=False)
+    last_name = forms.CharField(label="Nom du contact", max_length=150, required=False)
+
+    def clean_email(self):
+        from utilisateurs.forms import MSG_EMAIL_PRIS, email_deja_utilise   # import tardif
+
+        email = self.cleaned_data["email"].strip().lower()
+        if email_deja_utilise(email):
+            raise forms.ValidationError(MSG_EMAIL_PRIS + " Une fiche ne peut être rattachée qu'à un nouveau compte.")
+        return email

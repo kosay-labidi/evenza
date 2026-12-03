@@ -1,0 +1,14 @@
+{% autoescape off %}Bonjour {{ compte.get_full_name|default:fiche.nom }},
+
+L'agence Évenza vous a créé un espace prestataire pour « {{ fiche.nom }} ».
+Vous y suivrez les réservations de vos services et pourrez tenir votre fiche à jour.
+
+Pour l'activer, choisissez votre mot de passe en suivant ce lien :
+
+{{ lien }}
+
+Votre identifiant de connexion : {{ compte.username }} (ou votre adresse e-mail).
+Ce lien ne sert qu'une fois. S'il a expiré, demandez à l'agence de vous renvoyer l'invitation.
+
+L'équipe Évenza
+{% endautoescape %}

@@ -132,7 +132,8 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         S = Reservation.Statut
         resas = permissions.reservations_prestataire(u).select_related("evenement", "evenement__lieu", "service")
         a_venir = resas.filter(evenement__date_debut__gte=timezone.now()).exclude(statut=S.ANNULEE)
-        ctx.update(sans_fiche=permissions.fiche_prestataire(u) is None,
+        fiche = permissions.fiche_prestataire(u)
+        ctx.update(fiche=fiche, sans_fiche=fiche is None and permissions.est_prestataire(u),
                    nb_presta_demandees=resas.filter(statut=S.DEMANDEE).count(),
                    nb_presta_confirmees=resas.filter(statut=S.CONFIRMEE).count(),
                    nb_presta_a_venir=a_venir.count(),

@@ -12,7 +12,8 @@
 {% endblock %}
 {% block list %}
 {% if sans_fiche %}
-{% include "partials/empty_state.html" with icone="prestataires" titre="Aucune fiche prestataire rattachée" texte="Votre compte n'est rattaché à aucune fiche prestataire, contactez l'agence." %}
+{% url 'prestataires:ma_fiche_creer' as url_creer %}
+{% include "partials/empty_state.html" with icone="fiche" titre="Vous n'avez pas encore de fiche" texte="Créez votre fiche prestataire : les réservations de l'agence apparaîtront ici une fois votre fiche approuvée." action_url=url_creer action_label="Créer ma fiche" %}
 {% elif reservations %}
 <div class="table-wrap"><table class="table"><thead><tr><th>Événement</th><th>Dates</th><th>Lieu</th><th>Service</th>{% if not fiche %}<th>Prestataire</th>{% endif %}<th>Montant</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
 {% for r in reservations %}<tr>

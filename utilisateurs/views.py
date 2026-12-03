@@ -23,7 +23,8 @@ from .forms import (MSG_EMAIL_PRIS, ChangementMotDePasseForm, InscriptionCompteF
                     ProfilForm, UtilisateurAdminForm, UtilisateurCreationAdminForm, email_deja_utilise)
 from .models import Utilisateur
 from .securite import (DUREE_BLOCAGE, VARIABLE_URL_PUBLIQUE, admins_actifs, compter_tentative, connexion_bloquee,
-                       donnees_d_autrui, enregistrer_echec, limite_atteinte, motif_refus_changement,
+                       detacher_fiche_si_plus_prestataire, donnees_d_autrui, enregistrer_echec, limite_atteinte,
+                       motif_refus_changement,
                        motif_refus_desactivation, motif_refus_reactivation, motif_refus_suppression,
                        origine_de_confiance, reinitialiser_echecs)
 
@@ -38,7 +39,11 @@ BACKEND_CONNEXION = "utilisateurs.backends.EmailOuUsernameBackend"
 ROLES_INSCRIPTION = [
     ("PARTICIPANT", "Participant", "Je réserve des billets et je participe à des événements.", "M3 9a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V5H3zM14 5v12"),
     ("CLIENT", "Client", "Je confie l'organisation de mon événement à une agence.", "M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z"),
+    ("PRESTATAIRE", "Prestataire", "Je propose mes services (traiteur, son, lumière, photo…) aux événements de l'agence.",
+     "M12 3l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 15.4 7.2 17.9l.9-5.4-3.9-3.8 5.4-.8z"),
 ]
+MSG_INSCRIPTION_PRESTATAIRE = ("Votre compte est créé. Votre fiche est en attente de validation par l'agence : "
+                               "vous apparaîtrez dans le catalogue dès qu'elle sera approuvée.")
 
 
 MSG_OPERATION_CONCURRENTE = ("Une autre modification de compte est en cours. Rien n'a été changé : "
@@ -120,7 +125,8 @@ class ConnexionView(auth_views.LoginView):
 
 
 class InscriptionCompteView(CreateView):
-    """Inscription en 3 étapes (profil, coordonnées, sécurité) dans un seul formulaire."""
+    """Inscription en 3 étapes (profil, coordonnées, sécurité) dans un seul formulaire ; 4 pour un prestataire,
+    qui remplit aussi sa fiche (étape « Mon entreprise »). Compte et fiche sont créés ensemble ou pas du tout."""
     form_class = InscriptionCompteForm
     template_name = "utilisateurs/register.html"
     success_url = reverse_lazy("core:dashboard")
@@ -132,16 +138,49 @@ class InscriptionCompteView(CreateView):
             return redirect("core:dashboard")
         return super().dispatch(request, *args, **kwargs)
 
-    def form_valid(self, form):
+    def get_fiche_form(self, email_par_defaut=""):
+        from prestataires.forms import FichePrestataireForm   # import tardif : l'inscription dépend peu des prestataires
+        if self.request.method == "POST":
+            return FichePrestataireForm(self.request.POST, self.request.FILES, prefix="fiche",
+                                        email_par_defaut=email_par_defaut)
+        return FichePrestataireForm(prefix="fiche")
+
+    def get_context_data(self, **kwargs):
+        if kwargs.get("fiche_form") is None:            # autre rôle : étape « Mon entreprise » vierge
+            kwargs["fiche_form"] = self.get_fiche_form()
+        return super().get_context_data(role_prestataire=Utilisateur.Role.PRESTATAIRE, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        self.object = None
+        form = self.get_form()
+        compte_ok = form.is_valid()
+        email = form.cleaned_data.get("email", "") if compte_ok else request.POST.get("email", "")
+        fiche_form = self.get_fiche_form(email_par_defaut=email)
+        prestataire = request.POST.get("role") == Utilisateur.Role.PRESTATAIRE
+        fiche_ok = fiche_form.is_valid() if prestataire else True   # fiche ignorée pour les autres rôles
+        if compte_ok and fiche_ok:
+            return self.form_valid(form, fiche_form if prestataire else None)
+        return self.render_to_response(self.get_context_data(form=form, fiche_form=fiche_form))
+
+    def form_valid(self, form, fiche_form=None):
+        from prestataires.models import Prestataire
         try:
-            with transaction.atomic():
-                response = super().form_valid(form)
+            with transaction.atomic():                   # compte et fiche : tout ou rien
+                self.object = form.save()
+                if fiche_form is not None:
+                    fiche = fiche_form.save(commit=False)
+                    fiche.compte = fiche.cree_par = self.object
+                    fiche.statut_validation = Prestataire.Validation.EN_ATTENTE
+                    fiche.save()
+                    fiche_form.save_m2m()
         except IntegrityError:                       # e-mail ou identifiant pris au même instant
+            self.object = None                       # transaction annulée : ni compte ni fiche
             erreur_unicite(form)
-            return self.form_invalid(form)
+            return self.render_to_response(self.get_context_data(form=form, fiche_form=fiche_form))
         login(self.request, self.object, backend=BACKEND_CONNEXION)
-        messages.success(self.request, "Bienvenue sur Évenza ! Votre compte est créé.")
-        return response
+        messages.success(self.request, MSG_INSCRIPTION_PRESTATAIRE if fiche_form is not None
+                         else "Bienvenue sur Évenza ! Votre compte est créé.")
+        return redirect(self.get_success_url())
 
 
 class ProfilView(LoginRequiredMixin, EnregistrementSurMixin, SuccessMessageMixin, UpdateView):
@@ -431,7 +470,9 @@ class UtilisateurUpdateView(GestionCompteMixin, SuccessMessageMixin, UpdateView)
                 if self.confirmation_requise(avant, nouveau):
                     # Rien n'est enregistré : on affiche l'étape de confirmation (même formulaire, mêmes valeurs).
                     return self.render_to_response(self.contexte_confirmation(form, avant, nouveau))
-                return super().form_valid(form)
+                reponse = super().form_valid(form)
+                detacher_fiche_si_plus_prestataire(self.object)   # même transaction que le changement de rôle
+                return reponse
         except OperationalError:
             form.add_error(None, MSG_OPERATION_CONCURRENTE)
         except IntegrityError:
@@ -535,6 +576,8 @@ class UtilisateurActionGroupeeView(AdminRequiredMixin, TemplateView):
                 r["deja"].append(c)
             elif not activer and c.pk == acteur.pk:
                 r["refuses"].append((c, "Vous ne pouvez pas désactiver votre propre compte."))
+            elif activer and motif_refus_reactivation(c):
+                r["refuses"].append((c, motif_refus_reactivation(c)))
             else:
                 r["a_modifier"].append(c)
         if not activer:

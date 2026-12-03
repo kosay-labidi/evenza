@@ -77,11 +77,11 @@ Puis ouvrez http://127.0.0.1:8000/ et connectez-vous avec `organisateur` / `Demo
 
 | Module | Ce qu'il permet |
 |---|---|
-| **Utilisateurs** | Inscription en 3 étapes, connexion par nom d'utilisateur **ou** e-mail, mot de passe oublié, profil, rôles (Administrateur, Organisateur, Participant, Prestataire, Client) |
+| **Utilisateurs** | Inscription en 3 étapes (4 pour un prestataire, qui remplit aussi sa fiche), connexion par nom d'utilisateur **ou** e-mail, mot de passe oublié, profil, rôles (Administrateur, Organisateur, Participant, Prestataire, Client) |
 | **Événements** | Catalogue filtrable (catégorie, ville, date), création / modification / suppression, publication, gestion des lieux et catégories |
 | **Programmes** | Séances et intervenants rattachés à un événement |
 | **Participants** | Réservation en 2 étapes (choix des billets puis récapitulatif), types de billets avec prix et quotas, billet QR imprimable, liste d'attente, check-in, avis |
-| **Prestataires** | Catalogue de prestataires et de services, réservation pour un événement |
+| **Prestataires** | Catalogue de prestataires et de services, réservation pour un événement ; inscription des prestataires (fiche validée par l'admin) ou invitation par l'agence |
 | **Ressources** | Matériel et salles, affectation sur un créneau avec **détection de conflit** |
 | **Vue d'ensemble** | Indicateurs clés, accès direct aux modules autorisés, calendrier du mois avec les événements réels |
 | **Pages publiques** | Accueil, À propos, Contact (messages lisibles dans l'admin), FAQ |
@@ -106,7 +106,7 @@ qu'un lien masqué correspond toujours à une page refusée (HTTP 403).
 | Organisateur | Vue d'ensemble, Événements, Participants, Programmes, Prestataires, Ressources |
 | Participant | Vue d'ensemble, Mes billets, Mon profil |
 | Client | Vue d'ensemble, Mes demandes (demandes d'organisation, devis, suivi de son événement), Mon profil |
-| Prestataire | Vue d'ensemble, Mes réservations (confirmer / refuser), Ma fiche, Mon profil |
+| Prestataire | Vue d'ensemble, Mes réservations (confirmer / refuser), Ma fiche (modifiable), Mon profil |
 
 ## Stack technique
 
@@ -232,7 +232,8 @@ Chaque application de gestion contient : `models.py`, `views.py`, `forms.py`, `u
 - Un participant a une seule réservation par événement (contrainte d'unicité), de 1 à 10 places.
 - Chaque type de billet (Standard, VIP, Étudiant…) a son prix et peut avoir un quota de places.
 - Chaque billet a un code unique (QR) ; le **check-in** enregistre la présence.
-- Un prestataire n'est réservé que pour un service qu'il propose.
+- Un prestataire n'est réservé que pour un service qu'il propose, et seulement une fois sa fiche approuvée par l'administrateur.
+- Un compte prestataire est toujours rattaché à une fiche : il est créé par l'inscription publique (fiche en attente de validation) ou par l'invitation de l'agence depuis une fiche existante.
 - Une ressource ne peut pas être affectée au-delà de sa quantité sur un même créneau.
 - Une séance se déroule pendant son événement.
 

@@ -57,10 +57,15 @@ TEXTES = {
     R.PRESTATAIRE: {
         "description": "Fournisseur de prestations (traiteur, son, lumière…) réservé par l'agence.",
         "niveau": "Externe · espace personnel",
-        "fonctions": ["Consulte les réservations de sa fiche prestataire (« Mes réservations »)",
+        "fonctions": ["S'inscrit seul en remplissant sa fiche, ou est invité par l'agence depuis une fiche existante",
+                      "Consulte les réservations de sa fiche prestataire (« Mes réservations »)",
                       "Confirme ou refuse une réservation encore demandée",
-                      "Consulte sa fiche prestataire en lecture seule (« Ma fiche »)"],
-        "restrictions": ["N'annule pas une réservation déjà confirmée (organisateur de l'événement ou admin)",
+                      "Tient sa fiche à jour (« Ma fiche ») : un changement de nom ou de services la renvoie "
+                      "en validation"],
+        "restrictions": ["Apparaît dans le catalogue et peut être réservé seulement une fois sa fiche approuvée "
+                         "par l'administrateur",
+                         "Un compte prestataire est toujours rattaché à une fiche",
+                         "N'annule pas une réservation déjà confirmée (organisateur de l'événement ou admin)",
                          "Ne voit que les réservations de la fiche rattachée à son compte",
                          "Ne réserve pas de billets",
                          "Aucun module de gestion de l'agence"],
@@ -91,7 +96,7 @@ def espace_personnel(role):
 
 
 ESPACES_A_VENIR = {R.CLIENT: "espace client (suivi des demandes)",
-                   R.PRESTATAIRE: "espace prestataire (consultation de ses réservations)"}
+                   R.PRESTATAIRE: "espace prestataire (ses réservations et sa fiche)"}
 
 
 def espaces_dedies(role):
@@ -159,6 +164,6 @@ def consequences_changement(compte, nouveau_role):
     if fiche is not None:
         donnees["Fiche prestataire rattachée"] = str(fiche)
         if nouveau_role != R.PRESTATAIRE:
-            avertissements.append(f"Le compte est rattaché à la fiche prestataire « {fiche} ». Le lien est conservé, "
-                                  "mais le compte ne sera plus reconnu comme prestataire.")
+            avertissements.append(f"La fiche « {fiche} » sera détachée du compte ; elle reste dans le catalogue "
+                                  "et pourra être rattachée de nouveau par une invitation.")
     return donnees, avertissements

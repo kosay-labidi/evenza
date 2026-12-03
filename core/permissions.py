@@ -176,6 +176,23 @@ def fiche_prestataire(user):
     return Prestataire.objects.filter(compte=user).first()
 
 
+def peut_inviter_prestataire(user, fiche):
+    """Créer le compte d'une fiche existante et envoyer l'invitation : l'admin, pour une fiche sans compte
+    et non refusée."""
+    return est_administrateur(user) and fiche.compte_id is None and not fiche.est_refuse
+
+
+def invitation_en_attente(fiche):
+    """Le compte rattaché à la fiche a été invité mais n'est pas encore activé (aucun mot de passe choisi)."""
+    compte = fiche.compte if fiche.compte_id else None
+    return bool(compte and compte.is_active and not compte.has_usable_password() and compte.last_login is None)
+
+
+def peut_renvoyer_invitation(user, fiche):
+    """Renvoyer le lien d'activation : l'admin, tant que le prestataire n'a pas activé son compte."""
+    return est_administrateur(user) and invitation_en_attente(fiche)
+
+
 def reservations_prestataire(user):
     """Réservations de la fiche rattachée au compte (aucune si pas de fiche) ; toutes pour l'admin."""
     from prestataires.models import Reservation   # import tardif

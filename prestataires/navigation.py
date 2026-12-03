@@ -18,6 +18,6 @@ MODULE = Module(
 ESPACE = (
     Module("mes_reservations", "Mes réservations", "prestataires:mes_reservations", "prestataires", est_prestataire,
            namespace="prestataires", urls_actives=("mes_reservations",)),
-    Module("ma_fiche", "Ma fiche", "prestataires:ma_fiche", "profil", est_prestataire,
-           namespace="prestataires", urls_actives=("ma_fiche",)),
+    Module("ma_fiche", "Ma fiche", "prestataires:ma_fiche", "fiche", est_prestataire,
+           namespace="prestataires", urls_actives=("ma_fiche", "ma_fiche_modifier", "ma_fiche_creer")),
 )

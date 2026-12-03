@@ -1,10 +1,11 @@
 from django.contrib import admin, messages
 from django.contrib.admin import helpers
+from django.db import transaction
 from django.template.response import TemplateResponse
 from django.utils import timezone
 
 from .forms import PrestataireAdminForm, RefusPrestataireForm
-from .models import Prestataire, Reservation, Service
+from .models import Prestataire, Reservation, Service, desactiver_comptes
 
 
 @admin.register(Service)
@@ -31,7 +32,9 @@ class PrestataireAdmin(admin.ModelAdmin):
     list_filter = ("statut_validation", "services__type", "services")
     search_fields = ("nom", "email", "telephone")
     filter_horizontal = ("services",)
-    readonly_fields = ("cree_par", "valide_par", "date_validation")
+    # compte : rattaché seulement par l'inscription publique ou « Inviter le prestataire » (jamais à la main,
+    # pour qu'aucun compte prestataire ne se retrouve sans fiche)
+    readonly_fields = ("compte", "cree_par", "valide_par", "date_validation")
     list_select_related = ("cree_par",)
     actions = ("approuver", "refuser")
     fieldsets = (
@@ -51,6 +54,17 @@ class PrestataireAdmin(admin.ModelAdmin):
             if obj.statut_validation != Prestataire.Validation.REFUSE:
                 obj.motif_refus = ""
         super().save_model(request, obj, form, change)
+
+    def delete_model(self, request, obj):
+        """Suppression d'une fiche rattachée à un compte : le compte est désactivé dans la même transaction."""
+        with transaction.atomic():
+            desactiver_comptes([obj])
+            super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        with transaction.atomic():
+            desactiver_comptes(queryset)
+            super().delete_queryset(request, queryset)
 
     def _en_attente(self, request, queryset):
         attente = queryset.filter(statut_validation=Prestataire.Validation.EN_ATTENTE)

@@ -56,9 +56,12 @@ def modules():
 def espace_personnel():
     """Pages personnelles : celles ci-dessus, puis celles qu'une gestion déclare dans la variable
     facultative ``ESPACE`` de son ``<app>/navigation.py`` (ex. « Mes demandes » pour le client,
-    avec ``acces=acces_espace_client``). Chaque lien n'est affiché qu'aux rôles autorisés par son ``acces``."""
+    avec ``acces=acces_espace_client``), et « Mon profil » toujours en dernier, pour tous les rôles.
+    Chaque lien n'est affiché qu'aux rôles autorisés par son ``acces``."""
     declares = [m for app in ORDRE_MODULES for m in getattr(import_module(f"{app}.navigation"), "ESPACE", ())]
-    return (*ESPACE_PERSONNEL, *declares)
+    communs = [m for m in ESPACE_PERSONNEL if m.cle != "profil"]
+    profil = [m for m in ESPACE_PERSONNEL if m.cle == "profil"]
+    return (*communs, *declares, *profil)
 
 
 def get_module(cle):

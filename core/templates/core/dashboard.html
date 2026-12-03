@@ -37,9 +37,17 @@
 </div>
 {% elif vue_prestataire %}
 {% if sans_fiche %}
-{% url 'core:contact' as url_contact %}
-{% include "partials/empty_state.html" with icone="prestataires" titre="Aucune fiche prestataire rattachée" texte="Votre compte n'est rattaché à aucune fiche prestataire, contactez l'agence." action_url=url_contact action_label="Contacter l'agence" %}
+{% url 'prestataires:ma_fiche_creer' as url_creer %}
+{% include "partials/empty_state.html" with icone="fiche" titre="Vous n'avez pas encore de fiche" texte="Créez votre fiche prestataire : après validation par l'agence, vous apparaîtrez dans le catalogue et pourrez être réservé." action_url=url_creer action_label="Créer ma fiche" %}
 {% else %}
+{% if fiche and not fiche.est_approuve %}
+{# Bandeau : fiche en attente de validation ou refusée #}
+<div class="msg {% if fiche.est_refuse %}error{% else %}warning{% endif %}" role="status" data-bandeau-fiche>
+  {% if fiche.est_en_attente %}Votre fiche « {{ fiche.nom }} » est en attente de validation par l'agence : vous apparaîtrez dans le catalogue dès qu'elle sera approuvée.
+  {% else %}Votre fiche « {{ fiche.nom }} » a été refusée par l'agence{% if fiche.motif_refus %} : {{ fiche.motif_refus }}{% endif %}. Corrigez-la pour la soumettre de nouveau.{% endif %}
+  <a href="{% url 'prestataires:ma_fiche' %}">Voir ma fiche</a>
+</div>
+{% endif %}
 <div class="kpi-grid stagger">
   <a class="kpi" href="{% url 'prestataires:mes_reservations' %}?statut=DEMANDEE"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><b data-count="{{ nb_presta_demandees }}">{{ nb_presta_demandees }}</b><span>Demandes à traiter</span></a>
   <div class="kpi"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span><b data-count="{{ nb_presta_confirmees }}">{{ nb_presta_confirmees }}</b><span>Prestations confirmées</span></div>

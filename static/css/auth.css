@@ -75,3 +75,6 @@ fieldset.step legend{font-family:var(--font-display);font-size:28px;font-weight:
   .auth-top .logo,.auth-top .auth-back{color:var(--color-on-dark)}
   .auth-top .logo .logo-sombre{display:none}.auth-top .logo .logo-clair{display:block}
 }
+/* inscription d'un prestataire : cases des services (étape « Mon entreprise ») */
+.afield .label{font-size:13px;font-weight:600;color:var(--color-primary-dark)}
+.services-choix{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 16px}

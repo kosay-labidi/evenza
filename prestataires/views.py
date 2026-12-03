@@ -2,22 +2,25 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.messages.views import SuccessMessageMixin
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, IntegerField, Q, Sum, Value, When
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views import View
-from django.views.generic import CreateView, DeleteView, DetailView, ListView, TemplateView, UpdateView
+from django.views.generic import CreateView, DeleteView, DetailView, FormView, ListView, TemplateView, UpdateView
 
-from core.mixins import (AdminRequiredMixin, OrganisateurRequiredMixin, PrestataireRequiredMixin,
-                         ProprietaireEvenementMixin, SuppressionMixin)
+from core.mixins import (AdminRequiredMixin, OrganisateurRequiredMixin, PermissionRequiseMixin,
+                         PrestataireRequiredMixin, ProprietaireEvenementMixin, SuppressionMixin)
 from core.permissions import (est_administrateur, est_prestataire, evenements_geres, fiche_prestataire,
-                              peut_organiser, peut_traiter_reservation, reservations_prestataire)
+                              invitation_en_attente, peut_inviter_prestataire, peut_organiser,
+                              peut_renvoyer_invitation, peut_traiter_reservation, reservations_prestataire)
 from evenements.models import Evenement
 
-from .forms import PrestataireForm, RefusPrestataireForm, ReservationForm
-from .models import Prestataire, Reservation, Service, image_prestataires
+from .forms import (FichePrestataireForm, InvitationPrestataireForm, PrestataireForm, RefusPrestataireForm,
+                    ReservationForm)
+from .models import Prestataire, Reservation, Service, desactiver_comptes, image_prestataires
 
 
 def _event_return_url(request, evenement):
@@ -106,7 +109,7 @@ class PrestataireDetailView(OrganisateurRequiredMixin, DetailView):
 
     def get_queryset(self):
         qs = Prestataire.objects.all() if est_administrateur(self.request.user) else             Prestataire.objects.visibles_pour(self.request.user)
-        return qs.prefetch_related("services")
+        return qs.select_related("compte").prefetch_related("services")
 
     def get_context_data(self, **kwargs):
         # L'admin voit toutes les réservations du prestataire ; l'organisateur, celles de ses événements.
@@ -117,8 +120,12 @@ class PrestataireDetailView(OrganisateurRequiredMixin, DetailView):
         nb = resas.count()
         nb_confirmees = resas.filter(statut=Reservation.Statut.CONFIRMEE).count()
         taux = round(100 * nb_confirmees / nb) if nb else 0
+        u = self.request.user
         return super().get_context_data(reservations=resas, total_confirme=total, nb_confirmees=nb_confirmees,
-                                        taux_confirmation=taux, **kwargs)
+                                        taux_confirmation=taux,
+                                        peut_inviter=peut_inviter_prestataire(u, self.object),
+                                        peut_renvoyer=peut_renvoyer_invitation(u, self.object),
+                                        invitation_en_attente=invitation_en_attente(self.object), **kwargs)
 
 
 class PrestataireReserverView(ReservationOrganisateurMixin, DetailView):
@@ -176,8 +183,20 @@ class PrestataireUpdateView(AdminRequiredMixin, ApercuCarteMixin, SuccessMessage
         return self.object.get_absolute_url()
 
 
-class PrestataireDeleteView(AdminRequiredMixin, SuppressionMixin, DeleteView):
-    """Suppression avec page de confirmation ; refusée avec un message clair si des réservations existent."""
+class SuppressionAvecCompteMixin:
+    """Placé APRÈS SuppressionMixin : la suppression et la désactivation du compte rattaché forment une seule
+    transaction ; si la suppression est refusée (réservations protégées), la transaction est annulée avant que
+    SuppressionMixin n'intercepte l'erreur : rien ne change, le compte reste actif."""
+
+    def form_valid(self, form):
+        with transaction.atomic():
+            desactiver_comptes([self.object])
+            return super().form_valid(form)
+
+
+class PrestataireDeleteView(AdminRequiredMixin, SuppressionMixin, SuppressionAvecCompteMixin, DeleteView):
+    """Suppression avec page de confirmation ; refusée avec un message clair si des réservations existent.
+    Une fiche rattachée à un compte : le compte est désactivé (aucun compte prestataire sans fiche)."""
     model = Prestataire
     success_url = reverse_lazy("prestataires:liste")
     success_message = "Le prestataire « {objet} » a été supprimé."
@@ -189,7 +208,88 @@ class PrestataireDeleteView(AdminRequiredMixin, SuppressionMixin, DeleteView):
 
     def get_context_data(self, **kwargs):
         liees = self.object.reservations.select_related("evenement", "service").order_by("-date_demande")
-        return super().get_context_data(nb_reservations=liees.count(), reservations_liees=liees[:8], **kwargs)
+        return super().get_context_data(nb_reservations=liees.count(), reservations_liees=liees[:8],
+                                        compte_lie=self.object.compte, **kwargs)
+
+
+# ---- Invitation : compte créé par l'agence pour une fiche existante ----
+class InvitationMixin(AdminRequiredMixin):
+    """Fiche concernée ; si la règle refuse l'action (déjà rattachée, refusée…), retour à la fiche avec un message."""
+    regle, refus = None, ""
+
+    def dispatch(self, request, *args, **kwargs):
+        self.fiche = get_object_or_404(Prestataire.objects.select_related("compte"), pk=kwargs["pk"])
+        if request.user.is_authenticated and est_administrateur(request.user) \
+                and not type(self).regle(request.user, self.fiche):
+            messages.error(request, self.refus.format(fiche=self.fiche))
+            return redirect(self.fiche.get_absolute_url())
+        return super().dispatch(request, *args, **kwargs)
+
+
+class InviterPrestataireView(InvitationMixin, FormView):
+    """« Inviter le prestataire » : crée le compte PRESTATAIRE (sans mot de passe utilisable), le rattache à la fiche
+    et envoie le lien d'activation, en une seule transaction (si l'e-mail ne part pas, rien n'est créé)."""
+    template_name = "prestataires/inviter_prestataire.html"
+    form_class = InvitationPrestataireForm
+    regle = staticmethod(peut_inviter_prestataire)
+    refus = "« {fiche} » ne peut pas être invité : la fiche a déjà un compte ou a été refusée."
+
+    def get_initial(self):
+        return {"email": self.fiche.email}
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(fiche=self.fiche, **kwargs)
+
+    def form_valid(self, form):
+        from utilisateurs.invitations import envoyer_invitation, identifiant_unique
+        from utilisateurs.models import Utilisateur
+
+        d = form.cleaned_data
+        try:
+            with transaction.atomic():
+                fiche = Prestataire.objects.select_for_update().get(pk=self.fiche.pk)   # relue : déjà invitée ?
+                if not peut_inviter_prestataire(self.request.user, fiche):
+                    messages.error(self.request, self.refus.format(fiche=fiche))
+                    return redirect(fiche.get_absolute_url())
+                compte = Utilisateur.objects.create_user(       # password=None → mot de passe inutilisable
+                    identifiant_unique(fiche.nom), d["email"], None, role=Utilisateur.Role.PRESTATAIRE,
+                    first_name=d["first_name"], last_name=d["last_name"])
+                fiche.compte = compte
+                fiche.save(update_fields=["compte"])
+                erreur = envoyer_invitation(self.request, compte, fiche)
+                if erreur:
+                    raise _InvitationAnnulee(erreur)
+        except _InvitationAnnulee as e:
+            form.add_error(None, str(e))
+            return self.form_invalid(form)
+        except IntegrityError:                          # e-mail pris au même instant
+            from utilisateurs.forms import MSG_EMAIL_PRIS
+            form.add_error("email", MSG_EMAIL_PRIS)
+            return self.form_invalid(form)
+        messages.success(self.request, f"Invitation envoyée à {compte.email} : le compte « {compte.username} » "
+                                       "sera actif dès que le prestataire aura choisi son mot de passe.")
+        return redirect(fiche.get_absolute_url())
+
+
+class _InvitationAnnulee(Exception):
+    """Annule la transaction de l'invitation (e-mail impossible à envoyer)."""
+
+
+class RenvoyerInvitationView(InvitationMixin, View):
+    """POST : renvoie le lien d'activation tant que le prestataire n'a pas choisi son mot de passe."""
+    http_method_names = ["post"]
+    regle = staticmethod(peut_renvoyer_invitation)
+    refus = "Aucune invitation en attente pour « {fiche} » : le compte est déjà activé ou n'existe pas."
+
+    def post(self, request, pk):
+        from utilisateurs.invitations import envoyer_invitation
+
+        erreur = envoyer_invitation(request, self.fiche.compte, self.fiche)
+        if erreur:
+            messages.error(request, erreur)
+        else:
+            messages.success(request, f"Invitation renvoyée à {self.fiche.compte.email}.")
+        return redirect(self.fiche.get_absolute_url())
 
 
 # ---- Réservations ----
@@ -305,13 +405,84 @@ class MesReservationsPrestataireView(PrestataireRequiredMixin, ListView):
 
 
 class MaFichePrestataireView(PrestataireRequiredMixin, TemplateView):
-    """« Ma fiche » : la fiche prestataire rattachée au compte, en lecture seule (ou un état vide)."""
+    """« Ma fiche » : la fiche rattachée au compte, son statut de validation et le bouton « Modifier ma fiche » ;
+    sans fiche, une invitation à la créer (l'admin, en supervision, voit un simple état vide)."""
     template_name = "prestataires/ma_fiche.html"
 
     def get_context_data(self, **kwargs):
-        fiche = fiche_prestataire(self.request.user)
+        u = self.request.user
+        fiche = fiche_prestataire(u)
         services = fiche.services.all() if fiche else []
-        return super().get_context_data(fiche=fiche, services=services, **kwargs)
+        return super().get_context_data(fiche=fiche, services=services, peut_creer=est_prestataire(u) and not fiche,
+                                        **kwargs)
+
+
+class MaFicheMixin(PermissionRequiseMixin):
+    """Le prestataire lui-même, et seulement sur SA fiche (jamais d'identifiant dans l'URL)."""
+    permission = est_prestataire
+    model = Prestataire
+    form_class = FichePrestataireForm
+    template_name = "prestataires/ma_fiche_form.html"
+    success_url = reverse_lazy("prestataires:ma_fiche")
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), "email_par_defaut": self.request.user.email}
+
+
+class MaFicheUpdateView(MaFicheMixin, UpdateView):
+    """« Modifier ma fiche ». Un changement de nom ou de services sur une fiche approuvée ou refusée la renvoie
+    en validation (EN_ATTENTE) : elle n'est plus réservable d'ici là. Les réservations existantes ne changent pas."""
+    CHAMPS_VALIDES = ("nom", "services")
+    MSG_REVALIDATION = ("Votre fiche a été modifiée. Le nom ou les services ont changé : elle repasse en "
+                        "validation par l'agence et n'est plus réservable d'ici là. Vos réservations en cours "
+                        "ne changent pas.")
+
+    # get / post : appelés après le contrôle d'accès ; sans fiche, on propose de la créer
+    def get(self, request, *args, **kwargs):
+        if fiche_prestataire(request.user) is None:
+            return redirect("prestataires:ma_fiche_creer")
+        return super().get(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        if fiche_prestataire(request.user) is None:
+            return redirect("prestataires:ma_fiche_creer")
+        return super().post(request, *args, **kwargs)
+
+    def get_object(self, queryset=None):
+        return fiche_prestataire(self.request.user)
+
+    def form_valid(self, form):
+        fiche = form.instance
+        revalider = not fiche.est_en_attente and any(c in form.changed_data for c in self.CHAMPS_VALIDES)
+        if revalider:
+            fiche.statut_validation = Prestataire.Validation.EN_ATTENTE
+            fiche.valide_par, fiche.date_validation, fiche.motif_refus = None, None, ""
+        reponse = super().form_valid(form)
+        messages.success(self.request, self.MSG_REVALIDATION if revalider else "Votre fiche a été modifiée.")
+        return reponse
+
+
+class MaFicheCreateView(MaFicheMixin, CreateView):
+    """« Créer ma fiche » : pour un compte prestataire sans fiche (anciens comptes). Fiche EN_ATTENTE de validation."""
+
+    def get(self, request, *args, **kwargs):
+        if fiche_prestataire(request.user) is not None:   # une seule fiche par compte
+            return redirect("prestataires:ma_fiche_modifier")
+        return super().get(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        if fiche_prestataire(request.user) is not None:
+            return redirect("prestataires:ma_fiche_modifier")
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        fiche = form.instance
+        fiche.compte = fiche.cree_par = self.request.user
+        fiche.statut_validation = Prestataire.Validation.EN_ATTENTE
+        reponse = super().form_valid(form)
+        messages.success(self.request, "Votre fiche est créée. Elle est en attente de validation par l'agence : "
+                                       "vous apparaîtrez dans le catalogue dès qu'elle sera approuvée.")
+        return reponse
 
 
 # ---- Validation des prestataires par l'administrateur ----

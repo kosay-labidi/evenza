@@ -927,14 +927,16 @@ class EspacePrestataireTests(BaseTests):
         self.assertEqual(self.resa_autre.statut, Reservation.Statut.CONFIRMEE)
 
     def test_compte_sans_fiche(self):
+        """Ancien compte prestataire sans fiche : chaque page de son espace propose de créer sa fiche."""
         self.login(self.sans_fiche)
         for nom in ("prestataires:mes_reservations", "prestataires:ma_fiche", "core:dashboard"):
             r = self.client.get(reverse(nom))
             self.assertEqual(r.status_code, 200, nom)
-            self.assertContains(r, "rattaché à aucune fiche prestataire", msg_prefix=nom)
+            self.assertContains(r, "pas encore de fiche", msg_prefix=nom)
+            self.assertContains(r, reverse("prestataires:ma_fiche_creer"), msg_prefix=nom)
         self.assertEqual(self.client.post(self.statut_url(self.resa, "CONFIRMEE")).status_code, 403)
 
-    def test_ma_fiche_en_lecture_seule(self):
+    def test_ma_fiche_sans_lien_d_administration(self):
         self.login(self.compte)
         r = self.client.get(reverse("prestataires:ma_fiche"))
         self.assertEqual(r.context["fiche"], self.p)

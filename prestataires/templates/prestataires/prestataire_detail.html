@@ -35,6 +35,19 @@
           <span><span class="sr-only">E-mail : </span>{% if object.email %}<a href="mailto:{{ object.email }}">{{ object.email }}</a>{% else %}<span class="muted">Non renseigné</span>{% endif %}</span></li>
       </ul>
     </section>
+    {% if user.est_admin %}
+    {# Compte du prestataire : invitation (fiche sans compte) ou rappel d'activation #}
+    <section class="pr-panel" aria-labelledby="pr-compte"><h2 id="pr-compte">Compte prestataire</h2>
+      {% if object.compte %}
+        <p>Rattachée au compte <a href="{% url 'utilisateurs:utilisateur_detail' object.compte.pk %}">{{ object.compte.username }}</a>{% if not object.compte.is_active %} (désactivé){% endif %}.</p>
+        {% if invitation_en_attente %}<p class="muted">Invitation envoyée à {{ object.compte.email }} : le prestataire n'a pas encore choisi son mot de passe.</p>{% endif %}
+        {% if peut_renvoyer %}<form method="post" action="{% url 'prestataires:renvoyer_invitation' object.pk %}">{% csrf_token %}<button class="btn ghost" type="submit">Renvoyer l'invitation</button></form>{% endif %}
+      {% else %}
+        <p class="muted">Aucun compte : ce prestataire ne peut pas suivre ses réservations.</p>
+        {% if peut_inviter %}<a class="btn ghost" href="{% url 'prestataires:inviter' object.pk %}">Inviter le prestataire</a>{% endif %}
+      {% endif %}
+    </section>
+    {% endif %}
     <section class="pr-panel" aria-labelledby="pr-svc"><h2 id="pr-svc">Services</h2>
       <ul class="pr-tags">{% for s in object.services.all %}<li class="pr-tag">{{ s.nom }} · {{ s.get_type_display }}</li>{% empty %}<li class="muted">Aucun service.</li>{% endfor %}</ul>
     </section>

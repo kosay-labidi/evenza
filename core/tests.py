@@ -65,8 +65,8 @@ class MenuParRoleTests(Fixtures):
 
     def test_participant_client_prestataire_ne_voient_que_la_vue_d_ensemble(self):
         # « Mes billets » : billetterie du participant uniquement (ni client ni prestataire)
-        attendu = {"PARTICIPANT": ["billets", "profil"], "CLIENT": ["profil", "demandes"],
-                   "PRESTATAIRE": ["profil", "mes_reservations", "ma_fiche"]}
+        attendu = {"PARTICIPANT": ["billets", "profil"], "CLIENT": ["demandes", "profil"],
+                   "PRESTATAIRE": ["mes_reservations", "ma_fiche", "profil"]}   # « Mon profil » toujours en dernier
         for u in (self.part, self.client_, self.presta):
             r, cles = self.nav(u)
             self.assertEqual(cles, ["apercu"], u.role)

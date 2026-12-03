@@ -14,9 +14,11 @@ from django.http import HttpResponseRedirect
 
 from core.permissions import peut_gerer_compte
 
-from .forms import CoordonneesMixin, IdentifiantMixin, MotDePasseCreationMixin, MotDePasseNouveauMixin
+from .forms import (CoordonneesMixin, IdentifiantMixin, MotDePasseCreationMixin, MotDePasseNouveauMixin,
+                    exclure_role_prestataire)
 from .models import Utilisateur
-from .securite import admins_actifs, est_admin_actif, motif_refus_changement, motif_refus_suppression
+from .securite import (admins_actifs, detacher_fiche_si_plus_prestataire, est_admin_actif, motif_refus_changement,
+                       motif_refus_suppression)
 
 CHAMPS_PRIVILEGES = ("is_superuser", "is_staff", "groups", "user_permissions")
 
@@ -48,6 +50,8 @@ class CreationCompteAdminForm(CoordonneesMixin, IdentifiantMixin, MotDePasseCrea
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.preparer_coordonnees()
+        if "role" in self.fields:                        # champs fixés par add_fieldsets (get_form)
+            exclure_role_prestataire(self.fields["role"])   # un compte prestataire naît de sa fiche
 
 
 class MotDePasseAdminForm(MotDePasseNouveauMixin, auth_forms.AdminPasswordChangeForm):
@@ -76,6 +80,10 @@ class UtilisateurAdmin(UserAdmin):
             self.message_user(request, "Enregistrement annulé : cette adresse e-mail ou cet identifiant vient "
                                        "d'être utilisé par un autre compte. Vérifiez et réessayez.", messages.ERROR)
             return HttpResponseRedirect(request.get_full_path())
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        detacher_fiche_si_plus_prestataire(obj)   # rôle quitté : fiche détachée (transaction de l'admin)
 
     def get_form(self, request, obj=None, **kwargs):
         Form = super().get_form(request, obj, **kwargs)

@@ -65,10 +65,10 @@ class CrudUtilisateursTests(BaseUtilisateursTests):
         self.client.force_login(self.admin)
         r = self.client.post(reverse("utilisateurs:utilisateur_creer"), {
             "username": "nouveau", "first_name": "Ali", "last_name": "B", "email": "n@ex.tn", "telephone": "",
-            "role": "PRESTATAIRE", "is_active": "on", "password1": "Tres-Secret-42", "password2": "Tres-Secret-42"})
+            "role": "CLIENT", "is_active": "on", "password1": "Tres-Secret-42", "password2": "Tres-Secret-42"})
         u = Utilisateur.objects.get(username="nouveau")
         self.assertRedirects(r, reverse("utilisateurs:utilisateur_detail", args=[u.pk]))
-        self.assertEqual(u.role, "PRESTATAIRE"); self.assertTrue(u.check_password("Tres-Secret-42"))
+        self.assertEqual(u.role, "CLIENT"); self.assertTrue(u.check_password("Tres-Secret-42"))
         self.assertIn("Le compte « nouveau » a été créé.", self.msgs(r))
 
     def test_email_unique(self):
@@ -165,12 +165,12 @@ class InscriptionTests(BaseUtilisateursTests):
             self.assertTrue(r.context["form"].errors.get("username"), ident)
         self.assertEqual(Utilisateur.objects.count(), 3)
 
-    def test_seuls_participant_et_client_proposes(self):
+    def test_participant_client_et_prestataire_proposes(self):
         from .forms import ROLES_INSCRIPTION_PUBLIQUE
         from .views import ROLES_INSCRIPTION
         r = self.client.get(self.url)
         valeurs = re.findall(r'name="role" value="(\w+)"', r.content.decode())
-        self.assertEqual(valeurs, ["PARTICIPANT", "CLIENT"])
+        self.assertEqual(valeurs, ["PARTICIPANT", "CLIENT", "PRESTATAIRE"])
         self.assertNotContains(r, "Organisateur")
         self.assertEqual([v for v, *_ in ROLES_INSCRIPTION], list(ROLES_INSCRIPTION_PUBLIQUE))   # cartes = rôles acceptés
 
@@ -185,7 +185,7 @@ class InscriptionTests(BaseUtilisateursTests):
 
     def test_roles_privilegies_refuses_meme_en_post_force(self):
         from .forms import MSG_ROLE_RESERVE
-        for role in ("ORGANISATEUR", "PRESTATAIRE", "ADMIN", "organisateur", ""):
+        for role in ("ORGANISATEUR", "ADMIN", "organisateur", "prestataire", ""):
             r = self.client.post(self.url, donnees_inscription(role=role, username=f"x{role}", email=f"x{role}@ex.tn"))
             self.assertEqual(r.status_code, 200, role)
             self.assertTrue(r.context["form"].errors.get("role"), role)
@@ -215,11 +215,15 @@ class ComptesReservesAdminTests(BaseUtilisateursTests):
 
     def test_admin_cree_les_comptes_reserves(self):
         self.client.force_login(self.admin)
-        for role in ("ORGANISATEUR", "PRESTATAIRE", "ADMIN"):
+        for role in ("ORGANISATEUR", "ADMIN"):
             r = self.client.post(reverse("utilisateurs:utilisateur_creer"), self.donnees(role, 1))
             u = Utilisateur.objects.get(username=f"{role.lower()}1")
             self.assertRedirects(r, reverse("utilisateurs:utilisateur_detail", args=[u.pk]))
             self.assertEqual(u.role, role)
+        # un compte prestataire naît de sa fiche (inscription ou invitation) : jamais créé ici
+        r = self.client.post(reverse("utilisateurs:utilisateur_creer"), self.donnees("PRESTATAIRE", 1))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Utilisateur.objects.filter(username="prestataire1").exists())
 
     def test_non_admin_ne_peut_pas_creer_de_compte(self):
         for u in (self.orga, self.part):
@@ -781,8 +785,8 @@ class NavigationRolesTests(RolesBase):
                    "CLIENT": ["apercu"], "PARTICIPANT": ["apercu"], "PRESTATAIRE": ["apercu"]}
         # client et prestataire n'achètent pas de billets : pas de « Mes billets »
         espace = {"ADMIN": ["billets", "profil"], "ORGANISATEUR": ["billets", "profil"],
-                  "PARTICIPANT": ["billets", "profil"], "CLIENT": ["profil", "demandes"],
-                  "PRESTATAIRE": ["profil", "mes_reservations", "ma_fiche"]}
+                  "PARTICIPANT": ["billets", "profil"], "CLIENT": ["demandes", "profil"],
+                  "PRESTATAIRE": ["mes_reservations", "ma_fiche", "profil"]}   # « Mon profil » toujours en dernier
         for r, modules in attendu.items():
             principale, personnelle, _ = self.nav(self.u[r])
             self.assertEqual(principale, modules, r)
@@ -841,9 +845,10 @@ class MatriceAccesServeurTests(RolesBase):
                 code = self.client.get(reverse(nom)).status_code
                 self.assertEqual(code, 200 if r in roles else 403, f"{r} → {nom}")
 
-    def test_inscription_publique_inchangee(self):
+    def test_inscription_publique(self):
         from .forms import InscriptionCompteForm
-        self.assertEqual([c for c, _ in InscriptionCompteForm().fields["role"].choices], ["PARTICIPANT", "CLIENT"])
+        self.assertEqual([c for c, _ in InscriptionCompteForm().fields["role"].choices],
+                         ["PARTICIPANT", "CLIENT", "PRESTATAIRE"])
 
 
 # ======================================================================= photo de profil
