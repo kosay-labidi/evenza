@@ -341,11 +341,10 @@ class DesactivationTests(BaseUtilisateursTests):
         self.assertTrue(self.part.is_active)
 
     def test_boutons_desactiver_et_reactiver(self):
+        """Les actions sont sur la fiche (la liste n'en affiche plus)."""
         Utilisateur.objects.filter(pk=self.orga.pk).update(is_active=False)
-        r = self.client.get(reverse("utilisateurs:utilisateur_liste"))
-        self.assertContains(r, self.url("desactiver", self.part))
-        self.assertContains(r, self.url("reactiver", self.orga))
-        self.assertNotContains(r, self.url("desactiver", self.admin))      # pas sur sa propre ligne
+        self.assertNotContains(self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.admin.pk])),
+                               self.url("desactiver", self.admin))         # pas sur sa propre fiche
         self.assertContains(self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.part.pk])),
                             self.url("desactiver", self.part))
         self.assertContains(self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.orga.pk])),

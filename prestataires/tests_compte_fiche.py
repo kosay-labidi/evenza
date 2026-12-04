@@ -280,17 +280,13 @@ class ComptesOrphelinsTests(Base):
         compte.refresh_from_db()
         self.assertTrue(compte.is_active)
 
-    def test_reactivation_sans_fiche_refusee_a_l_unite_et_en_lot(self):
+    def test_reactivation_sans_fiche_refusee(self):
         compte, fiche = self.presta()
         self.client.force_login(self.admin)
         self.client.post(reverse("prestataires:supprimer", args=[fiche.pk]))
         compte.refresh_from_db()
         self.assertFalse(compte.is_active)
         self.client.post(reverse("utilisateurs:utilisateur_reactiver", args=[compte.pk]))
-        compte.refresh_from_db()
-        self.assertFalse(compte.is_active)
-        self.client.post(reverse("utilisateurs:utilisateur_action_groupee"),
-                         {"action": "activer", "ids": [compte.pk], "confirmer": "1"})
         compte.refresh_from_db()
         self.assertFalse(compte.is_active)
 

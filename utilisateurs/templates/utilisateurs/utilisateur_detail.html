@@ -63,7 +63,6 @@
       {% if compte.is_superuser %}<li>Superutilisateur : tous les droits techniques (géré uniquement par un superutilisateur)</li>{% endif %}
       <li>Administration Django : {% if acces_admin_django %}autorisée (compte technique « staff »){% else %}non (drapeau technique distinct du rôle){% endif %}</li></ul></div>
   </div>
-  {% if fiche_role.preparees %}<p class="u-sous-titre">Préparées, pas encore appliquées</p><ul class="u-points u-prepare">{% for p in fiche_role.preparees %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
 </section>
 
 <div class="dash-grid one">

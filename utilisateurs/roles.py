@@ -3,8 +3,7 @@
 Aucune deuxième source de vérité : les modules accessibles sont CALCULÉS en simulant un compte de chaque
 rôle et en interrogeant les mêmes fonctions que le menu et les contrôles serveur (``core.navigation``,
 ``core.permissions``). Seuls les textes de présentation (description, responsabilités, restrictions)
-sont rédigés ici. Une règle « préparée » de core.permissions (pas encore utilisée par une vue) serait
-signalée comme telle (PREPAREES), jamais présentée comme une fonctionnalité disponible.
+sont rédigés ici.
 """
 from core import navigation, permissions
 
@@ -72,11 +71,6 @@ TEXTES = {
     },
 }
 
-# Règles de core.permissions écrites et testées, mais utilisées par aucune vue (voir ce fichier).
-# Vide : toutes les règles client et prestataire sont désormais appliquées.
-PREPAREES = {}
-
-
 def _compte_fictif(role):
     """Compte NON enregistré, actif, sans privilège technique : sert uniquement à évaluer les règles."""
     return Utilisateur(role=role, is_active=True, is_staff=False, is_superuser=False)
@@ -120,7 +114,6 @@ def fiche_role(role):
         "espace_personnel": espace_personnel(role),
         "gestion_comptes": permissions.est_administrateur(u),
         "supervision_espaces": permissions.acces_espace_client(u) and role != R.CLIENT,
-        "preparees": PREPAREES.get(role, []),
     }
 
 
