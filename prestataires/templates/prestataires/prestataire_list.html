@@ -37,7 +37,7 @@
 {% if object_list %}
 {# L3 · Cartes à couverture, en cascade (.reveal + --i) · L4 · inclinaison + reflet (prestataires.js) #}
 <ul class="pr-grid">{% for p in object_list %}
-  <li class="reveal" style="--i:{{ forloop.counter0 }}"><article class="pr-card pr-card-photo" data-pr-tilt>
+  <li class="reveal" id="pr-carte-{{ p.pk }}" style="--i:{{ forloop.counter0 }}"><article class="pr-card pr-card-photo" data-pr-tilt>
     <div class="pr-cover">
       <span class="pr-cover-img"><img src="{{ p.couverture_url }}" alt="" width="1200" height="800" loading="lazy" decoding="async"></span>
       {% if p.service_principal %}<span class="pr-chip">{{ p.service_principal.get_type_display }}</span>{% endif %}
@@ -50,7 +50,7 @@
       <ul class="pr-tags" aria-label="Services">{% for s in p.services.all %}<li class="pr-tag">{{ s.get_type_display }}</li>{% endfor %}</ul>
       <p class="pr-card-compte"><b>{{ p.nb_reservations }}</b> réservation{{ p.nb_reservations|pluralize }} · <b>{{ p.nb_en_cours }}</b> en cours</p>
       <span class="pr-jauge" aria-hidden="true"><i style="--w:{% widthratio p.nb_en_cours p.nb_reservations 100 %}%"></i></span>
-      <div class="pr-actions"><a class="btn ghost sm" href="{{ p.get_absolute_url }}" aria-label="Voir {{ p.nom }}">Voir</a>{% if p.est_approuve and not user.est_admin %}<a class="btn primary sm" href="{% url 'prestataires:reserver_prestataire' p.pk %}" aria-label="Réserver {{ p.nom }}">Réserver</a>{% endif %}</div>
+      <div class="pr-actions"><a class="btn ghost sm" href="{{ p.get_absolute_url }}" aria-label="Voir {{ p.nom }}">Voir</a>{% if p.est_approuve and not user.est_admin %}<a class="btn primary sm" href="{% url 'prestataires:reserver_prestataire' p.pk %}" aria-label="Réserver {{ p.nom }}">Réserver</a>{% endif %}{% if user.est_admin %}{% url 'prestataires:supprimer' p.pk as url_supprimer %}<a class="btn ghost sm danger-text" href="{{ url_supprimer }}" data-suppression-url="{{ url_supprimer }}" data-suppression-cible="#pr-carte-{{ p.pk }}" aria-label="Supprimer {{ p.nom }}">Supprimer</a>{% endif %}</div>
     </div>
     <span class="pr-reflet" aria-hidden="true"></span>
   </article></li>{% endfor %}

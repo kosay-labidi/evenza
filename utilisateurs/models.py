@@ -54,6 +54,12 @@ class Utilisateur(AbstractUser):
     # ---- Rôles : source unique de vérité (réutilisée par core.permissions, les mixins et les templates) ----
     # Hiérarchie : Administrateur ⊇ Organisateur. Les trois autres rôles sont distincts et non cumulables.
     @property
+    def est_anonymise(self):
+        """Affichage : « Utilisateur supprimé » (règle dans securite.est_anonymise)."""
+        from .securite import est_anonymise
+        return est_anonymise(self)
+
+    @property
     def est_admin(self):
         return self.is_superuser or self.role == self.Role.ADMIN
 
@@ -93,3 +99,44 @@ def photo_remplacee(sender, instance, **kwargs):
 @receiver(post_delete, sender=Utilisateur)
 def photo_compte_supprime(sender, instance, **kwargs):
     _supprimer_fichier_apres_commit(instance.photo)
+
+
+class JournalAction(models.Model):
+    """Journal des actions sur les comptes (lecture seule : ni vue de modification ni vue de suppression).
+
+    Les libellés de l'acteur et de la cible sont copiés au moment de l'action : l'historique reste lisible après
+    la suppression ou l'anonymisation d'un compte (les clés étrangères passent alors à NULL).
+    ``details`` ne contient JAMAIS de mot de passe, de jeton ni de donnée sensible (voir journal.journaliser).
+    """
+
+    class Action(models.TextChoices):
+        CREATION = "CREATION", "Création"
+        INVITATION = "INVITATION", "Invitation envoyée"
+        INVITATION_RENVOYEE = "INVITATION_RENVOYEE", "Invitation renvoyée"
+        MODIFICATION = "MODIFICATION", "Modification"
+        CHANGEMENT_ROLE = "CHANGEMENT_ROLE", "Changement de rôle"
+        DESACTIVATION = "DESACTIVATION", "Désactivation"
+        REACTIVATION = "REACTIVATION", "Réactivation"
+        SUPPRESSION = "SUPPRESSION", "Suppression"
+        LIEN_REINITIALISATION = "LIEN_REINITIALISATION", "Lien de réinitialisation envoyé"
+        MOT_DE_PASSE_MODIFIE = "MOT_DE_PASSE_MODIFIE", "Mot de passe modifié"
+        CONNEXION_BLOQUEE = "CONNEXION_BLOQUEE", "Connexion bloquée"
+        ANONYMISATION = "ANONYMISATION", "Anonymisation"
+
+    date = models.DateTimeField(auto_now_add=True, db_index=True)
+    acteur = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="actions_effectuees")
+    acteur_libelle = models.CharField("acteur (au moment de l'action)", max_length=160, blank=True)
+    cible = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name="journal")
+    cible_libelle = models.CharField("compte concerné (au moment de l'action)", max_length=160, blank=True)
+    action = models.CharField(max_length=25, choices=Action.choices)
+    details = models.JSONField("détails", default=dict, blank=True)
+
+    class Meta:
+        verbose_name = "action du journal"
+        verbose_name_plural = "journal des actions"
+        ordering = ["-date", "-pk"]
+
+    def __str__(self):
+        return f"{self.get_action_display()} · {self.cible_libelle}"

@@ -1,0 +1,114 @@
+/* « Mon profil » (Tâche 15) : bandeau d'identité, onglets soulignés, cartes Sécurité et Mes données.
+   Uniquement les variables de style.css (DESIGN.md). Sans JavaScript : sections empilées, barre d'onglets masquée. */
+.pf{max-width:940px;margin:0 auto}
+
+/* ---- 1. Bandeau d'identité ---- */
+.pf-tete{position:relative;margin-bottom:30px}
+.pf-bande{position:relative;height:96px;overflow:hidden;border-radius:var(--radius-lg) var(--radius-lg) 0 0;background:var(--ink)}
+.pf-bande::before{content:"";position:absolute;inset:8px 8px 0;border:1px solid color-mix(in srgb,var(--gold) 40%,transparent);border-bottom:0;
+  border-radius:calc(var(--radius-lg) - 6px) calc(var(--radius-lg) - 6px) 0 0;pointer-events:none}
+.pf-filigrane{position:absolute;right:34px;top:50%;transform:translateY(-46%);font-family:var(--font-display);font-style:italic;
+  font-size:112px;line-height:1;color:var(--gold);opacity:.25;user-select:none}
+.pf-identite{position:relative;display:flex;align-items:flex-start;gap:22px;margin-top:-54px;padding:0 30px}
+.pf-photo-zone{position:relative;flex:none}
+.pf-photo{width:108px;height:108px;aspect-ratio:1;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:50%;
+  border:4px solid var(--cream);background:var(--sand);color:var(--ink);box-shadow:var(--shadow-sm);
+  font-family:var(--font-display);font-size:38px;font-weight:500;line-height:1}
+.pf-photo img{width:100%;height:100%;max-width:none;object-fit:cover;display:block}
+.pf-photo-action{position:absolute;right:2px;bottom:4px}
+.pf-photo-btn{position:relative;width:34px;height:34px;display:grid;place-items:center;padding:0;border-radius:50%;cursor:pointer;
+  border:2px solid var(--cream);background:var(--gold);color:var(--ink);box-shadow:var(--shadow-sm);transition:transform .25s var(--ease-out)}
+.pf-photo-btn::after{content:"";position:absolute;inset:-6px;border-radius:50%}          /* zone tactile de 46 px */
+.pf-photo-btn:hover{transform:scale(1.06)}
+.pf-photo-btn:focus-visible,.pf-onglet:focus-visible,.pf-oeil:focus-visible,.pf-menu-item:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.pf-photo-btn[aria-busy=true]{opacity:.6;cursor:progress}
+.pf-menu{position:absolute;left:0;top:calc(100% + 8px);z-index:30;min-width:236px;padding:8px;border-radius:var(--radius);
+  background:var(--color-surface);border:1px solid var(--color-border);box-shadow:var(--shadow)}
+.pf-menu form{margin:0}
+.pf-menu-item{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:9px 12px;border:0;border-radius:var(--radius-sm);
+  background:none;font:inherit;font-size:14px;font-weight:500;color:var(--color-text);text-align:left;cursor:pointer}
+.pf-menu-item:hover{background:color-mix(in srgb,var(--sand) 45%,transparent)}
+.pf-menu-aide{margin:6px 12px 4px;font-size:12px;color:var(--color-text-muted)}
+.pf-nom-bloc{min-width:0;padding-top:64px}
+.pf-nom{margin:0 0 8px;font-family:var(--font-display);font-size:28px;font-weight:500;letter-spacing:.04em;line-height:1.1;
+  text-transform:uppercase;color:var(--ink);overflow-wrap:anywhere}
+.pf-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0}
+.pf-meta-txt{font-size:13.5px;color:var(--color-text-muted)}
+
+/* ---- 2. Onglets soulignés ---- */
+.pf-onglets{display:flex;gap:30px;margin:0 0 26px;border-bottom:1px solid var(--color-border);overflow-x:auto;scrollbar-width:none}
+.pf-onglets::-webkit-scrollbar{display:none}
+.pf-onglets[hidden]{display:none}
+.pf-onglet{position:relative;flex:none;padding:12px 2px;font-size:14.5px;font-weight:600;white-space:nowrap;color:var(--color-text-muted);text-decoration:none}
+.pf-onglet:hover{color:var(--ink);text-decoration:none}
+.pf-onglet[aria-selected=true]{color:var(--ink)}
+.pf-onglet[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--gold)}
+.pf-panneau + .pf-panneau{margin-top:36px}                       /* sans JS : sections empilées */
+.pf-panneau[hidden]{display:none}
+.pf-titre-section{margin:0 0 16px;font-family:var(--font-display);font-size:22px;font-weight:500}
+.pf.is-js .pf-panneau + .pf-panneau{margin-top:0}
+.pf.is-js .pf-titre-section{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---- Formulaires ---- */
+.pf-form{display:flex;flex-direction:column;gap:18px}
+.pf-grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px}
+.pf-champ{display:flex;flex-direction:column;gap:7px;min-width:0}
+.pf-label{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--color-text-muted)}
+.pf-form input:not([type=file]):not([type=checkbox]):not([type=hidden]){border-radius:10px}
+.pf-champ.has-error input{border-color:var(--err)}
+.pf.is-js .pf-champ-photo:not(.has-error){display:none}          /* avec JS : la photo se change par le bouton appareil */
+.pf-note{margin:0;font-size:13px;color:var(--color-text-muted)}
+.pf-actions{display:flex;flex-wrap:wrap;gap:12px}
+
+/* ---- Cartes ---- */
+.pf-carte{padding:22px 24px;border-radius:var(--radius-lg);background:var(--color-surface);border:1px solid var(--color-border);box-shadow:var(--shadow-sm)}
+.pf-carte-tete{display:flex;align-items:center;flex-wrap:wrap;gap:16px}
+.pf-carte-txt{flex:1;min-width:180px}
+.pf-carte-txt h3{margin:0 0 2px;font-size:18px}
+.pf-muted{margin:0;font-size:13.5px;color:var(--color-text-muted)}
+.pf-pastille{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--sand);color:var(--ink)}
+.pf-pastille-danger{background:var(--err-bg);color:var(--err)}
+.pf-carte-danger{border:1.5px dashed color-mix(in srgb,var(--err) 45%,transparent);box-shadow:none}
+.pf-carte-danger h3{color:var(--err)}
+.pf-form-mdp{max-width:520px;margin-top:22px;padding-top:22px;border-top:1px solid var(--color-border)}
+.pf-form-mdp[hidden]{display:none}
+
+/* mot de passe : œil, force (4 barres), règles */
+.pf-mdp{position:relative}
+.pf-mdp input{padding-right:52px}
+.pf-oeil{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;padding:0;
+  border:0;border-radius:50%;background:none;color:var(--color-text-muted);cursor:pointer}
+.pf-oeil:hover{color:var(--ink)}
+.pf-oeil[hidden],.pf-oeil [hidden]{display:none}
+.pf-force{display:flex;align-items:center;gap:12px}
+.pf-force[hidden]{display:none}
+.pf-barres{display:grid;flex:1;max-width:220px;grid-template-columns:repeat(4,1fr);gap:5px}
+.pf-barres i{height:4px;border-radius:2px;background:var(--sand);transition:background .25s var(--ease-out)}
+.pf-force[data-niveau="1"] i:nth-child(-n+1){background:var(--err)}
+.pf-force[data-niveau="2"] i:nth-child(-n+2){background:var(--gold)}
+.pf-force[data-niveau="3"] i:nth-child(-n+3){background:var(--bronze)}
+.pf-force[data-niveau="4"] i{background:var(--ink)}
+.pf-force-txt{font-size:12.5px;font-weight:600;color:var(--color-text)}
+.pf-regles{display:grid;gap:4px;margin:2px 0 0;padding:0;list-style:none;font-size:13px;color:var(--color-text-muted)}
+.pf-regles li{display:flex;align-items:center;gap:8px}
+.pf-regle-ico{position:relative;width:15px;height:15px;flex:none;border-radius:50%;border:1.5px solid var(--color-border-strong)}
+.pf-regles li.is-envoi .pf-regle-ico{border-style:dashed}
+.pf-regles li.is-ok{color:var(--ink)}
+.pf-regles li.is-ok .pf-regle-ico{background:var(--bronze);border-color:var(--bronze)}
+.pf-regles li.is-ok .pf-regle-ico::after{content:"";position:absolute;left:4px;top:1.5px;width:3.5px;height:7px;
+  border:solid var(--cream);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+
+/* ---- 3. Mobile ---- */
+@media (max-width:640px){
+  .pf-identite{flex-direction:column;align-items:center;gap:12px;padding:0 16px;text-align:center}
+  .pf-nom-bloc{padding-top:0}
+  .pf-nom{font-size:24px}
+  .pf-meta{justify-content:center}
+  .pf-menu{left:auto;right:0}
+  .pf-filigrane{right:18px;font-size:92px}
+  .pf-grille{grid-template-columns:minmax(0,1fr)}
+  .pf-onglets{gap:22px}
+  .pf-carte{padding:18px}
+  .pf-carte-tete .btn{width:100%}
+}
+@media (prefers-reduced-motion:reduce){.pf-photo-btn,.pf-barres i{transition:none}.pf-photo-btn:hover{transform:none}}

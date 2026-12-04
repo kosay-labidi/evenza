@@ -1,10 +1,138 @@
-{% extends "form_base.html" %}{% block title %}Mon profil{% endblock %}
-{% block eyebrow %}{{ user.get_role_display }}{% endblock %}{% block heading %}Mon profil{% endblock %}
-{% block cancel %}{% url 'core:dashboard' %}{% endblock %}
-{% block content %}{{ block.super }}
-<section class="card narrow form-card">
-  <h2 class="h3">Sécurité du compte</h2>
-  <p class="muted">Identifiant : <b>{{ user.username }}</b>. Le rôle et les droits d'accès sont gérés par l'agence.</p>
-  <div class="actions"><a class="btn outline" href="{% url 'utilisateurs:password_change' %}">Changer mon mot de passe</a></div>
-</section>
+{% extends "app_base.html" %}{% load static %}{% block title %}Mon profil{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=10"><link rel="stylesheet" href="{% static 'utilisateurs/css/profil.css' %}?v=1">{% endblock %}
+{% comment %} « Mon profil » (Tâche 15). Sans JavaScript : barre d'onglets masquée, les trois sections l'une sous
+   l'autre, champ photo dans le formulaire Informations, formulaire de mot de passe déplié. profil.js active les
+   onglets (tablist, flèches, ?onglet= dans l'URL), le menu de la photo et l'aide du mot de passe. {% endcomment %}
+{% block content %}
+{% with nom=user.get_full_name|default:user.username %}
+<div class="pf" data-profil data-onglet="{{ onglet }}">
+
+  {# ---- 1. Bandeau d'identité ---- #}
+  <header class="pf-tete">
+    <div class="pf-bande" aria-hidden="true"><span class="pf-filigrane">É</span></div>
+    <div class="pf-identite">
+      <div class="pf-photo-zone">
+        <span class="pf-photo" aria-hidden="true">{% if user.photo %}<img src="{{ user.photo.url }}" alt="" width="108" height="108">{% else %}<span class="pf-initiales">{{ user.initiales }}</span>{% endif %}</span>
+        <div class="pf-photo-action" data-pf-photo hidden>
+          <button type="button" class="pf-photo-btn" aria-label="Modifier la photo de profil" aria-expanded="false" aria-controls="pf-photo-menu" data-pf-photo-btn>{% include "partials/icon.html" with nom="photo" taille=17 %}</button>
+          <div class="pf-menu" id="pf-photo-menu" hidden data-pf-menu>
+            <form method="post" action="{% url 'utilisateurs:profil_photo' %}" enctype="multipart/form-data" data-pf-photo-form>
+              {% csrf_token %}
+              <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" hidden data-pf-fichier>
+              <button type="button" class="pf-menu-item" data-pf-choisir>{% include "partials/icon.html" with nom="plus" taille=16 %}Choisir une photo</button>
+            </form>
+            {% if user.photo %}
+            <form method="post" action="{% url 'utilisateurs:profil_photo' %}">
+              {% csrf_token %}<input type="hidden" name="action" value="retirer">
+              <button type="submit" class="pf-menu-item">{% include "partials/icon.html" with nom="supprimer" taille=16 %}Retirer la photo</button>
+            </form>
+            {% endif %}
+            <p class="pf-menu-aide">{{ photo_formats }}, {{ photo_mo }} Mo maximum</p>
+          </div>
+        </div>
+      </div>
+      <div class="pf-nom-bloc">
+        <h1 class="pf-nom">{{ nom }}</h1>
+        <p class="pf-meta"><span class="u-role u-role-{{ user.role|lower }}">{{ user.get_role_display }}</span>
+          <span class="pf-meta-txt">@{{ user.username }} · Membre depuis {{ user.date_joined|date:"F Y" }}</span></p>
+      </div>
+    </div>
+  </header>
+
+  {# ---- 2. Onglets (affichés par profil.js) ---- #}
+  <div class="pf-onglets" role="tablist" aria-label="Sections du profil" hidden data-pf-onglets>
+    {% for code, libelle in onglets %}
+    <a class="pf-onglet" role="tab" id="pf-tab-{{ code }}" href="?onglet={{ code }}" aria-controls="pf-{{ code }}" data-onglet="{{ code }}" aria-selected="{% if onglet == code %}true{% else %}false{% endif %}" tabindex="{% if onglet == code %}0{% else %}-1{% endif %}">{{ libelle }}</a>
+    {% endfor %}
+  </div>
+
+  {# ---- Informations ---- #}
+  <section class="pf-panneau" id="pf-informations" role="tabpanel" aria-labelledby="pf-t-informations" data-panneau="informations">
+    <h2 class="pf-titre-section" id="pf-t-informations">Informations</h2>
+    <form method="post" enctype="multipart/form-data" class="pf-form" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      <div class="pf-champ pf-champ-photo{% if form.photo.errors %} has-error{% endif %}" data-pf-champ-photo>
+        <label class="pf-label" for="{{ form.photo.id_for_label }}">{{ form.photo.label }}</label>{{ form.photo }}
+        {% for e in form.photo.errors %}<small class="err">{{ e }}</small>{% endfor %}
+      </div>
+      <div class="pf-grille">
+        {% for champ in form %}{% if champ.name != "photo" %}
+        <div class="pf-champ{% if champ.errors %} has-error{% endif %}">
+          <label class="pf-label" for="{{ champ.id_for_label }}">{{ champ.label }}</label>
+          {{ champ }}
+          {% if champ.help_text %}<small class="muted">{{ champ.help_text|safe }}</small>{% endif %}
+          {% for e in champ.errors %}<small class="err" id="{{ champ.auto_id }}-err">{{ e }}</small>{% endfor %}
+        </div>
+        {% endif %}{% endfor %}
+      </div>
+      <p class="pf-note">Le rôle et les droits d'accès sont gérés par l'agence.</p>
+      <div class="pf-actions"><button class="btn primary" type="submit">Enregistrer</button></div>
+    </form>
+  </section>
+
+  {# ---- Sécurité ---- #}
+  <section class="pf-panneau" id="pf-securite" role="tabpanel" aria-labelledby="pf-t-securite" data-panneau="securite">
+    <h2 class="pf-titre-section" id="pf-t-securite">Sécurité</h2>
+    <article class="pf-carte">
+      <div class="pf-carte-tete">
+        <span class="pf-pastille" aria-hidden="true">{% include "partials/icon.html" with nom="cadenas" taille=20 %}</span>
+        <div class="pf-carte-txt">
+          <h3>Mot de passe</h3>
+          <p class="pf-muted">{% if mdp_modifie_le %}Modifié il y a {{ mdp_modifie_le|timesince }}{% else %}Jamais modifié{% endif %}</p>
+        </div>
+        <a class="btn ghost sm pf-deplier" href="{% url 'utilisateurs:password_change' %}" aria-controls="pf-form-mdp" data-pf-deplier>Changer mon mot de passe</a>
+      </div>
+      <form method="post" action="{% url 'utilisateurs:password_change' %}" class="pf-form pf-form-mdp" id="pf-form-mdp" novalidate data-pf-form-mdp{% if form_mdp.is_bound %} data-ouvert{% endif %}>
+        {% csrf_token %}<input type="hidden" name="depuis" value="profil">
+        {% if form_mdp.non_field_errors %}<div class="msg error">{{ form_mdp.non_field_errors|join:" " }}</div>{% endif %}
+        {% with f=form_mdp.old_password %}
+        <div class="pf-champ{% if f.errors %} has-error{% endif %}">
+          <label class="pf-label" for="{{ f.id_for_label }}">Mot de passe actuel</label>{{ f }}
+          {% for e in f.errors %}<small class="err">{{ e }}</small>{% endfor %}
+        </div>{% endwith %}
+        {% with f=form_mdp.new_password1 %}
+        <div class="pf-champ{% if f.errors %} has-error{% endif %}">
+          <label class="pf-label" for="{{ f.id_for_label }}">Nouveau mot de passe</label>
+          <div class="pf-mdp">{{ f }}<button type="button" class="pf-oeil" aria-label="Afficher le mot de passe" aria-pressed="false" aria-controls="{{ f.id_for_label }}" hidden data-pf-oeil><span data-icone-voir>{% include "partials/icon.html" with nom="voir" taille=18 %}</span><span data-icone-masquer hidden>{% include "partials/icon.html" with nom="masquer" taille=18 %}</span></button></div>
+          {% for e in f.errors %}<small class="err">{{ e }}</small>{% endfor %}
+          <div class="pf-force" hidden data-pf-force>
+            <span class="pf-barres" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="pf-force-txt" aria-live="polite" data-pf-force-txt></span>
+          </div>
+          <ul class="pf-regles" aria-label="Règles du mot de passe" data-min="{{ mdp_longueur_min }}">
+            {% for code, texte in regles_mdp %}<li{% if code %} data-regle="{{ code }}"{% else %} class="is-envoi"{% endif %}><span class="pf-regle-ico" aria-hidden="true"></span>{{ texte }}{% if code %}<span class="sr-only" data-regle-etat></span>{% endif %}</li>{% endfor %}
+          </ul>
+        </div>{% endwith %}
+        {% with f=form_mdp.new_password2 %}
+        <div class="pf-champ{% if f.errors %} has-error{% endif %}">
+          <label class="pf-label" for="{{ f.id_for_label }}">Confirmer le nouveau mot de passe</label>{{ f }}
+          {% for e in f.errors %}<small class="err">{{ e }}</small>{% endfor %}
+        </div>{% endwith %}
+        <p class="pf-note">Un e-mail de confirmation vous sera envoyé.</p>
+        <div class="pf-actions">
+          <button class="btn primary" type="submit">Enregistrer</button>
+          <a class="btn ghost" href="?onglet=securite" data-pf-annuler>Annuler</a>
+        </div>
+      </form>
+    </article>
+  </section>
+
+  {# ---- Mes données ---- #}
+  <section class="pf-panneau" id="pf-donnees" role="tabpanel" aria-labelledby="pf-t-donnees" data-panneau="donnees">
+    <h2 class="pf-titre-section" id="pf-t-donnees">Mes données</h2>
+    <article class="pf-carte pf-carte-danger" aria-labelledby="t-supprimer">
+      <div class="pf-carte-tete">
+        <span class="pf-pastille pf-pastille-danger" aria-hidden="true">{% include "partials/icon.html" with nom="supprimer" taille=20 %}</span>
+        <div class="pf-carte-txt">
+          <h3 id="t-supprimer">Supprimer mon compte</h3>
+          <p class="pf-muted">Vos données personnelles seront effacées.</p>
+        </div>
+        <a class="btn danger-outline" href="{% url 'utilisateurs:supprimer_mon_compte' %}">Supprimer mon compte</a>
+      </div>
+    </article>
+  </section>
+</div>
+{% endwith %}
+<script src="{% static 'utilisateurs/js/profil.js' %}?v=1" defer></script>
 {% endblock %}

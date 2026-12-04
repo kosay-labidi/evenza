@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Votre fiche n'a pas été retenue : voici le motif et comment la corriger.{% endblock %}
+{% block surtitre %}Fiche prestataire{% endblock %}
+{% block titre %}Votre fiche, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 16px 0;">L'agence n'a pas pu approuver la fiche « {{ fiche.nom }} » pour le moment.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;"><tr><td style="padding:14px 18px;border-left:3px solid #C5A880;background-color:#E5D5C3;font-size:15px;line-height:1.5;color:#38302C;"><strong>Motif :</strong> {{ fiche.motif_refus }}</td></tr></table>
+<p style="margin:0 0 20px 0;">Corrigez votre fiche : elle repassera en validation et nous vous écrirons de nouveau.</p>
+{% endblock %}
+{% block raison %}Vous recevez cet e-mail parce que votre fiche prestataire a été examinée par l'agence.{% endblock %}

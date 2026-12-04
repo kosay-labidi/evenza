@@ -103,9 +103,4 @@
     });
   });
 
-  // ---------- les messages de succès disparaissent après 6 secondes ----------
-  setTimeout(() => document.querySelectorAll(".msg.success").forEach(m => {
-    m.style.transition = "opacity .5s, transform .5s"; m.style.opacity = 0; m.style.transform = "translateY(-6px)";
-    setTimeout(() => m.remove(), 500);
-  }), 6000);
 })();

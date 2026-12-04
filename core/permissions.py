@@ -74,6 +74,9 @@ def peut_gerer_compte(acteur, cible):
     Les garde-fous propres à chaque action (soi-même, dernier admin…) s'ajoutent à cette règle."""
     if not est_administrateur(acteur):
         return False
+    from utilisateurs.securite import est_anonymise   # import tardif ; règle AJOUTÉE (Tâche 14)
+    if est_anonymise(cible):                          # compte supprimé par son titulaire : plus aucune action
+        return False
     return acteur.pk == cible.pk or niveau_technique(cible) == 0 or acteur.is_superuser
 
 
@@ -182,15 +185,33 @@ def peut_inviter_prestataire(user, fiche):
     return est_administrateur(user) and fiche.compte_id is None and not fiche.est_refuse
 
 
+def compte_non_active(compte):
+    """Compte invité mais pas encore activé : actif, sans mot de passe utilisable et jamais connecté."""
+    return bool(compte and compte.is_active and not compte.has_usable_password() and compte.last_login is None)
+
+
 def invitation_en_attente(fiche):
     """Le compte rattaché à la fiche a été invité mais n'est pas encore activé (aucun mot de passe choisi)."""
-    compte = fiche.compte if fiche.compte_id else None
-    return bool(compte and compte.is_active and not compte.has_usable_password() and compte.last_login is None)
+    return compte_non_active(fiche.compte if fiche.compte_id else None)
 
 
 def peut_renvoyer_invitation(user, fiche):
     """Renvoyer le lien d'activation : l'admin, tant que le prestataire n'a pas activé son compte."""
     return est_administrateur(user) and invitation_en_attente(fiche)
+
+
+def peut_renvoyer_invitation_compte(acteur, cible):
+    """Renvoyer le lien d'activation d'un compte (gestion des utilisateurs) : l'admin qui gère ce compte,
+    tant que son titulaire ne l'a pas activé."""
+    return peut_gerer_compte(acteur, cible) and compte_non_active(cible)
+
+
+def peut_envoyer_lien_reinitialisation(acteur, cible):
+    """Envoyer un lien « choisir un nouveau mot de passe » (même mécanisme que « Mot de passe oublié ») :
+    l'admin qui gère ce compte, s'il est actif, déjà activé et doté d'une adresse e-mail. L'admin ne voit
+    jamais le lien."""
+    return (peut_gerer_compte(acteur, cible) and cible.is_active and bool(cible.email)
+            and cible.has_usable_password())
 
 
 def reservations_prestataire(user):

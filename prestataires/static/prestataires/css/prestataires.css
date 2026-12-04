@@ -6,12 +6,6 @@
 
 .pr-page{display:flex;flex-direction:column;gap:24px;min-width:0}
 
-/* ---- Messages : bien visibles en haut de page (pages prestataires seulement) ---- */
-.app-content > .messages{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
-.app-content > .messages .msg{border-left-width:4px;box-shadow:var(--shadow-sm);font-weight:600}
-.app-content > .messages .msg.success{border-left-color:var(--ok)}
-.app-content > .messages .msg.error{border-left-color:var(--err)}
-.app-content > .messages .msg.warning{border-left-color:var(--warn)}
 
 /* ---- Fil d'Ariane ---- */
 .pr-ariane ol{display:flex;flex-wrap:wrap;align-items:center;gap:6px;list-style:none;margin:0;padding:0;
@@ -233,7 +227,7 @@
 .pr-card-photo:hover .pr-cover-img img{transform:scale(1.07)}
 .pr-chip{position:absolute;top:12px;right:12px;z-index:2;padding:4px 11px;border-radius:var(--radius-pill);
   background:color-mix(in srgb,var(--color-surface) 92%,transparent);color:var(--color-primary);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
-.pr-avatar{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;background:var(--color-primary)}
+.pr-avatar{display:grid;place-items:center;flex:none;width:52px;height:52px;aspect-ratio:1;max-width:none;overflow:hidden;border-radius:50%;object-fit:cover;background:var(--color-primary)}
 .pr-avatar.lg{width:96px;height:96px;font-size:38px}
 .pr-cover .pr-avatar{position:absolute;left:18px;bottom:-24px;z-index:3;width:56px;height:56px;border:3px solid var(--color-surface);box-shadow:var(--shadow-sm)}
 .pr-card-body{display:flex;flex-direction:column;gap:10px;flex:1;padding:34px 20px 20px}

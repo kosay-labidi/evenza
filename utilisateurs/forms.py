@@ -179,6 +179,20 @@ class ProfilForm(CoordonneesMixin, forms.ModelForm):
         self.fields["email"].label = "Adresse e-mail"
 
 
+class PhotoProfilForm(forms.ModelForm):
+    """Bouton appareil photo de « Mon profil » : la photo SEULE (mêmes validations que ProfilForm : valider_photo)."""
+
+    class Meta:
+        model = Utilisateur
+        fields = ("photo",)
+        labels = {"photo": "Photo de profil"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["photo"].required = True
+        self.fields["photo"].error_messages["required"] = "Choisissez une image."
+
+
 class ChangementMotDePasseForm(MotDePasseNouveauMixin, auth_forms.PasswordChangeForm):
     """Ancien mot de passe + nouveau + confirmation (validateurs Django + informations personnelles)."""
 
@@ -198,22 +212,29 @@ def exclure_role_prestataire(champ):
     champ.error_messages["invalid_choice"] = MSG_CREATION_PRESTATAIRE
 
 
-class UtilisateurCreationAdminForm(CoordonneesMixin, IdentifiantMixin, MotDePasseCreationMixin,
-                                   auth_forms.UserCreationForm):
-    """Ajout d'un compte par l'admin : tous les rôles sauf Prestataire (un compte prestataire naît de sa fiche :
-    inscription publique ou « Inviter le prestataire »), e-mail obligatoire (réinitialisation possible).
-    Le rôle ADMIN reste un rôle MÉTIER : il n'accorde ni is_staff ni is_superuser."""
+class UtilisateurCreationAdminForm(CoordonneesMixin, IdentifiantMixin, forms.ModelForm):
+    """Ajout d'un compte par l'admin : identité, e-mail (obligatoire), téléphone, rôle et photo. AUCUN mot de passe :
+    le compte est créé avec un mot de passe inutilisable et son titulaire reçoit une invitation pour le choisir
+    (utilisateurs.invitations). Un champ de mot de passe envoyé de force en POST est ignoré.
+    Tous les rôles sauf Prestataire (un compte prestataire naît de sa fiche : inscription publique ou
+    « Inviter le prestataire »). Le rôle ADMIN reste un rôle MÉTIER : il n'accorde ni is_staff ni is_superuser."""
 
-    class Meta(auth_forms.UserCreationForm.Meta):
+    class Meta:
         model = Utilisateur
-        fields = ("username", "first_name", "last_name", "email", "telephone", "role", "is_active", "photo")
+        fields = ("username", "first_name", "last_name", "email", "telephone", "role", "photo")
+        labels = {"username": "Identifiant", "photo": "Photo de profil"}
         widgets = WIDGETS_PHOTO
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.preparer_coordonnees()
-        self.fields["is_active"].label = "Compte actif"
         exclure_role_prestataire(self.fields["role"])
+
+    def clean_username(self):
+        username = super().clean_username()
+        if Utilisateur.objects.filter(username__iexact=username).exists():   # même règle que l'inscription
+            raise ValidationError("Ce nom d'utilisateur est déjà pris.")
+        return username
 
 
 class UtilisateurAdminForm(CoordonneesMixin, IdentifiantMixin, forms.ModelForm):
@@ -242,3 +263,21 @@ class UtilisateurAdminForm(CoordonneesMixin, IdentifiantMixin, forms.ModelForm):
         if motif:
             raise ValidationError(motif)
         return role
+
+
+# ======================================================================= « Supprimer mon compte »
+class ConfirmationSuppressionCompteForm(forms.Form):
+    """Le titulaire confirme la suppression de son compte en saisissant son mot de passe."""
+    mot_de_passe = forms.CharField(label="Votre mot de passe", strip=False,
+                                   widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+                                   error_messages={"required": "Saisissez votre mot de passe pour confirmer."})
+
+    def __init__(self, *args, compte=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.compte = compte
+
+    def clean_mot_de_passe(self):
+        mdp = self.cleaned_data["mot_de_passe"]
+        if not self.compte.check_password(mdp):
+            raise ValidationError("Mot de passe incorrect.")
+        return mdp

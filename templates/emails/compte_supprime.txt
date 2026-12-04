@@ -1,0 +1,13 @@
+{% autoescape off %}Bonjour {{ prenom }},
+
+Votre compte Évenza a été supprimé, comme vous l'avez demandé.
+
+- Vos données personnelles (nom, coordonnées, photo) ont été effacées.
+- Vos billets à venir ont été annulés et les places libérées.
+- Vos réservations passées et vos demandes sont conservées de façon anonyme, pour les statistiques de l'agence.
+
+Si vous n'êtes pas à l'origine de cette suppression, contactez l'agence au plus vite en répondant à cet e-mail.
+
+{% include "emails/_pied.txt" %}
+Vous recevez ce dernier e-mail à l'adresse de votre ancien compte, pour confirmer sa suppression.
+{% endautoescape %}

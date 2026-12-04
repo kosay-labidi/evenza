@@ -1,0 +1,21 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}Historique · {{ compte }}{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=10">{% endblock %}
+{% block banner %}
+<section class="page-banner">
+  <div><span class="eyebrow">Journal des actions</span><h1>Historique de <em>{{ compte }}</em></h1>
+    <p>Toutes les actions qui concernent ce compte, les plus récentes d'abord.</p></div>
+  <div class="actions"><a class="btn ghost" href="{% url 'utilisateurs:utilisateur_detail' compte.pk %}">← Fiche du compte</a></div>
+</section>
+{% endblock %}
+{% block content %}
+<section class="panel" aria-label="Historique">
+  {% include "utilisateurs/_historique.html" with entrees=entrees %}
+  {% if page_obj.has_other_pages %}
+  <nav class="pagination" aria-label="Pages de l'historique">
+    {% if page_obj.has_previous %}<a class="btn ghost sm" href="?page={{ page_obj.previous_page_number }}">← Plus récentes</a>{% endif %}
+    <span class="muted small">Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a class="btn ghost sm" href="?page={{ page_obj.next_page_number }}">Plus anciennes →</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

@@ -17,7 +17,7 @@ from django.views.generic import CreateView, DeleteView, DetailView, ListView, U
 
 from core import permissions
 from core.mixins import (AgenceDemandesMixin, ClientRequiredMixin, OrganisateurRequiredMixin,
-                         ProprietaireEvenementMixin)
+                         ProprietaireEvenementMixin, SuppressionDiffereeMixin)
 from core.permissions import peut_reserver_billet
 
 from participants.models import Inscription, TypeBillet
@@ -229,19 +229,29 @@ class EvenementUpdateView(ProprietaireEvenementMixin, UpdateView):
         return reverse("evenements:gestion", args=[self.object.pk])
 
 
-class EvenementDeleteView(ProprietaireEvenementMixin, DeleteView):
+class EvenementDeleteView(ProprietaireEvenementMixin, SuppressionDiffereeMixin, DeleteView):
     model = Evenement
     success_url = reverse_lazy("evenements:mes_evenements")
+    success_message = "Événement supprimé."
+
+    def reservations_actives(self):
+        return self.object.inscriptions.exclude(statut=Inscription.Statut.ANNULEE).count()
+
+    def motif_confirmation(self):
+        actives = self.reservations_actives()
+        return f"{actives} réservation(s) active(s)" if actives else None
+
+    def get_url_si_protege(self):
+        return reverse("evenements:gestion", args=[self.object.pk])
 
     def form_valid(self, form):
         # Garde-fou : supprimer l'événement effacerait en cascade les billets déjà réservés.
-        actives = self.object.inscriptions.exclude(statut=Inscription.Statut.ANNULEE).count()
+        actives = self.reservations_actives()
         if actives:
             messages.error(self.request, f"Impossible de supprimer « {self.object} » : {actives} réservation(s) "
                                          f"active(s). Annulez plutôt l'événement.")
             return redirect("evenements:gestion", pk=self.object.pk)
-        messages.success(self.request, "Événement supprimé.")
-        return super().form_valid(form)
+        return super().form_valid(form)   # SuppressionMixin : message « Événement supprimé. »
 
 
 class ChangerStatutView(ProprietaireEvenementMixin, View):
