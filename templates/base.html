@@ -14,8 +14,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&display=swap">
   <link rel="stylesheet" href="{% static 'css/fonts.css' %}?v=5">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=12">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=13">
   <link rel="stylesheet" href="{% static 'css/boutons.css' %}?v=2">
+  <link rel="stylesheet" href="{% static 'css/notifications.css' %}?v=1">
   {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -30,7 +31,8 @@
   {% endblock %}
   {% block footer %}{% include "partials/footer.html" %}{% endblock %}
   {% if bienvenue %}{% include "partials/bienvenue.html" %}{% endif %}
-  <script src="{% static 'js/main.js' %}?v=9"></script>
+  <script src="{% static 'js/main.js' %}?v=10"></script>
+  <script src="{% static 'js/notifications.js' %}?v=1"></script>
   <script src="{% static 'js/motion.js' %}?v=5"></script>
   <script src="{% static 'js/boutons.js' %}?v=3"></script>
   {% block extra_js %}{% endblock %}

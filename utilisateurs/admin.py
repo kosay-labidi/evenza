@@ -16,7 +16,8 @@ from core.permissions import peut_gerer_compte
 
 from .forms import (CoordonneesMixin, IdentifiantMixin, MotDePasseCreationMixin, MotDePasseNouveauMixin,
                     exclure_role_prestataire)
-from .models import Utilisateur
+from .journal import champs_modifies, journaliser
+from .models import JournalAction, Utilisateur
 from .securite import (admins_actifs, detacher_fiche_si_plus_prestataire, est_admin_actif, motif_refus_changement,
                        motif_refus_suppression)
 
@@ -82,8 +83,26 @@ class UtilisateurAdmin(UserAdmin):
             return HttpResponseRedirect(request.get_full_path())
 
     def save_model(self, request, obj, form, change):
+        ancien_role = Utilisateur.objects.filter(pk=obj.pk).values_list("role", flat=True).first() if change else None
         super().save_model(request, obj, form, change)
         detacher_fiche_si_plus_prestataire(obj)   # rôle quitté : fiche détachée (transaction de l'admin)
+        A = JournalAction.Action
+        if not change:
+            journaliser(request.user, obj, A.CREATION, role=obj.role, origine="administration Django")
+            return
+        if ancien_role and ancien_role != obj.role:
+            journaliser(request.user, obj, A.CHANGEMENT_ROLE, ancien=ancien_role, nouveau=obj.role)
+        if "is_active" in form.changed_data:
+            journaliser(request.user, obj, A.REACTIVATION if obj.is_active else A.DESACTIVATION)
+        champs = [c for c in champs_modifies(form) if c != "is_active"]
+        if champs:
+            journaliser(request.user, obj, A.MODIFICATION, champs=champs)
+
+    def log_change(self, request, obj, message):
+        """Changement de mot de passe depuis l'admin Django (vue « user_change_password »)."""
+        if isinstance(obj, Utilisateur) and request.path.rstrip("/").endswith("/password"):
+            journaliser(request.user, obj, JournalAction.Action.MOT_DE_PASSE_MODIFIE, origine="administration Django")
+        return super().log_change(request, obj, message)
 
     def get_form(self, request, obj=None, **kwargs):
         Form = super().get_form(request, obj, **kwargs)
@@ -105,11 +124,15 @@ class UtilisateurAdmin(UserAdmin):
 
     def delete_model(self, request, obj):
         self._verifier_suppression(request, [obj])
+        journaliser(request.user, obj, JournalAction.Action.SUPPRESSION, role=obj.role)
         super().delete_model(request, obj)
 
     def delete_queryset(self, request, queryset):
         """Action groupée « Supprimer » : tout ou rien (aucune suppression partielle silencieuse)."""
-        self._verifier_suppression(request, list(queryset))
+        comptes = list(queryset)
+        self._verifier_suppression(request, comptes)
+        for compte in comptes:
+            journaliser(request.user, compte, JournalAction.Action.SUPPRESSION, role=compte.role)
         super().delete_queryset(request, queryset)
 
     def _verifier_suppression(self, request, comptes):
@@ -123,3 +146,22 @@ class UtilisateurAdmin(UserAdmin):
         ids = [c.pk for c in comptes]
         if any(est_admin_actif(c) for c in comptes) and not admins_actifs().exclude(pk__in=ids).exists():
             raise PermissionDenied("Cette sélection supprimerait le dernier administrateur actif de la plateforme.")
+
+
+@admin.register(JournalAction)
+class JournalActionAdmin(admin.ModelAdmin):
+    """Journal des actions : consultation seulement (ni ajout, ni modification, ni suppression)."""
+    list_display = ("date", "action", "acteur_libelle", "cible_libelle")
+    list_filter = ("action",)
+    search_fields = ("acteur_libelle", "cible_libelle")
+    date_hierarchy = "date"
+    readonly_fields = ("date", "action", "acteur", "acteur_libelle", "cible", "cible_libelle", "details")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

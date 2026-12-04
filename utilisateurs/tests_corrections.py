@@ -514,7 +514,10 @@ class P18MotsDePasseTests(Base):
                                                           "new_password2": "Lune-Orage-71"}).is_valid())
 
     def test_creation_admin(self):
+        """Tâche 14 : l'admin ne choisit plus de mot de passe ; le titulaire le choisit via l'invitation,
+        donc avec NouveauMotDePasseForm et la même règle « ne contient pas vos informations »."""
         from .forms import UtilisateurCreationAdminForm
         f = UtilisateurCreationAdminForm({"username": "karim", "email": "k@ex.tn", "role": "CLIENT",
                                           "password1": "karim-2026!", "password2": "karim-2026!"})
-        self.assertIn("password2", f.errors)
+        self.assertNotIn("password1", f.fields)
+        self.assertTrue(f.is_valid(), f.errors)

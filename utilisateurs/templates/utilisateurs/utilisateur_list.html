@@ -1,17 +1,30 @@
 {% extends "list_base.html" %}{% load static %}
-{% comment %} Liste des comptes : le tableau sert à trouver quelqu'un, la fiche sert à agir (aucune action ici). {% endcomment %}
+{% comment %} Liste des comptes : chiffres clés, recherche, statut, onglets de rôle, puis la liste (à gauche) et le
+   panneau du compte sélectionné (à droite). Les droits viennent du contexte (peut_gerer_compte). {% endcomment %}
 {% block title %}Utilisateurs{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=6">{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=10">{% endblock %}
 {% block eyebrow %}Comptes{% endblock %}
 {% block heading %}Utilisateurs{% endblock %}
 {% block intro_wrap %}{% endblock %}
 {% block page_actions %}<a class="btn primary" href="{% url 'utilisateurs:utilisateur_creer' %}">+ Nouvel utilisateur</a>{% endblock %}
 
+{% block kpis %}
+<nav class="u-kpis" aria-label="Chiffres clés des comptes">
+  {% for k in kpis %}<a class="u-kpi{% if k.actif %} is-active{% endif %}" href="{{ k.url }}" data-kpi="{{ k.cle }}"{% if k.actif %} aria-current="true"{% endif %}><b>{{ k.valeur }}</b><span>{{ k.libelle }}</span></a>{% endfor %}
+</nav>
+{% endblock %}
+
 {% block filters %}
-<form class="u-recherche" method="get" role="search" data-u-recherche>
+<form class="u-barre" method="get" role="search" aria-label="Rechercher un utilisateur" data-u-recherche>
   {% if role_actif %}<input type="hidden" name="role" value="{{ role_actif }}">{% endif %}
-  <span class="u-recherche-ico">{% include "partials/icon.html" with nom="recherche" taille=18 %}</span>
-  <input type="search" name="q" value="{{ q }}" placeholder="Rechercher un utilisateur…" aria-label="Rechercher un utilisateur" maxlength="100" autocomplete="off">
+  {% if connexion %}<input type="hidden" name="connexion" value="{{ connexion }}">{% endif %}
+  <div class="u-recherche">
+    <span class="u-recherche-ico">{% include "partials/icon.html" with nom="recherche" taille=18 %}</span>
+    <input type="search" name="q" value="{{ q }}" placeholder="Rechercher un utilisateur…" aria-label="Rechercher un utilisateur" maxlength="100" autocomplete="off">
+  </div>
+  <select class="u-statut-select" name="statut" aria-label="Filtrer par statut" data-u-auto>
+    {% for val, libelle in statuts %}<option value="{{ val }}"{% if statut == val %} selected{% endif %}>{{ libelle }}</option>{% endfor %}
+  </select>
 </form>
 
 <nav class="role-tabs u-onglets" aria-label="Filtrer par rôle">
@@ -22,24 +35,25 @@
 
 {% block list %}
 {% if object_list %}
-<div class="table-wrap u-table-wrap"><table class="table u-table">
-  <thead><tr><th scope="col">Utilisateur</th><th scope="col">Rôle</th><th scope="col">Statut</th><th scope="col">Connexion</th><th scope="col"><span class="sr-only">Fiche</span></th></tr></thead>
-  <tbody>
-  {% for u in object_list %}<tr class="u-ligne{% if not u.is_active %} is-inactive{% endif %}" data-u-ligne>
-    <td class="u-c-user"><div class="u-user">
-      <span class="u-avatar" aria-hidden="true">{% if u.photo %}<img src="{{ u.photo.url }}" alt="" width="34" height="34" loading="lazy">{% else %}{{ u.initiales }}{% endif %}</span>
-      <span class="u-ident">
-        <span><a class="u-nom" href="{% url 'utilisateurs:utilisateur_detail' u.pk %}">{{ u.get_full_name|default:u.username }}</a>{% if u.pk == user.pk %}<span class="u-vous"> · vous</span>{% endif %}</span>
-        {% if u.email %}<small class="u-email">{{ u.email }}</small>{% endif %}
-      </span>
-    </div></td>
-    <td class="u-c-role">{{ u.get_role_display }}</td>
-    <td class="u-c-statut"><span class="u-statut {% if u.is_active %}is-actif{% else %}is-desactive{% endif %}">{% if u.is_active %}Actif{% else %}Désactivé{% endif %}</span></td>
-    <td class="u-c-connexion{% if not u.last_login %} is-jamais{% endif %}">{{ u.connexion }}</td>
-    <td class="u-c-fleche">{% include "partials/icon.html" with nom="chevron" taille=18 %}</td>
-  </tr>{% endfor %}
-  </tbody>
-</table></div>
+<div class="u-maitre">
+  <div class="u-col-liste">
+    <ul class="u-comptes" aria-label="Comptes" data-u-liste>
+    {% for u in object_list %}<li id="u-opt-{{ u.pk }}" class="u-opt{% if not u.is_active %} is-inactive{% endif %}{% if compte and u.pk == compte.pk %} is-selection{% endif %}" data-pk="{{ u.pk }}" data-panneau="{% url 'utilisateurs:utilisateur_panneau' u.pk %}" data-fiche="{% url 'utilisateurs:utilisateur_detail' u.pk %}">
+      <a class="u-opt-lien" href="{{ prefixe_selection }}{% if prefixe_selection != '?' %}&amp;{% endif %}selection={{ u.pk }}"{% if compte and u.pk == compte.pk %} aria-current="true"{% endif %}>
+        <span class="u-avatar-cadre" aria-hidden="true"><span class="u-avatar u-avatar-sm{% if u.role == 'ADMIN' %} is-admin{% endif %}">{% if u.photo %}<img src="{{ u.photo.url }}" alt="" width="32" height="32" loading="lazy">{% else %}{{ u.initiales }}{% endif %}</span><i class="u-point {% if u.is_active %}is-actif{% else %}is-desactive{% endif %}"></i></span>
+        <span class="u-ident">
+          <span class="u-nom">{{ u.get_full_name|default:u.username }}{% if u.pk == user.pk %}<span class="u-vous"> · vous</span>{% endif %}</span>
+          {% if u.email %}<small class="u-email">{{ u.email }}</small>{% endif %}
+        </span>
+        {% if not u.is_active %}<span class="sr-only">(désactivé)</span>{% endif %}
+      </a>
+    </li>{% endfor %}
+    </ul>
+  </div>
+  <section class="u-panneau" id="u-panneau" aria-live="polite" aria-labelledby="u-panneau-titre" data-u-panneau>
+    {% include "utilisateurs/_panneau.html" %}
+  </section>
+</div>
 {% elif q %}
   {% include "partials/empty_state.html" with icone="utilisateurs" titre="Aucun utilisateur trouvé." action_url=url_sans_recherche action_label="Effacer la recherche" %}
 {% else %}

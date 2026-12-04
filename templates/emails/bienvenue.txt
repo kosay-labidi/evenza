@@ -1,0 +1,13 @@
+{% autoescape off %}Bonjour {{ prenom }},
+
+{{ intro }}
+{% if badge %}
+Statut de votre fiche : {{ badge }}. {{ promesse }}
+{% endif %}
+{% for titre_etape, texte_etape in etapes %}{{ forloop.counter }}. {{ titre_etape }} : {{ texte_etape }}
+{% endfor %}{% if bouton_url %}
+{{ bouton_texte }} : {{ bouton_url }}
+{% endif %}
+{% include "emails/_pied.txt" %}
+Vous recevez cet e-mail parce que vous venez de créer votre compte Évenza.
+{% endautoescape %}

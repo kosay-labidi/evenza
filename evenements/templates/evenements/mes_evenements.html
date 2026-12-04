@@ -78,6 +78,7 @@
           <a class="btn es-ghost" href="{% url 'participants:liste' e.pk %}">Participants ({{ e.inscrits_n }})</a>
           {% if e.statut == "PUBLIE" %}<a class="btn es-ghost" href="{% url 'participants:checkin' e.pk %}">Check-in</a>{% endif %}
           {% if e.statut == "BROUILLON" %}<form method="post" action="{% url 'evenements:publier' e.pk %}">{% csrf_token %}<button class="btn es-ghost" type="submit">Publier</button></form>{% endif %}
+          {% url 'evenements:supprimer' e.pk as url_supprimer %}<a class="btn es-ghost danger-text" href="{{ url_supprimer }}" data-suppression-url="{{ url_supprimer }}">Supprimer</a>
         </div>
       </div>
       <div class="es-info">

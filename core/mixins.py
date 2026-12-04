@@ -115,3 +115,70 @@ class SuppressionMixin:
     def get_url_si_protege(self):
         """Page où revenir si la suppression est refusée (par défaut : la page de l'objet, sinon la liste)."""
         return self.object.get_absolute_url() if hasattr(self.object, "get_absolute_url") else self.get_success_url()
+
+
+class SuppressionDiffereeMixin(SuppressionMixin):
+    """Suppression avec « Annuler » (static/js/suppression.js) : la suppression est différée CÔTÉ NAVIGATEUR.
+
+    - POST ``verifier=1`` : tous les contrôles (permission, déjà faite par dispatch ; ``motif_confirmation`` ;
+      objets protégés détectés par le Collector de Django) et RIEN n'est supprimé. Réponse JSON :
+      ``{"ok": true, "libelle", "redirection"}`` ou ``{"ok": false, "confirmation": <url de la page de confirmation>}``.
+    - POST normal demandé en JSON (``Accept: application/json`` ou ``X-Requested-With``) : la suppression
+      habituelle de la vue (mêmes contrôles, refaits), réponse ``{"ok": true}`` ou ``{"ok": false, "message"}``.
+    - Toute autre requête (sans JavaScript, sendBeacon) : comportement inchangé (redirection et message).
+    """
+
+    def veut_json(self):
+        h = self.request.headers
+        return "application/json" in h.get("Accept", "") or h.get("X-Requested-With") == "XMLHttpRequest"
+
+    def motif_confirmation(self):
+        """À redéfinir : un motif (texte) quand la suppression doit passer par la page de confirmation
+        (refus prévisible, données liées à montrer avant de supprimer). None : suppression directe possible."""
+        return None
+
+    def objets_proteges(self):
+        """Objets qui bloqueraient la suppression (PROTECT / RESTRICT), détectés sans rien supprimer."""
+        from django.db import router
+        from django.db.models import ProtectedError, RestrictedError
+        from django.db.models.deletion import Collector
+
+        collector = Collector(using=router.db_for_write(type(self.object)))
+        try:
+            collector.collect([self.object])
+        except (ProtectedError, RestrictedError) as e:
+            return list(getattr(e, "protected_objects", None) or getattr(e, "restricted_objects", ()))
+        return []
+
+    def libelle_suppression(self):
+        return str(self.object)
+
+    def post(self, request, *args, **kwargs):
+        if request.POST.get("verifier") == "1":
+            self.object = self.get_object()
+            return self.reponse_verification()
+        if self.veut_json():
+            return self.suppression_json(request, *args, **kwargs)
+        return super().post(request, *args, **kwargs)
+
+    def reponse_verification(self):
+        from django.http import JsonResponse
+        if self.motif_confirmation() or self.objets_proteges():
+            return JsonResponse({"ok": False, "confirmation": self.request.get_full_path()})
+        return JsonResponse({"ok": True, "libelle": self.libelle_suppression(),
+                             "redirection": str(self.get_success_url())})
+
+    def suppression_json(self, request, *args, **kwargs):
+        from django.contrib import messages
+        from django.http import JsonResponse
+
+        objet = self.get_object()
+        modele, pk = type(objet), objet.pk
+        super().post(request, *args, **kwargs)                 # suppression habituelle : contrôles refaits
+        # Messages produits par la vue : rendus dans la réponse JSON, pas affichés à la page suivante.
+        produits = [(m.level, str(m)) for m in messages.get_messages(request)]
+        if not modele._default_manager.filter(pk=pk).exists():
+            return JsonResponse({"ok": True})
+        erreur = next((texte for niveau, texte in produits if niveau >= messages.ERROR),
+                      "La suppression a été refusée.")
+        return JsonResponse({"ok": False, "message": erreur})

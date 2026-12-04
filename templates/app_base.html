@@ -20,4 +20,6 @@
     <footer class="app-foot"><span>© {% now "Y" %} Évenza</span><a href="{% url 'core:faq' %}">Aide</a></footer>
   </div>
 </div>
+{% include "partials/suppression_carte.html" %}
+<script src="{% static 'js/suppression.js' %}?v=1" defer></script>
 {% endblock %}

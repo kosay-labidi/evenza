@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
-from core.mixins import OrganisateurRequiredMixin, ProprietaireEvenementMixin, SuppressionMixin
+from core.mixins import OrganisateurRequiredMixin, ProprietaireEvenementMixin, SuppressionDiffereeMixin
 from evenements.models import Evenement
 
 from .forms import AffectationForm, RessourceForm
@@ -94,7 +94,7 @@ class RessourceUpdateView(OrganisateurRequiredMixin, SuccessMessageMixin, Update
         return reverse_lazy("ressources:detail", args=[self.object.pk])
 
 
-class RessourceDeleteView(OrganisateurRequiredMixin, SuppressionMixin, DeleteView):
+class RessourceDeleteView(OrganisateurRequiredMixin, SuppressionDiffereeMixin, DeleteView):
     model = Ressource
     success_url = reverse_lazy("ressources:liste")
     protege_message = ("Impossible de supprimer « {objet} » : cette ressource est encore affectée à des événements "
@@ -152,7 +152,7 @@ class AffectationUpdateView(ProprietaireEvenementMixin, SuccessMessageMixin, Upd
         return _event_return_url(self.request, self.object.evenement)
 
 
-class AffectationDeleteView(ProprietaireEvenementMixin, SuppressionMixin, DeleteView):
+class AffectationDeleteView(ProprietaireEvenementMixin, SuppressionDiffereeMixin, DeleteView):
     model = Affectation
     success_message = "L'affectation « {objet} » a été supprimée."
 

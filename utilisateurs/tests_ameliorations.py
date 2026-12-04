@@ -83,18 +83,17 @@ class ListeSimplifieeTests(Base):
         self.assertEqual(r.context["role_actif"], "")
         self.assertEqual(len(r.context["object_list"]), Utilisateur.objects.count())
 
-    def test_chaque_ligne_contient_un_lien_vers_la_fiche(self):
+    def test_chaque_ligne_mene_a_la_fiche_et_au_panneau(self):
         r = self.client.get(LISTE)
-        self.assertContains(r, "data-u-ligne", count=Utilisateur.objects.count())
+        self.assertContains(r, 'class="u-opt-lien"', count=Utilisateur.objects.count())
         for u in Utilisateur.objects.all():
-            self.assertContains(r, f'href="{reverse("utilisateurs:utilisateur_detail", args=[u.pk])}"')
+            self.assertContains(r, f'data-fiche="{reverse("utilisateurs:utilisateur_detail", args=[u.pk])}"')
+            self.assertContains(r, f'href="?selection={u.pk}"')
 
-    def test_plus_de_case_a_cocher_ni_bouton_d_action(self):
+    def test_plus_de_case_a_cocher_ni_fonction_retiree(self):
         html = self.client.get(LISTE).content.decode()
         self.assertNotIn('type="checkbox"', html)
-        for u in Utilisateur.objects.all():
-            for action in ("modifier", "desactiver", "reactiver", "supprimer"):
-                self.assertNotIn(reverse(f"utilisateurs:utilisateur_{action}", args=[u.pk]), html)
+        self.assertNotIn('type="date"', html)
         for retire in ("Chiffres globaux", "Trier par", "Filtres avancés", "Par page", "Cartes"):
             self.assertNotIn(retire, html)
 
@@ -134,6 +133,182 @@ class ListeSimplifieeTests(Base):
         r = self.client.get(LISTE, {"q": "zzz", "role": "CLIENT"})
         self.assertContains(r, "Aucun utilisateur trouvé.")
         self.assertContains(r, 'href="?role=CLIENT">Effacer la recherche')
+
+
+# =============================================================== Liste équilibrée (tâche 12 B)
+def evenement(orga, titre="Gala"):
+    from evenements.models import Categorie, Evenement, Lieu
+    lieu = Lieu.objects.create(nom="L", adresse="a", ville="Tunis", capacite=50)
+    d = timezone.now() + timedelta(days=3)
+    return Evenement.objects.create(titre=titre, categorie=Categorie.objects.get_or_create(nom="C")[0], lieu=lieu,
+                                    organisateur=orga, date_debut=d, date_fin=d + timedelta(hours=2), capacite=10,
+                                    statut=Evenement.Statut.PUBLIE)
+
+
+class ListeEquilibreeTests(Base):
+    def lignes(self, **params):
+        r = self.client.get(LISTE, params)
+        self.assertEqual(r.status_code, 200)
+        return r, {u.username: u for u in r.context["object_list"]}
+
+    def test_chiffres_cles_globaux_et_liens(self):
+        r = self.client.get(LISTE, {"q": "zitou", "role": "PARTICIPANT"})
+        k = {c["cle"]: c for c in r.context["kpis"]}
+        tous = Utilisateur.objects.all()
+        self.assertEqual(k["total"]["valeur"], tous.count())                       # globaux, malgré q et role
+        self.assertEqual(k["actifs"]["valeur"], tous.filter(is_active=True).count())
+        self.assertEqual(k["desactives"]["valeur"], 1)
+        self.assertEqual(k["jamais_connectes"]["valeur"], tous.filter(last_login__isnull=True).count())
+        self.assertEqual(k["total"]["url"], "?q=zitou&role=PARTICIPANT")            # garde q et role
+        self.assertEqual(k["actifs"]["url"], "?q=zitou&role=PARTICIPANT&statut=actif")
+        self.assertEqual(k["desactives"]["url"], "?q=zitou&role=PARTICIPANT&statut=inactif")
+        self.assertEqual(k["jamais_connectes"]["url"], "?q=zitou&role=PARTICIPANT&connexion=jamais")
+        self.assertEqual([c["cle"] for c in r.context["kpis"] if c["actif"]], ["total"])
+        url = next(c["url"] for c in self.client.get(LISTE).context["kpis"] if c["cle"] == "desactives")
+        r = self.client.get(LISTE + url)
+        self.assertEqual([u.username for u in r.context["object_list"]], ["dormeur"])
+        self.assertEqual([c["cle"] for c in r.context["kpis"] if c["actif"]], ["desactives"])
+        self.assertContains(r, 'data-kpi="desactives" aria-current="true"')
+        url = next(c["url"] for c in r.context["kpis"] if c["cle"] == "jamais_connectes")
+        self.assertEqual(set(self.noms(**dict(p.split("=") for p in url[1:].split("&")))),
+                         set(Utilisateur.objects.filter(last_login__isnull=True).values_list("username", flat=True)))
+
+    def test_filtres_statut_et_connexion(self):
+        self.assertNotIn("dormeur", self.noms(statut="actif"))
+        self.assertEqual(len(self.noms(statut="actif")), Utilisateur.objects.filter(is_active=True).count())
+        self.assertEqual(self.noms(statut="inactif"), ["dormeur"])
+        self.assertEqual(set(self.noms(connexion="jamais")),
+                         set(Utilisateur.objects.filter(last_login__isnull=True).values_list("username", flat=True)))
+        self.assertEqual(self.noms(statut="inactif", connexion="jamais"), ["dormeur"])
+        self.assertEqual(self.noms(statut="pirate", connexion="30"), self.noms())  # valeurs invalides ignorées
+        r = self.client.get(LISTE, {"statut": "inactif"})                         # onglets selon le statut
+        effectifs = {val: n for val, _, n in r.context["onglets_roles"]}
+        self.assertEqual((effectifs["PARTICIPANT"], effectifs["ADMIN"], r.context["total_tous_roles"]), (1, 0, 1))
+        self.assertContains(r, '<option value="inactif" selected>')
+
+    def test_pastille_par_role(self):
+        for u in (self.admin, self.orga, self.part, self.client_, self.presta):
+            r = self.client.get(reverse("utilisateurs:utilisateur_panneau", args=[u.pk]))
+            self.assertContains(r, f'class="u-role u-role-{u.role.lower()}">{u.get_role_display()}<')
+
+    def test_activite_selon_le_role(self):
+        from decimal import Decimal
+        from evenements.models import DemandeEvenement
+        from participants.models import Inscription
+        from prestataires.models import Prestataire, Reservation, Service
+        e1, e2 = evenement(self.orga), evenement(self.orga, "Concert")
+        Inscription.objects.create(evenement=e1, participant=self.part, statut="CONFIRMEE")
+        Inscription.objects.create(evenement=e2, participant=self.part, statut="ANNULEE")   # non comptée
+        DemandeEvenement.objects.create(client=self.client_, titre="Mariage", description="x", nb_invites=50,
+                                        date_souhaitee=timezone.localdate() + timedelta(days=40))
+        service = Service.objects.create(nom="Sono", type="SON")
+        fiche = Prestataire.objects.create(nom="TEST2", compte=self.presta)
+        Reservation.objects.create(evenement=e1, prestataire=fiche, service=service, montant=Decimal("100"))
+        attente = Utilisateur.objects.create_user("attente", "at@ex.tn", MDP, role="PRESTATAIRE")
+        Prestataire.objects.create(nom="Lumière", compte=attente, statut_validation=Prestataire.Validation.EN_ATTENTE)
+        Utilisateur.objects.create_user("sansfiche", "sf@ex.tn", MDP, role="PRESTATAIRE")
+        _, lignes = self.lignes()
+        attendu = {"orga": ("evenements", "2 événements"), "chef": ("bouclier", "Aucun événement"),
+                   "part": ("billet", "1 billet"), "dormeur": ("billet", "Aucun billet"),
+                   "cli": ("document", "1 demande"), "presta": ("fiche", "TEST2 · 1 réservation"),
+                   "attente": ("fiche", "Fiche en attente"), "sansfiche": ("fiche", "Sans fiche")}
+        for nom, (icone, texte) in attendu.items():
+            self.assertEqual((lignes[nom].activite_icone, lignes[nom].activite), (icone, texte), nom)
+        Utilisateur.objects.filter(pk=self.root.pk).update(role="ADMIN")
+        self.assertEqual(self.lignes()[1]["root"].activite, "Superutilisateur")
+
+    def peupler(self, n):
+        """n comptes de rôles variés, chacun avec des données liées (événements, billets, demandes, fiches)."""
+        from evenements.models import DemandeEvenement
+        from participants.models import Inscription
+        from prestataires.models import Prestataire
+        roles = ["ORGANISATEUR", "PARTICIPANT", "CLIENT", "PRESTATAIRE", "ADMIN"]
+        for i in range(n):
+            u = Utilisateur.objects.create_user(f"x{n}_{i:02d}", f"x{n}_{i}@ex.tn", MDP, role=roles[i % 5])
+            if u.role in ("ORGANISATEUR", "ADMIN"):
+                evenement(u)
+            elif u.role == "PARTICIPANT":
+                Inscription.objects.create(evenement=evenement(self.orga), participant=u)
+            elif u.role == "CLIENT":
+                DemandeEvenement.objects.create(client=u, titre="D", description="x", nb_invites=5,
+                                                date_souhaitee=timezone.localdate() + timedelta(days=30))
+            else:
+                Prestataire.objects.create(nom=f"F{i}", compte=u)
+
+    def test_nombre_de_requetes_independant_du_nombre_de_comptes(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self.client.get(LISTE)                                                    # session, caches : à chaud
+        self.peupler(5)
+        with CaptureQueriesContext(connection) as avant:
+            self.assertEqual(self.client.get(LISTE).status_code, 200)
+        self.peupler(10)                                                          # 15 comptes ajoutés au total
+        with self.assertNumQueries(len(avant)):
+            r = self.client.get(LISTE)
+        self.assertEqual(len(r.context["object_list"]), 20)
+
+
+
+# =============================================================== Tâche 13 A : liste avec panneau de détail
+class PanneauTests(Base):
+    def panneau(self, u, client=None):
+        return (client or self.client).get(reverse("utilisateurs:utilisateur_panneau", args=[u.pk]))
+
+    def test_selection_valide_invalide_ou_absente(self):
+        premier = self.noms()[0]
+        self.assertEqual(self.client.get(LISTE).context["compte"].username, premier)        # par défaut
+        r = self.client.get(LISTE, {"selection": self.part.pk})
+        self.assertEqual(r.context["compte"], self.part)
+        self.assertContains(r, 'id="u-panneau-titre">Sara Zitouni<')
+        self.assertContains(r, f'id="u-opt-{self.part.pk}" class="u-opt is-selection"')
+        for invalide in ("abc", "999999", str(self.part.pk) + "x"):
+            self.assertEqual(self.client.get(LISTE, {"selection": invalide}).context["compte"].username, premier)
+        # hors des résultats affichés (autre rôle) : premier compte de la page
+        r = self.client.get(LISTE, {"role": "CLIENT", "selection": self.part.pk})
+        self.assertEqual(r.context["compte"], self.client_)
+
+    def test_liens_de_selection_gardent_les_filtres(self):
+        for i in range(25):
+            Utilisateur.objects.create_user(f"p{i:02d}", f"p{i}@ex.tn", MDP, role="PARTICIPANT")
+        r = self.client.get(LISTE, {"role": "PARTICIPANT", "statut": "actif", "page": 2})
+        u = r.context["object_list"][0]
+        self.assertContains(r, f'href="?role=PARTICIPANT&amp;statut=actif&amp;page=2&amp;selection={u.pk}"')
+
+    def test_vue_panneau_reservee_a_l_admin(self):
+        r = self.panneau(self.part)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Sara Zitouni")
+        self.assertNotContains(r, "<html")                                       # fragment seul
+        self.assertEqual(self.client.get(reverse("utilisateurs:utilisateur_panneau", args=[999999])).status_code, 404)
+        for compte in (self.orga, self.part, self.client_, self.presta):
+            c = Client()
+            c.force_login(compte)
+            self.assertEqual(self.panneau(self.part, c).status_code, 403, compte.role)
+        r = self.panneau(self.part, Client())
+        self.assertEqual(r.status_code, 302)
+        self.assertIn(reverse("utilisateurs:login"), r["Location"])
+
+    def test_actions_du_panneau_selon_les_droits(self):
+        url = lambda action, u: reverse(f"utilisateurs:utilisateur_{action}", args=[u.pk])
+        html = self.panneau(self.part).content.decode()                          # compte gérable
+        for action in ("modifier", "desactiver", "supprimer"):
+            self.assertIn(url(action, self.part), html)
+        self.assertIn(f'data-suppression-url="{url("supprimer", self.part)}"', html)
+        self.assertIn(url("reactiver", self.inactif), self.panneau(self.inactif).content.decode())
+        html = self.panneau(self.admin).content.decode()                         # son propre compte : Modifier
+        self.assertIn(url("modifier", self.admin), html)
+        for action in ("desactiver", "reactiver", "supprimer"):
+            self.assertNotIn(url(action, self.admin), html)
+        html = self.panneau(self.root).content.decode()                          # compte technique protégé
+        self.assertIn("Compte technique protégé", html)
+        for action in ("modifier", "desactiver", "reactiver", "supprimer"):
+            self.assertNotIn(url(action, self.root), html)
+        self.assertIn(reverse("utilisateurs:utilisateur_detail", args=[self.root.pk]), html)   # fiche complète
+
+    def test_plus_d_actions_rapides_dans_la_liste(self):
+        html = self.client.get(LISTE, {"selection": self.admin.pk}).content.decode()
+        self.assertNotIn("data-u-menu", html)
+        self.assertNotIn(reverse("utilisateurs:utilisateur_modifier", args=[self.part.pk]), html)
 
 
 # =============================================================== Amélioration 4 : fiche

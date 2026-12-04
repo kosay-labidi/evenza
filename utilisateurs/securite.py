@@ -57,6 +57,32 @@ def compter_tentative(action, request, identifiant):
             cache.set(cle, 1, DUREE_BLOCAGE)
 
 
+def identifiant_bloque(request, identifiant):
+    """Limite atteinte pour CET identifiant (et non seulement pour l'adresse IP) : déclenche l'alerte e-mail."""
+    max_ident, _ = LIMITES["connexion"]
+    return cache.get(_cles("connexion", request, identifiant)[0], 0) >= max_ident
+
+
+def compte_de_l_identifiant(identifiant):
+    """Compte actif désigné par un identifiant de connexion (nom d'utilisateur ou e-mail), ou None.
+    Même correspondance que utilisateurs.backends.EmailOuUsernameBackend."""
+    from .models import Utilisateur
+    identifiant = (identifiant or "").strip()
+    if not identifiant:
+        return None
+    actifs = Utilisateur.objects.filter(is_active=True)
+    if "@" in identifiant:
+        compte = actifs.filter(email__iexact=identifiant).order_by("pk").first()
+        if compte:
+            return compte
+    return actifs.filter(username__iexact=identifiant).first()
+
+
+def premiere_alerte_de_blocage(compte):
+    """Vrai une seule fois par période de blocage pour ce compte (une alerte, pas une par tentative)."""
+    return cache.add(f"evenza:alerte_blocage:{compte.pk}", 1, DUREE_BLOCAGE)
+
+
 def connexion_bloquee(request, identifiant):
     return limite_atteinte("connexion", request, identifiant)
 
@@ -175,6 +201,20 @@ def motif_refus_suppression(cible, acteur):
                 f"participants et {autrui['reservations']} réservation(s) de prestataires liées aux événements "
                 f"de « {cible.username} ». Désactivez plutôt ce compte : rien ne sera perdu.")
     return None
+
+
+# ---------------------------------------------------------------- comptes anonymisés (« Supprimer mon compte »)
+DOMAINE_ANONYME = "evenza.invalid"      # domaine réservé (RFC 2606) : aucune adresse réelle ne peut le porter
+
+
+def email_anonyme(pk):
+    return f"supprime-{pk}@{DOMAINE_ANONYME}"
+
+
+def est_anonymise(compte):
+    """Compte supprimé par son titulaire : la ligne reste (statistiques), sans donnée personnelle. Aucune action
+    n'est plus possible sur lui (voir core.permissions.peut_gerer_compte)."""
+    return bool(compte.pk) and (compte.email or "").lower() == email_anonyme(compte.pk)
 
 
 # ---------------------------------------------------------------- origine de confiance des liens

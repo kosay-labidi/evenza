@@ -140,7 +140,8 @@ class InvitationTests(Base):
 
     def test_invitation_cree_le_compte_et_envoie_un_lien_qui_fonctionne(self):
         self.client.force_login(self.admin)
-        r = self.client.post(self.url(), {"email": "Contact@Delices.tn", "first_name": "Sami", "last_name": "K"})
+        with self.captureOnCommitCallbacks(execute=True):           # l'e-mail part après la transaction
+            r = self.client.post(self.url(), {"email": "Contact@Delices.tn", "first_name": "Sami", "last_name": "K"})
         self.assertRedirects(r, self.f.get_absolute_url(), fetch_redirect_response=False)
         self.f.refresh_from_db()
         compte = self.f.compte
@@ -150,7 +151,7 @@ class InvitationTests(Base):
         self.assertFalse(compte.has_usable_password())
         self.assertEqual(len(mail.outbox), 1)
         m = mail.outbox[0]
-        self.assertEqual(m.subject, "Évenza : activez votre espace prestataire")
+        self.assertEqual(m.subject, "Évenza : activez votre compte")
         self.assertEqual(m.to, ["contact@delices.tn"])
         lien = re.search(r"http://testserver(/\S+)", m.body).group(1)
         # le lien mène au choix du mot de passe, qui active le compte
@@ -166,17 +167,20 @@ class InvitationTests(Base):
 
     def test_renvoyer_tant_que_non_active(self):
         self.client.force_login(self.admin)
-        self.client.post(self.url(), {"email": "contact@delices.tn"})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.url(), {"email": "contact@delices.tn"})
         self.f.refresh_from_db()
         url = reverse("prestataires:renvoyer_invitation", args=[self.f.pk])
         self.assertContains(self.client.get(self.f.get_absolute_url()), url)
-        self.client.post(url)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(url)
         self.assertEqual(len(mail.outbox), 2)
         compte = self.f.compte
         compte.set_password("Active-42!")
         compte.save()
         self.assertNotContains(self.client.get(self.f.get_absolute_url()), url)
-        self.client.post(url)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(url)
         self.assertEqual(len(mail.outbox), 2)                                    # plus rien à renvoyer
 
     def test_email_deja_utilise_refuse(self):

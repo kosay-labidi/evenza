@@ -135,13 +135,17 @@ source venv/bin/activate       # macOS / Linux
 # 3. Installer les dépendances
 pip install -r requirements.txt
 
-# 4. Créer la base de données (les migrations sont versionnées)
+# 4. Créer le fichier de configuration locale (jamais commité) à partir du modèle
+copy .env.example .env         # Windows
+cp .env.example .env           # macOS / Linux
+
+# 5. Créer la base de données (les migrations sont versionnées)
 python manage.py migrate
 
-# 5. Charger les données de démonstration
+# 6. Charger les données de démonstration
 python manage.py seed_demo
 
-# 6. Lancer le serveur
+# 7. Lancer le serveur
 python manage.py runserver
 ```
 
@@ -169,19 +173,28 @@ Créés par `seed_demo` :
 
 ## Configuration
 
-Les paramètres sensibles se lisent dans des variables d'environnement (voir `evenza/settings.py`) :
+Les paramètres sensibles se lisent dans le fichier `.env` à la racine du projet (ignoré par Git ; modèle :
+`.env.example`) ou dans les variables d'environnement du serveur, qui restent prioritaires :
 
 | Variable | Rôle | Valeur par défaut |
 |---|---|---|
 | `DJANGO_SECRET_KEY` | Clé secrète Django | clé de développement (**à changer en production**) |
 | `DJANGO_DEBUG` | `1` = mode debug, `0` = production | `1` |
 | `DJANGO_ALLOWED_HOSTS` | Hôtes autorisés si `DEBUG=0`, séparés par des virgules | vide |
-| `DJANGO_EMAIL_BACKEND` | Backend d'envoi d'e-mails | `console` (les e-mails s'affichent dans le terminal) |
+| `EVENZA_URL_PUBLIQUE` | Adresse du site utilisée dans les liens des e-mails | l'hôte local de la requête |
+| `EMAIL_HOST_USER` | Adresse Gmail d'envoi des e-mails | vide |
+| `EMAIL_HOST_PASSWORD` | Mot de passe d'application Google (16 caractères), **jamais** le mot de passe du compte | vide |
+| `DJANGO_EMAIL_BACKEND` | Force un backend d'envoi précis (prioritaire sur le reste) | non défini |
+
+**Envoi des e-mails** : si `EMAIL_HOST_USER` et `EMAIL_HOST_PASSWORD` sont tous deux renseignés, les e-mails partent
+par Gmail (SMTP `smtp.gmail.com`, port 587, TLS). Sinon, ils s'affichent dans le terminal de `runserver`.
+Le mot de passe d'application se crée dans le compte Google : Sécurité → Validation en deux étapes (à activer)
+→ Mots de passe des applications.
 
 Autres réglages :
 - Langue `fr-fr`, fuseau horaire `Africa/Tunis`.
 - Les coordonnées affichées dans le pied de page et la page Contact se règlent dans `EVENZA_CONTACT` (`evenza/settings.py`).
-- **Mot de passe oublié en développement** : l'e-mail n'est pas envoyé, il apparaît dans le terminal où tourne `runserver`. Copiez le lien dans le navigateur.
+- **Sans Gmail configuré** : les e-mails (mot de passe oublié, invitations, bienvenue…) apparaissent dans le terminal où tourne `runserver`. Copiez le lien dans le navigateur.
 
 ## Structure du projet
 
