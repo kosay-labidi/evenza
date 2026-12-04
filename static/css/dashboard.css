@@ -4,23 +4,43 @@
    ===================================================================== */
 :root{--side-w:272px;--top-h:76px}
 body.app{background:var(--color-background)}
-.app-shell{display:grid;grid-template-columns:var(--side-w) minmax(0,1fr);min-height:100vh;flex:1}
+.app-shell{display:grid;grid-template-columns:calc(var(--side-w) + 12px) minmax(0,1fr);min-height:100vh;flex:1}
 
-/* ---------- barre latérale ---------- */
-.app-side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:8px;padding:26px 18px 20px;background:var(--color-primary);color:var(--color-on-dark);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(197,168,128,.4) transparent}
-.app-side .logo{color:var(--color-on-dark);padding:0 10px 22px;margin-bottom:6px;border-bottom:1px solid rgba(247,242,234,.1)}
+/* ---------- barre latérale : verre encre flottant, détaché des bords (12 px) ----------
+   Opacité 95 % sur grand écran (encre profonde), 82 % dans le tiroir mobile (--verre). */
+.app-side{--verre:95%;position:sticky;top:12px;height:calc(100vh - 24px);margin:12px 0 12px 12px;display:flex;flex-direction:column;gap:2px;padding:12px 18px 8px;border-radius:var(--radius-lg);color:var(--color-on-dark);overflow:hidden;transform-origin:left center;background:var(--ink);background:color-mix(in srgb,var(--ink) var(--verre),transparent);-webkit-backdrop-filter:blur(18px) saturate(130%);backdrop-filter:blur(18px) saturate(130%);border:1px solid color-mix(in srgb,var(--cream) 12%,transparent);box-shadow:var(--shadow-lg),inset 0 1px 0 color-mix(in srgb,var(--cream) 8%,transparent)}
+/* sans flou disponible : encre opaque */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.app-side{background:var(--ink)}}
+.app-side .logo{flex:none;color:var(--color-on-dark);padding:0 10px 12px;margin-bottom:0;border-bottom:1px solid color-mix(in srgb,var(--cream) 10%,transparent)}
 .app-side .logo span{font-size:14px}
-.side-nav{display:flex;flex-direction:column;gap:2px}
-.side-label{margin:20px 12px 8px;font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(197,168,128,.85)}
-.side-nav a,.side-foot a,.side-foot button{position:relative;display:flex;align-items:center;gap:13px;padding:11px 14px;border-radius:var(--radius-sm);color:var(--color-on-dark-muted);font:inherit;font-size:14.5px;font-weight:500;background:none;border:0;width:100%;text-align:left;cursor:pointer;transition:background .3s,color .3s}
-.side-nav a svg,.side-foot svg{flex:none;opacity:.8;transition:opacity .3s,transform .4s var(--ease-out)}
-.side-nav a:hover,.side-foot a:hover,.side-foot button:hover{background:rgba(247,242,234,.07);color:var(--color-on-dark)}
-.side-nav a:hover svg{transform:translateX(2px)}
-.side-nav a.active{background:rgba(247,242,234,.1);color:#fff}
+/* liste des liens : seule zone qui défile, et seulement si l'écran est trop petit (barre fine, or translucide) */
+.side-scroll{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;margin:0 -18px;padding:0 18px 4px}
+/* Chromium et Safari : barre fine sans flèches ; Firefox (sans ::-webkit-scrollbar) : scrollbar-width */
+@supports not selector(::-webkit-scrollbar){.side-scroll{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--gold) 45%,transparent) transparent}}
+.side-scroll::-webkit-scrollbar{width:6px}
+.side-scroll::-webkit-scrollbar-button{display:none;width:0;height:0}
+.side-scroll::-webkit-scrollbar-track{background:transparent}
+.side-scroll::-webkit-scrollbar-thumb{border-radius:6px;background:color-mix(in srgb,var(--gold) 45%,transparent)}
+.side-nav{display:flex;flex-direction:column;gap:1px}
+/* libellés de section : or éclairci à la crème (contraste AA sur le verre, y compris à 82 %) */
+.side-label{margin:10px 12px 4px;line-height:1.4;font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:color-mix(in srgb,var(--gold),var(--cream) 45%)}
+/* liens : 40 px de haut au minimum ; survol = fond crème 7 % et glissement de 2 px */
+.side-nav a,.side-foot a,.side-foot button{position:relative;display:flex;align-items:center;gap:13px;min-height:40px;padding:8px 14px;border-radius:var(--radius-sm);color:var(--color-on-dark-muted);font:inherit;font-size:14.5px;font-weight:500;background:none;border:0;width:100%;text-align:left;cursor:pointer;transition:background .35s var(--ease-out),color .35s var(--ease-out),transform .35s var(--ease-out),box-shadow .35s var(--ease-out)}
+.side-nav a svg,.side-foot svg{flex:none;opacity:.8;transition:opacity .3s,color .3s}
+.side-nav a:hover,.side-foot a:hover,.side-foot button:hover{background:color-mix(in srgb,var(--cream) 7%,transparent);color:var(--color-on-dark)}
+.side-nav a.side-link:hover,.side-foot a:hover,.side-foot button:hover{transform:translateX(2px)}
+/* lien actif en léger relief : encre éclaircie, liseré clair, soulevé d'1 px, icône or */
+.side-nav a.side-link.active{background:color-mix(in srgb,var(--ink),var(--cream) 10%);color:var(--cream);transform:translateY(-1px);box-shadow:0 8px 18px -10px var(--ink),inset 0 1px 0 color-mix(in srgb,var(--cream) 10%,transparent)}
+.side-nav a.side-link.active:hover{transform:translate(2px,-1px)}
 .side-nav a.active svg{opacity:1;color:var(--color-accent)}
-.side-nav a.active::before{content:"";position:absolute;left:-18px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--color-accent)}
-.side-foot{margin-top:auto;padding-top:16px;border-top:1px solid rgba(247,242,234,.1);display:flex;flex-direction:column;gap:2px}
+/* barre or de 3 px contre le bord gauche de la pilule active, centrée verticalement */
+.side-nav a.side-link.active::before{content:"";position:absolute;left:0;top:50%;width:3px;height:20px;margin-top:-10px;border-radius:0 3px 3px 0;background:var(--color-accent)}
+/* « Retour au site » et « Déconnexion » : fixés en bas */
+.side-foot{flex:none;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--cream) 10%,transparent);display:flex;flex-direction:column;gap:2px}
 .side-foot form{margin:0}
+/* entrée en 3D, une seule fois : classe posée à la première page après la connexion (drapeau « bienvenue ») */
+@keyframes side-entree{from{opacity:0;transform:perspective(900px) rotateY(-12deg) translateX(-14px)}}
+.app-side--entree{animation:side-entree .9s var(--ease-out) both}
 .app-overlay{display:none}
 
 /* ---------- zone principale ---------- */
@@ -62,7 +82,8 @@ body.app{background:var(--color-background)}
 .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:24px}
 .kpi{position:relative;display:flex;flex-direction:column;gap:4px;padding:22px 22px 20px;border-radius:var(--radius-lg);background:var(--color-surface);border:1px solid var(--color-border);overflow:hidden;transition:transform .5s var(--ease-out),box-shadow .5s var(--ease-out),border-color .3s}
 .kpi::after{content:"";position:absolute;right:-30px;bottom:-30px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,var(--color-soft-pink),transparent 70%);opacity:.6;pointer-events:none}
-.kpi:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:var(--color-accent)}
+/* survol : soulevée de 4 px, ombre douce, bordure or (aucune inclinaison) */
+.kpi:hover{transform:translateY(-4px);box-shadow:var(--shadow);border-color:var(--color-accent)}
 .kpi:first-child{background:var(--color-primary);border-color:var(--color-primary);color:var(--color-on-dark)}
 .kpi:first-child::after{background:radial-gradient(circle,rgba(197,168,128,.35),transparent 70%)}
 .kpi-ico{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin-bottom:14px;background:var(--color-accent-soft);color:var(--color-primary)}
@@ -109,8 +130,10 @@ body.app{background:var(--color-background)}
 /* ---------- responsive : barre latérale en tiroir ---------- */
 @media (max-width:1024px){
   .app-shell{grid-template-columns:1fr}
-  .app-side{position:fixed;left:0;top:0;bottom:0;z-index:90;width:min(300px,86vw);transform:translateX(-100%);transition:transform .55s var(--ease-out);box-shadow:none}
-  .app-side.open{transform:none;box-shadow:30px 0 60px -20px rgba(56,48,44,.5)}
+  /* tiroir : même verre (82 %), coins arrondis, marge de 10 px ; fermé, aucune ombre ne déborde */
+  .app-side{--verre:82%;position:fixed;left:10px;top:10px;bottom:10px;height:auto;margin:0;z-index:90;width:min(300px,calc(86vw - 20px));transform:translateX(calc(-100% - 20px));transition:transform .55s var(--ease-out);box-shadow:none}
+  .app-side.open{transform:none;box-shadow:var(--shadow-lg),inset 0 1px 0 color-mix(in srgb,var(--cream) 8%,transparent)}
+  .app-side--entree{animation:none}
   .app-overlay{display:block;position:fixed;inset:0;z-index:80;background:rgba(56,48,44,.45);opacity:0;pointer-events:none;transition:opacity .4s}
   .app-side.open+.app-overlay{opacity:1;pointer-events:auto}
   .app-burger{display:flex}
@@ -139,7 +162,7 @@ body.app{background:var(--color-background)}
    Navigation modulaire (core/navigation.py) : sous-liens, espace personnel,
    cartes de modules, recherche, états vides
    ===================================================================== */
-.side-perso{margin-top:6px}
+.side-perso{margin-top:2px}
 .side-link span{flex:1;min-width:0}
 .side-sub{list-style:none;margin:2px 0 8px;padding:0 0 0 47px;display:flex;flex-direction:column;gap:1px;animation:side-sub-in .45s var(--ease-out) both}
 .side-nav .side-sub a{position:relative;display:block;padding:7px 12px;border-radius:var(--radius-sm);font-size:13.5px;color:var(--color-on-dark-muted);background:none;transition:background .3s,color .3s,padding-left .3s var(--ease-out)}
@@ -174,6 +197,10 @@ body.app{background:var(--color-background)}
 .panel .empty-state{border:0;padding:28px 12px}
 
 @media (prefers-reduced-motion:reduce){
+  /* barre latérale et cartes : changement de couleur uniquement */
+  .app-side--entree{animation:none}
+  .side-nav a.side-link:hover,.side-nav a.side-link.active,.side-nav a.side-link.active:hover,
+  .side-foot a:hover,.side-foot button:hover,.kpi:hover{transform:none}
   .side-sub{animation:none}
   .module-card,.module-card:hover,.module-go{transition:none;transform:none}
 }

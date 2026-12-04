@@ -1,6 +1,9 @@
-{% load static %}{# Barre latérale de l'espace professionnel. Contenu calculé par core.navigation (un fichier navigation.py par gestion). #}
-<aside class="app-side" id="app-side" aria-label="Navigation de l'espace">
+{% load static %}{% comment %} Barre latérale de l'espace professionnel. Contenu calculé par core.navigation (un fichier navigation.py par gestion).
+   app-side--entree : animation d'entrée, seulement à la première page après la connexion (drapeau « bienvenue »).
+   side-scroll : seule la liste des liens défile si l'écran est trop petit ; le pied reste visible. {% endcomment %}
+<aside class="app-side{% if bienvenue %} app-side--entree{% endif %}" id="app-side" aria-label="Navigation de l'espace">
   <a class="logo" href="{% url 'core:home' %}" aria-label="Évenza, retour au site"><img src="{% static 'img/logo-evenza-clair.png' %}" alt="" width="48" height="44"><span>ÉVENZA</span></a>
+  <div class="side-scroll">
   <nav class="side-nav" aria-label="Navigation principale">
     <p class="side-label">Navigation principale</p>
     {% for m in nav_espace.principale %}
@@ -21,8 +24,9 @@
       <a href="{% url m.url_name %}" class="side-link{% if m.actif %} active{% endif %}"{% if m.actif %} aria-current="page"{% endif %} data-module="{{ m.cle }}">
         {% include "partials/icon.html" with nom=m.icone %}<span>{{ m.label }}</span></a>
     {% endfor %}
-    {% if user.est_admin %}<a href="{% url 'admin:index' %}" class="side-link">{% include "partials/icon.html" with nom="admin" %}<span>Administration Django</span></a>{% endif %}
+    {% if lien_admin_django %}<a href="{% url 'admin:index' %}" class="side-link">{% include "partials/icon.html" with nom="admin" %}<span>Administration Django</span></a>{% endif %}
   </nav>
+  </div>
   <div class="side-foot">
     <a href="{% url 'core:home' %}">{% include "partials/icon.html" with nom="site" taille=18 %}Retour au site</a>
     <form method="post" action="{% url 'utilisateurs:logout' %}">{% csrf_token %}<button type="submit">{% include "partials/icon.html" with nom="deconnexion" taille=18 %}Déconnexion</button></form>

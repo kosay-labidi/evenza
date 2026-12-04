@@ -1,11 +1,12 @@
 """python manage.py seed_demo : remplit la base avec des données de démonstration."""
 from datetime import timedelta
+from decimal import Decimal
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from evenements.models import Categorie, Evenement, Lieu
+from evenements.models import Categorie, DemandeEvenement, Evenement, Lieu
 from participants.models import Inscription, TypeBillet
 from prestataires.models import Prestataire, Reservation, Service
 from programmes.models import Seance
@@ -24,8 +25,8 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **opts):
         if opts["reset"]:
-            for m in (Affectation, Reservation, Inscription, TypeBillet, Seance, Evenement, Ressource, Prestataire, Service,
-                      Lieu, Categorie):
+            for m in (DemandeEvenement, Affectation, Reservation, Inscription, TypeBillet, Seance, Evenement, Ressource,
+                      Prestataire, Service, Lieu, Categorie):
                 m.objects.all().delete()
             Utilisateur.objects.exclude(is_superuser=True).delete()
 
@@ -44,7 +45,8 @@ class Command(BaseCommand):
         parts = [user("participant", "PARTICIPANT", "Sara", "Ben Ali")] + [
             user(f"participant{i}", "PARTICIPANT", p, n) for i, (p, n) in enumerate(
                 [("Yassine", "Trabelsi"), ("Amira", "Gharbi"), ("Omar", "Jaziri"), ("Lina", "Mansour")], start=2)]
-        user("prestataire", "PRESTATAIRE", "Nour", "Traiteur")
+        presta = user("prestataire", "PRESTATAIRE", "Nour", "Traiteur")
+        client = user("client", "CLIENT", "Mehdi", "Ben Salah")
 
         # --- référentiels ---
         cats = {n: Categorie.objects.get_or_create(nom=n)[0] for n in ["Concert", "Mariage", "Conférence", "Gala", "Festival"]}
@@ -112,6 +114,13 @@ class Command(BaseCommand):
         Reservation.objects.get_or_create(evenement=festival, prestataire=p2, service=svc["SON"], defaults={"montant": 8000, "statut": "CONFIRMEE"})
         Reservation.objects.get_or_create(evenement=mariage, prestataire=p1, service=svc["TRAITEUR"], defaults={"montant": 12000})
         Reservation.objects.get_or_create(evenement=mariage, prestataire=p3, service=svc["PHOTO"], defaults={"montant": 2500})
+        # compte « prestataire » rattaché à la fiche « Délices de Carthage » : une réservation demandée
+        # (mariage, ci-dessus) et une confirmée (forum)
+        if p1.compte_id is None and not Prestataire.objects.filter(compte=presta).exists():
+            p1.compte = presta
+            p1.save(update_fields=["compte"])
+        Reservation.objects.get_or_create(evenement=conf, prestataire=p1, service=svc["TRAITEUR"],
+                                          defaults={"montant": 4500, "statut": "CONFIRMEE"})
 
         # --- ressources ---
         r1 = Ressource.objects.get_or_create(nom="Écran LED 6×3 m", defaults={"type": "MATERIEL", "quantite": 2})[0]
@@ -128,7 +137,59 @@ class Command(BaseCommand):
             if not conf.inscriptions.filter(participant=p).exists():
                 Inscription.inscrire(conf, p)
 
+        self._demandes(client, org, cats, lieux, now)
+
         self.stdout.write(self.style.SUCCESS("Données de démonstration créées."))
         self.stdout.write("  admin        / Admin12345!   (superutilisateur, /admin/)")
         self.stdout.write(f"  organisateur / {MDP}")
         self.stdout.write(f"  participant  / {MDP}")
+        self.stdout.write(f"  client       / {MDP}   (une demande d'organisation de chaque statut)")
+        self.stdout.write(f"  prestataire  / {MDP}   (fiche « Délices de Carthage »)")
+
+    @staticmethod
+    def _demandes(client, org, cats, lieux, now):
+        """Une demande d'organisation par statut pour le compte « client », obtenue avec les méthodes métier
+        (mêmes transitions que dans l'application). Rejouable : une demande déjà présente est laissée telle quelle."""
+        S = DemandeEvenement.Statut
+        jour = timezone.localdate()
+
+        def demande(titre, cat, jours, invites, budget, statut):
+            d, cree = DemandeEvenement.objects.get_or_create(client=client, titre=titre, defaults=dict(
+                type_evenement=cats[cat], description=f"{titre} : demande de démonstration.", ville="Tunis",
+                date_souhaitee=jour + timedelta(days=jours), nb_invites=invites, budget_indicatif=Decimal(budget)))
+            if not cree:
+                return d
+            if statut == S.ANNULEE:
+                d.annuler()
+                return d
+            if statut == S.REFUSEE:
+                d.refuser("La date demandée est déjà réservée pour un autre événement.")
+                return d
+            if statut == S.SOUMISE:
+                return d
+            d.prendre_en_charge(org)
+            if statut == S.EN_ETUDE:
+                return d
+            d.proposer_devis(Decimal(budget), "Devis tout compris : lieu, traiteur, son et lumière.")
+            if statut == S.DEVIS_PROPOSE:
+                return d
+            if statut == S.DEVIS_REFUSE:
+                d.refuser_devis("Le budget dépasse nos prévisions.")
+                return d
+            d.accepter_devis()
+            if statut == S.EN_ORGANISATION:
+                debut = (now + timedelta(days=jours)).replace(hour=19)
+                e, _ = Evenement.objects.get_or_create(titre=titre, defaults=dict(
+                    categorie=cats[cat], lieu=lieux["sbs"], organisateur=org, client=client, date_debut=debut,
+                    date_fin=debut + timedelta(hours=5), capacite=invites, prix=0, description=d.description))
+                d.lier_evenement(e)
+            return d
+
+        demande("Fiançailles Ben Salah", "Mariage", 90, 80, "9000", S.SOUMISE)
+        demande("Séminaire annuel Ben Salah & Co", "Conférence", 75, 60, "15000", S.EN_ETUDE)
+        demande("Gala des 10 ans de l'entreprise", "Gala", 120, 200, "40000", S.DEVIS_PROPOSE)
+        demande("Soirée d'anniversaire", "Gala", 45, 50, "6000", S.ACCEPTEE)
+        demande("Concert privé", "Concert", 100, 150, "25000", S.DEVIS_REFUSE)
+        demande("Festival de quartier", "Festival", 30, 400, "5000", S.REFUSEE)
+        demande("Brunch de printemps", "Mariage", 20, 30, "2000", S.ANNULEE)
+        demande("Mariage Mehdi & Salma", "Mariage", 150, 180, "60000", S.EN_ORGANISATION)

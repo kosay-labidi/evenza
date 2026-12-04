@@ -1,29 +1,42 @@
-/* Gestion des utilisateurs : sélection groupée et aperçu du rôle. Amélioration progressive :
-   sans JavaScript, les formulaires fonctionnent (le serveur revérifie tout). */
+/* Gestion des utilisateurs : recherche pendant la frappe, lignes cliquables, aperçu du rôle.
+   Amélioration progressive : sans JavaScript, Entrée envoie la recherche et le nom reste un lien. */
 (() => {
-  // ---------- Sélection pour les actions groupées ----------
-  const barre = document.querySelector("[data-u-groupe]");
-  if (barre) {
-    const cases = [...document.querySelectorAll("[data-u-select]")];
-    const tout = document.querySelector("[data-u-select-tout]");
-    const compteur = barre.querySelector("[data-u-compte]");
-    const boutons = barre.querySelectorAll("button[name=action]");
-    const maj = () => {
-      const n = cases.filter(c => c.checked).length;
-      compteur.textContent = n;
-      barre.hidden = n === 0;
-      boutons.forEach(b => { b.disabled = n === 0; });
-      if (tout) { tout.checked = n > 0 && n === cases.length; tout.indeterminate = n > 0 && n < cases.length; }
-    };
-    cases.forEach(c => c.addEventListener("change", maj));
-    if (tout) tout.addEventListener("change", () => { cases.forEach(c => { c.checked = tout.checked; }); maj(); });
-    barre.querySelector("[data-u-vider]")?.addEventListener("click", () => {
-      cases.forEach(c => { c.checked = false; }); maj(); tout?.focus();
+  // ---------- Liste : recherche envoyée après 400 ms sans frappe ----------
+  const recherche = document.querySelector("[data-u-recherche]");
+  if (recherche) {
+    const champ = recherche.querySelector("input[name=q]");
+    const CLE = "utilisateurs:recherche-focus";
+    if (sessionStorage.getItem(CLE)) {        // rechargement dû à la frappe : le curseur reste dans le champ
+      sessionStorage.removeItem(CLE);
+      champ.focus();
+      champ.setSelectionRange(champ.value.length, champ.value.length);
+    }
+    let minuterie;
+    let envoyee = champ.value;
+    champ.addEventListener("input", () => {
+      clearTimeout(minuterie);
+      minuterie = setTimeout(() => {
+        if (champ.value.trim() === envoyee.trim()) return;
+        envoyee = champ.value;
+        sessionStorage.setItem(CLE, "1");
+        recherche.requestSubmit();
+      }, 400);
     });
-    maj();
+    recherche.addEventListener("submit", () => clearTimeout(minuterie));
   }
 
-  // ---------- Aperçu dynamique des autorisations du rôle ----------
+  // ---------- Liste : toute la ligne ouvre la fiche (le nom reste le vrai lien) ----------
+  document.querySelectorAll("[data-u-ligne]").forEach(ligne => {
+    const lien = ligne.querySelector("a[href]");
+    if (!lien) return;
+    ligne.addEventListener("click", e => {
+      if (e.target.closest("a, button, input") || window.getSelection().toString()) return;
+      if (e.ctrlKey || e.metaKey) window.open(lien.href, "_blank", "noopener");
+      else window.location.href = lien.href;
+    });
+  });
+
+  // ---------- Formulaire : aperçu dynamique des autorisations du rôle ----------
   const donnees = document.getElementById("catalogue-roles");
   const select = document.querySelector("select[name=role]");
   const apercu = document.querySelector("[data-role-apercu]");
@@ -45,9 +58,6 @@
       remplir("[data-role-espace]", [...r.espace_personnel, ...r.espaces_dedies], "—");
       remplir("[data-role-fonctions]", r.fonctions, "—");
       remplir("[data-role-restrictions]", r.restrictions, "—");
-      const prep = apercu.querySelector("[data-role-preparees]");
-      prep.hidden = !r.preparees.length;
-      remplir("[data-role-preparees] ul", r.preparees, "—");
     };
     select.addEventListener("change", maj);
     maj();

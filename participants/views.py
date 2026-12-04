@@ -16,7 +16,7 @@ from django.views import View
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, DeleteView, DetailView, FormView, ListView, TemplateView, UpdateView
 
-from core.mixins import ModuleRequiredMixin, ProprietaireEvenementMixin, SuppressionMixin
+from core.mixins import BilletterieMixin, ModuleRequiredMixin, ProprietaireEvenementMixin, SuppressionMixin
 from core.permissions import evenements_geres
 from evenements.models import Evenement
 
@@ -74,7 +74,7 @@ class ParticipantsAccueilView(ModuleRequiredMixin, ListView):
         return ctx
 
 
-class InscrireView(LoginRequiredMixin, View):
+class InscrireView(BilletterieMixin, View):
     """POST : s'inscrire à un événement publié."""
 
     def post(self, request, evenement_pk):
@@ -94,7 +94,7 @@ class InscrireView(LoginRequiredMixin, View):
         return redirect(insc)
 
 
-class AnnulerInscriptionView(LoginRequiredMixin, View):
+class AnnulerInscriptionView(BilletterieMixin, View):
     """Annulation par le participant : GET = page de confirmation, POST = annulation (toujours via Inscription.annuler(),
     qui passe la réservation en « Annulée » et promeut la liste d'attente ; la ligne n'est pas supprimée)."""
     template_name = "participants/inscription_confirm_annuler.html"
@@ -130,7 +130,7 @@ class AnnulerInscriptionView(LoginRequiredMixin, View):
         return redirect("participants:mes_inscriptions")
 
 
-class TransfertInscriptionView(LoginRequiredMixin, FormView):
+class TransfertInscriptionView(BilletterieMixin, FormView):
     """Transfert de SA réservation à un autre utilisateur : 1. saisie du destinataire, 2. confirmation, 3. transfert.
     Toute la règle métier (statut, présence, date, destinataire, verrou) est dans ``Inscription.transferer()``."""
     form_class = TransfertForm
@@ -144,7 +144,7 @@ class TransfertInscriptionView(LoginRequiredMixin, FormView):
         return self._inscription
 
     def dispatch(self, request, *args, **kwargs):
-        if request.user.is_authenticated:
+        if self.test_func():   # rôle vérifié avant de charger la réservation
             motif = self.get_inscription().motif_refus_transfert()
             if motif:
                 messages.error(request, motif)
@@ -168,7 +168,7 @@ class TransfertInscriptionView(LoginRequiredMixin, FormView):
         return redirect("participants:mes_inscriptions")
 
 
-class BilletIcsView(LoginRequiredMixin, View):
+class BilletIcsView(BilletterieMixin, View):
     """Fichier .ics (« Ajouter au calendrier ») d'une réservation non annulée du participant connecté (404 sinon,
     y compris pour l'organisateur et l'admin)."""
 
@@ -182,7 +182,7 @@ class BilletIcsView(LoginRequiredMixin, View):
         return reponse
 
 
-class MesInscriptionsView(LoginRequiredMixin, ListView):
+class MesInscriptionsView(BilletterieMixin, ListView):
     template_name = "participants/mes_inscriptions.html"
 
     def get_queryset(self):
@@ -190,7 +190,7 @@ class MesInscriptionsView(LoginRequiredMixin, ListView):
                 .select_related("evenement", "evenement__lieu", "avis"))
 
 
-class BilletView(LoginRequiredMixin, DetailView):
+class BilletView(BilletterieMixin, DetailView):
     template_name = "participants/billet.html"
     slug_field = slug_url_kwarg = "code_billet"
 
@@ -405,7 +405,7 @@ class CheckinView(ProprietaireEvenementMixin, FormView):
         return super().form_invalid(form)
 
 
-class AvisCreateView(LoginRequiredMixin, CreateView):
+class AvisCreateView(BilletterieMixin, CreateView):
     model = Avis
     form_class = AvisForm
 
@@ -431,7 +431,7 @@ class AvisCreateView(LoginRequiredMixin, CreateView):
         return self.object.inscription.evenement.get_absolute_url()
 
 
-class ReservationView(LoginRequiredMixin, View):
+class ReservationView(BilletterieMixin, View):
     """Réservation en 3 étapes : 1. choix du billet et des places, 2. récapitulatif + total, 3. confirmation -> billet."""
     template_choix = "participants/reservation_choix.html"
     template_recap = "participants/reservation_recap.html"
@@ -689,7 +689,7 @@ class TypeBilletDetailView(ProprietaireEvenementMixin, DetailView):
         return ctx
 
 
-class ModifierInscriptionView(LoginRequiredMixin, FormView):
+class ModifierInscriptionView(BilletterieMixin, FormView):
     """Le participant modifie SA réservation (type de billet, nombre de places) avant le début de l'événement.
     Toute la règle métier (places, quotas, montant, liste d'attente) est dans ``Inscription.modifier()``."""
     form_class = ModificationReservationForm
@@ -703,7 +703,7 @@ class ModifierInscriptionView(LoginRequiredMixin, FormView):
         return self._inscription
 
     def dispatch(self, request, *args, **kwargs):
-        if request.user.is_authenticated:
+        if self.test_func():   # rôle vérifié avant de charger la réservation
             motif = self.get_inscription().motif_refus_modification()
             if motif:
                 messages.error(request, motif)

@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from importlib import import_module
 from typing import Callable
 
-from .permissions import est_connecte
+from .permissions import est_connecte, peut_reserver_billet
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,8 @@ APERCU = Module("apercu", "Vue d'ensemble", "core:dashboard", "apercu", est_conn
 
 # Espace personnel (« Retour au site » et « Déconnexion » sont ajoutés par le template).
 ESPACE_PERSONNEL = (
-    Module("billets", "Mes billets", "participants:mes_inscriptions", "billet", est_connecte, namespace="participants",
+    Module("billets", "Mes billets", "participants:mes_inscriptions", "billet", peut_reserver_billet,
+           namespace="participants",
            urls_actives=("mes_inscriptions", "billet", "avis", "reserver", "inscrire", "annuler")),
     Module("profil", "Mon profil", "utilisateurs:profil", "profil", est_connecte, namespace="utilisateurs",
            urls_actives=("profil",)),
@@ -55,9 +56,12 @@ def modules():
 def espace_personnel():
     """Pages personnelles : celles ci-dessus, puis celles qu'une gestion déclare dans la variable
     facultative ``ESPACE`` de son ``<app>/navigation.py`` (ex. « Mes demandes » pour le client,
-    avec ``acces=acces_espace_client``). Chaque lien n'est affiché qu'aux rôles autorisés par son ``acces``."""
+    avec ``acces=acces_espace_client``), et « Mon profil » toujours en dernier, pour tous les rôles.
+    Chaque lien n'est affiché qu'aux rôles autorisés par son ``acces``."""
     declares = [m for app in ORDRE_MODULES for m in getattr(import_module(f"{app}.navigation"), "ESPACE", ())]
-    return (*ESPACE_PERSONNEL, *declares)
+    communs = [m for m in ESPACE_PERSONNEL if m.cle != "profil"]
+    profil = [m for m in ESPACE_PERSONNEL if m.cle == "profil"]
+    return (*communs, *declares, *profil)
 
 
 def get_module(cle):

@@ -7,7 +7,6 @@
     <input type="search" name="q" placeholder="Rechercher un événement publié…" aria-label="Rechercher un événement publié">
   </form>
   <div class="app-top-actions">
-    {% if user.est_organisateur %}<a class="btn primary sm" href="{% url 'evenements:creer' %}">{% include "partials/icon.html" with nom="plus" taille=14 %}<span class="hide-xs">Créer</span></a>{% endif %}
     <a class="app-user" href="{% url 'utilisateurs:profil' %}" aria-label="Mon profil">{% include "partials/avatar_profil.html" %}<span class="app-user-txt"><b>{{ user.get_full_name|default:user.username }}</b><small>{{ user.get_role_display }}</small></span></a>
   </div>
 </header>

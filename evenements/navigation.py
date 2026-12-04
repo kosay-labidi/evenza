@@ -1,6 +1,7 @@
-"""Module « Événements » dans la barre latérale (fichier propre à la gestion des événements)."""
+"""Module « Événements » dans la barre latérale (fichier propre à la gestion des événements),
+et page personnelle du client (« Mes demandes »)."""
 from core.navigation import Lien, Module
-from core.permissions import peut_organiser
+from core.permissions import est_client, peut_organiser
 
 MODULE = Module(
     cle="evenements",
@@ -14,5 +15,13 @@ MODULE = Module(
         Lien("Mes événements", "evenements:mes_evenements", ("mes_evenements", "modifier", "supprimer")),
         Lien("Nouvel événement", "evenements:creer", ("creer",)),
         Lien("Lieux", "evenements:lieux", ("lieux", "lieu_creer")),
+        Lien("Demandes clients", "evenements:demandes_agence", ("demandes_agence", "demande_creer_evenement")),
     ),
+)
+
+# Espace personnel du client. Lien affiché au client seulement (l'admin garde l'accès aux pages, pour la
+# supervision, via ClientRequiredMixin, sans encombrer son menu).
+ESPACE = (
+    Module("demandes", "Mes demandes", "evenements:mes_demandes", "evenements", est_client, namespace="evenements",
+           urls_actives=("mes_demandes", "demande_creer", "demande_detail", "suivi")),
 )

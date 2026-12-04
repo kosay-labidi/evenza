@@ -26,7 +26,8 @@
       {% else %}<a class="nav-compte" href="{% url 'utilisateurs:login' %}">Se connecter</a>{% endif %}
       <div class="nav-panel-compte">
         {% if user.is_authenticated %}
-          <a href="{% url 'participants:mes_inscriptions' %}">Mes billets</a>
+          {# pages personnelles autorisées pour le rôle (core.navigation), comme dans la barre latérale #}
+          {% for m in nav_espace.personnelle %}<a href="{% url m.url_name %}">{{ m.label }}</a>{% endfor %}
           <form method="post" action="{% url 'utilisateurs:logout' %}">{% csrf_token %}<button type="submit">Déconnexion</button></form>
         {% else %}
           <a href="{% url 'utilisateurs:register' %}">Pas encore de compte ? Créer un compte</a>

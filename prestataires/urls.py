@@ -17,4 +17,12 @@ urlpatterns = [
     path("evenement/<int:evenement_pk>/reservations/", views.ReservationsEvenementView.as_view(),
          name="reservations_evenement"),
     path("reservation/<int:pk>/<str:statut>/", views.ReservationStatutView.as_view(), name="reservation_statut"),
+    # espace du prestataire
+    path("mes-reservations/", views.MesReservationsPrestataireView.as_view(), name="mes_reservations"),
+    path("ma-fiche/", views.MaFichePrestataireView.as_view(), name="ma_fiche"),
+    path("ma-fiche/modifier/", views.MaFicheUpdateView.as_view(), name="ma_fiche_modifier"),
+    path("ma-fiche/creer/", views.MaFicheCreateView.as_view(), name="ma_fiche_creer"),
+    # invitation d'une fiche existante (administrateur)
+    path("<int:pk>/inviter/", views.InviterPrestataireView.as_view(), name="inviter"),
+    path("<int:pk>/renvoyer-invitation/", views.RenvoyerInvitationView.as_view(), name="renvoyer_invitation"),
 ]

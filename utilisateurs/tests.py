@@ -65,10 +65,10 @@ class CrudUtilisateursTests(BaseUtilisateursTests):
         self.client.force_login(self.admin)
         r = self.client.post(reverse("utilisateurs:utilisateur_creer"), {
             "username": "nouveau", "first_name": "Ali", "last_name": "B", "email": "n@ex.tn", "telephone": "",
-            "role": "PRESTATAIRE", "is_active": "on", "password1": "Tres-Secret-42", "password2": "Tres-Secret-42"})
+            "role": "CLIENT", "is_active": "on", "password1": "Tres-Secret-42", "password2": "Tres-Secret-42"})
         u = Utilisateur.objects.get(username="nouveau")
         self.assertRedirects(r, reverse("utilisateurs:utilisateur_detail", args=[u.pk]))
-        self.assertEqual(u.role, "PRESTATAIRE"); self.assertTrue(u.check_password("Tres-Secret-42"))
+        self.assertEqual(u.role, "CLIENT"); self.assertTrue(u.check_password("Tres-Secret-42"))
         self.assertIn("Le compte « nouveau » a été créé.", self.msgs(r))
 
     def test_email_unique(self):
@@ -165,12 +165,12 @@ class InscriptionTests(BaseUtilisateursTests):
             self.assertTrue(r.context["form"].errors.get("username"), ident)
         self.assertEqual(Utilisateur.objects.count(), 3)
 
-    def test_seuls_participant_et_client_proposes(self):
+    def test_participant_client_et_prestataire_proposes(self):
         from .forms import ROLES_INSCRIPTION_PUBLIQUE
         from .views import ROLES_INSCRIPTION
         r = self.client.get(self.url)
         valeurs = re.findall(r'name="role" value="(\w+)"', r.content.decode())
-        self.assertEqual(valeurs, ["PARTICIPANT", "CLIENT"])
+        self.assertEqual(valeurs, ["PARTICIPANT", "CLIENT", "PRESTATAIRE"])
         self.assertNotContains(r, "Organisateur")
         self.assertEqual([v for v, *_ in ROLES_INSCRIPTION], list(ROLES_INSCRIPTION_PUBLIQUE))   # cartes = rôles acceptés
 
@@ -185,7 +185,7 @@ class InscriptionTests(BaseUtilisateursTests):
 
     def test_roles_privilegies_refuses_meme_en_post_force(self):
         from .forms import MSG_ROLE_RESERVE
-        for role in ("ORGANISATEUR", "PRESTATAIRE", "ADMIN", "organisateur", ""):
+        for role in ("ORGANISATEUR", "ADMIN", "organisateur", "prestataire", ""):
             r = self.client.post(self.url, donnees_inscription(role=role, username=f"x{role}", email=f"x{role}@ex.tn"))
             self.assertEqual(r.status_code, 200, role)
             self.assertTrue(r.context["form"].errors.get("role"), role)
@@ -215,11 +215,15 @@ class ComptesReservesAdminTests(BaseUtilisateursTests):
 
     def test_admin_cree_les_comptes_reserves(self):
         self.client.force_login(self.admin)
-        for role in ("ORGANISATEUR", "PRESTATAIRE", "ADMIN"):
+        for role in ("ORGANISATEUR", "ADMIN"):
             r = self.client.post(reverse("utilisateurs:utilisateur_creer"), self.donnees(role, 1))
             u = Utilisateur.objects.get(username=f"{role.lower()}1")
             self.assertRedirects(r, reverse("utilisateurs:utilisateur_detail", args=[u.pk]))
             self.assertEqual(u.role, role)
+        # un compte prestataire naît de sa fiche (inscription ou invitation) : jamais créé ici
+        r = self.client.post(reverse("utilisateurs:utilisateur_creer"), self.donnees("PRESTATAIRE", 1))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Utilisateur.objects.filter(username="prestataire1").exists())
 
     def test_non_admin_ne_peut_pas_creer_de_compte(self):
         for u in (self.orga, self.part):
@@ -337,11 +341,10 @@ class DesactivationTests(BaseUtilisateursTests):
         self.assertTrue(self.part.is_active)
 
     def test_boutons_desactiver_et_reactiver(self):
+        """Les actions sont sur la fiche (la liste n'en affiche plus)."""
         Utilisateur.objects.filter(pk=self.orga.pk).update(is_active=False)
-        r = self.client.get(reverse("utilisateurs:utilisateur_liste"))
-        self.assertContains(r, self.url("desactiver", self.part))
-        self.assertContains(r, self.url("reactiver", self.orga))
-        self.assertNotContains(r, self.url("desactiver", self.admin))      # pas sur sa propre ligne
+        self.assertNotContains(self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.admin.pk])),
+                               self.url("desactiver", self.admin))         # pas sur sa propre fiche
         self.assertContains(self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.part.pk])),
                             self.url("desactiver", self.part))
         self.assertContains(self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.orga.pk])),
@@ -682,16 +685,25 @@ class FonctionsPermissionsTests(RolesBase):
         self.assertEqual(fiche_prestataire(presta), fiche)
         self.assertIsNone(fiche_prestataire(self.u["CLIENT"]))
 
-    def test_preparee_traiter_reservation(self):
+    def test_traiter_reservation(self):
         from types import SimpleNamespace
         from core.permissions import peut_traiter_reservation
         presta, orga = self.u["PRESTATAIRE"], self.u["ORGANISATEUR"]
-        resa = SimpleNamespace(evenement=SimpleNamespace(organisateur_id=orga.pk),
-                               prestataire=SimpleNamespace(compte_id=presta.pk))
-        self.assertEqual(self.autorises(lambda u: peut_traiter_reservation(u, resa)),
-                         {"ADMIN", "ORGANISATEUR", "PRESTATAIRE", "root"})
-        autre = SimpleNamespace(evenement=SimpleNamespace(organisateur_id=-1), prestataire=SimpleNamespace(compte_id=-1))
-        self.assertEqual(self.autorises(lambda u: peut_traiter_reservation(u, autre)), {"ADMIN", "root"})
+
+        def resa(statut, compte_id=presta.pk, organisateur_id=orga.pk):
+            return SimpleNamespace(evenement=SimpleNamespace(organisateur_id=organisateur_id),
+                                   prestataire=SimpleNamespace(compte_id=compte_id), statut=statut)
+        # le prestataire confirme ou refuse une réservation DEMANDEE de sa fiche
+        for cible in ("CONFIRMEE", "ANNULEE"):
+            self.assertEqual(self.autorises(lambda u: peut_traiter_reservation(u, resa("DEMANDEE"), cible)),
+                             {"ADMIN", "ORGANISATEUR", "PRESTATAIRE", "root"}, cible)
+        # il n'annule pas une réservation déjà CONFIRMEE (organisateur et admin seulement)
+        self.assertEqual(self.autorises(lambda u: peut_traiter_reservation(u, resa("CONFIRMEE"), "ANNULEE")),
+                         {"ADMIN", "ORGANISATEUR", "root"})
+        # sans statut cible : pas de droit pour le prestataire
+        self.assertNotIn("PRESTATAIRE", self.autorises(lambda u: peut_traiter_reservation(u, resa("DEMANDEE"))))
+        autre = resa("DEMANDEE", compte_id=-1, organisateur_id=-1)
+        self.assertEqual(self.autorises(lambda u: peut_traiter_reservation(u, autre, "CONFIRMEE")), {"ADMIN", "root"})
 
 
 class MixinsTests(RolesBase):
@@ -770,10 +782,14 @@ class NavigationRolesTests(RolesBase):
         metier = ["evenements", "participants", "programmes", "prestataires", "ressources"]
         attendu = {"ADMIN": ["apercu", *metier, "utilisateurs"], "ORGANISATEUR": ["apercu", *metier],
                    "CLIENT": ["apercu"], "PARTICIPANT": ["apercu"], "PRESTATAIRE": ["apercu"]}
+        # client et prestataire n'achètent pas de billets : pas de « Mes billets »
+        espace = {"ADMIN": ["billets", "profil"], "ORGANISATEUR": ["billets", "profil"],
+                  "PARTICIPANT": ["billets", "profil"], "CLIENT": ["demandes", "profil"],
+                  "PRESTATAIRE": ["mes_reservations", "ma_fiche", "profil"]}   # « Mon profil » toujours en dernier
         for r, modules in attendu.items():
             principale, personnelle, _ = self.nav(self.u[r])
             self.assertEqual(principale, modules, r)
-            self.assertEqual(personnelle, ["billets", "profil"], r)
+            self.assertEqual(personnelle, espace[r], r)
 
     def test_tous_les_liens_existent(self):
         for r in ROLES:
@@ -792,17 +808,20 @@ class NavigationRolesTests(RolesBase):
 
     def test_espace_declare_par_une_gestion(self):
         """Point d'extension : une gestion déclare ``ESPACE`` dans son navigation.py ; le lien n'apparaît
-        qu'aux rôles autorisés. (Simulé ici : aucune gestion ne le déclare encore.)"""
+        qu'aux rôles autorisés (simulé ici avec une page fictive, en plus des espaces réels)."""
         from core.navigation import Module
         from core.permissions import acces_espace_client
         import utilisateurs.navigation as nav_u
-        demo = Module("demandes", "Mes demandes", "utilisateurs:profil", "profil", acces_espace_client,
+        demo = Module("demo_espace", "Démo", "utilisateurs:profil", "profil", acces_espace_client,
                       namespace="utilisateurs", urls_actives=())
         with mock.patch.object(nav_u, "ESPACE", (demo,), create=True):
             for r, voit in {"CLIENT": True, "ADMIN": True, "PARTICIPANT": False, "PRESTATAIRE": False,
                             "ORGANISATEUR": False}.items():
-                self.assertEqual("demandes" in self.nav(self.u[r])[1], voit, r)
-        self.assertNotIn("demandes", self.nav(self.u["CLIENT"])[1])   # sans déclaration : rien d'ajouté
+                self.assertEqual("demo_espace" in self.nav(self.u[r])[1], voit, r)
+        self.assertNotIn("demo_espace", self.nav(self.u["CLIENT"])[1])   # sans déclaration : rien d'ajouté
+        # espace réel déclaré par evenements/navigation.py : « Mes demandes », au client seulement
+        for r in ROLES:
+            self.assertEqual("demandes" in self.nav(self.u[r])[1], r == "CLIENT", r)
 
 
 class MatriceAccesServeurTests(RolesBase):
@@ -810,8 +829,9 @@ class MatriceAccesServeurTests(RolesBase):
 
     def test_matrice(self):
         tous, orga = {*ROLES}, {"ADMIN", "ORGANISATEUR"}
+        billetterie = {"ADMIN", "ORGANISATEUR", "PARTICIPANT"}   # client et prestataire n'achètent pas de billets
         pages = {
-            "core:dashboard": tous, "utilisateurs:profil": tous, "participants:mes_inscriptions": tous,
+            "core:dashboard": tous, "utilisateurs:profil": tous, "participants:mes_inscriptions": billetterie,
             "evenements:liste": tous,
             "evenements:mes_evenements": orga, "evenements:creer": orga, "evenements:lieux": orga,
             "participants:index": orga, "programmes:index": orga,
@@ -824,9 +844,10 @@ class MatriceAccesServeurTests(RolesBase):
                 code = self.client.get(reverse(nom)).status_code
                 self.assertEqual(code, 200 if r in roles else 403, f"{r} → {nom}")
 
-    def test_inscription_publique_inchangee(self):
+    def test_inscription_publique(self):
         from .forms import InscriptionCompteForm
-        self.assertEqual([c for c, _ in InscriptionCompteForm().fields["role"].choices], ["PARTICIPANT", "CLIENT"])
+        self.assertEqual([c for c, _ in InscriptionCompteForm().fields["role"].choices],
+                         ["PARTICIPANT", "CLIENT", "PRESTATAIRE"])
 
 
 # ======================================================================= photo de profil

@@ -8,6 +8,8 @@
    ne jamais perdre le dernier administrateur actif. Utilisés par les formulaires de l'application
    ET par l'administration Django (utilisateurs/admin.py).
 3. Origine de confiance des liens envoyés par e-mail (réinitialisation du mot de passe).
+4. Aucun compte prestataire sans fiche : un compte ne devient (ou ne redevient) prestataire actif que s'il
+   est rattaché à une fiche ; en quittant le rôle, il est détaché de sa fiche.
 """
 import hashlib
 import os
@@ -84,17 +86,43 @@ def autre_admin_actif_existe(user):
     return admins_actifs().exclude(pk=user.pk).exists()
 
 
+MSG_PRESTATAIRE_SANS_FICHE = ("Ce compte n'est rattaché à aucune fiche prestataire. "
+                              "Utilisez « Inviter le prestataire » depuis la fiche.")
+
+
+def a_une_fiche_prestataire(compte):
+    from prestataires.models import Prestataire   # import tardif : évite une dépendance au chargement
+
+    return bool(compte.pk) and Prestataire.objects.filter(compte_id=compte.pk).exists()
+
+
+def detacher_fiche_si_plus_prestataire(compte):
+    """Après un changement de rôle : un compte qui n'est plus prestataire est détaché de sa fiche
+    (la fiche reste au catalogue et pourra être rattachée de nouveau par une invitation).
+    À appeler dans la même transaction que l'enregistrement du rôle."""
+    from prestataires.models import Prestataire   # import tardif
+
+    if compte.pk and compte.role != compte.Role.PRESTATAIRE:
+        Prestataire.objects.filter(compte_id=compte.pk).update(compte=None)
+
+
 def motif_refus_changement(acteur, compte, *, is_active=None, role=None, is_superuser=None):
     """Pourquoi ce changement de statut ou de privilèges est refusé (None s'il est permis).
 
-    ``compte`` porte les valeurs AVANT le changement ; un paramètre laissé à None reste inchangé.
+    ``compte`` porte les valeurs AVANT le changement (pour une création : l'instance non enregistrée) ;
+    un paramètre laissé à None reste inchangé.
     Ne vérifie pas QUI peut gérer ce compte (voir ``core.permissions.peut_gerer_compte``).
     """
-    if not compte.pk:
-        return None
     actif = compte.is_active if is_active is None else is_active
     superu = compte.is_superuser if is_superuser is None else is_superuser
     nouveau_role = compte.role if role is None else role
+    # Aucun compte prestataire sans fiche : création, passage au rôle ou réactivation refusés sans fiche.
+    deja_prestataire_actif = bool(compte.pk) and compte.role == compte.Role.PRESTATAIRE and compte.is_active
+    if (nouveau_role == compte.Role.PRESTATAIRE and actif and not deja_prestataire_actif
+            and not a_une_fiche_prestataire(compte)):
+        return MSG_PRESTATAIRE_SANS_FICHE
+    if not compte.pk:
+        return None
     restera_admin = actif and (superu or nouveau_role == compte.Role.ADMIN)
     soi_meme = acteur is not None and acteur.pk == compte.pk
     if soi_meme and compte.is_active and not actif:
@@ -120,7 +148,7 @@ def motif_refus_desactivation(cible, acteur):
 def motif_refus_reactivation(cible):
     if cible.is_active:
         return f"Le compte « {cible.username} » est déjà actif."
-    return None
+    return motif_refus_changement(None, cible, is_active=True)   # ex. : prestataire dont la fiche a disparu
 
 
 # ---------------------------------------------------------------- suppression physique

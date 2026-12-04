@@ -1,9 +1,10 @@
 {% extends "auth_base.html" %}{% block title %}Créer un compte{% endblock %}{% block card_class %}wide{% endblock %}
 {% block card %}
 <div class="auth-head"><span class="eyebrow">Bienvenue</span><h1>Créer un compte</h1></div>
-<ol class="stepper" id="regSteps" aria-label="Étapes de l'inscription"><li class="on" aria-current="step"><b>1</b><span>Profil</span></li><li><b>2</b><span>Coordonnées</span></li><li><b>3</b><span>Sécurité</span></li></ol>
+<ol class="stepper" id="regSteps" aria-label="Étapes de l'inscription"><li class="on" aria-current="step"><b>1</b><span>Profil</span></li><li data-role="{{ role_prestataire }}"><b>2</b><span>Entreprise</span></li><li><b>3</b><span>Coordonnées</span></li><li><b>4</b><span>Sécurité</span></li></ol>
 <p class="sr-only" id="regEtat" aria-live="polite"></p>
-{# Sans JavaScript, les trois étapes restent visibles et le formulaire s'envoie normalement. #}
+{# Sans JavaScript, toutes les étapes restent visibles et le formulaire s'envoie normalement ; le serveur
+   ignore l'étape « Mon entreprise » si le rôle choisi n'est pas Prestataire. #}
 <form method="post" enctype="multipart/form-data" class="aform" id="regForm" novalidate>{% csrf_token %}
   {% if form.non_field_errors %}<div class="msg error" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
   {% if form.errors %}<div class="msg error" role="alert">Certains champs sont à corriger : ils sont signalés ci-dessous.</div>{% endif %}
@@ -16,6 +17,25 @@
       {% endfor %}
     </div>
     {% for e in form.role.errors %}<small class="err">{{ e }}</small>{% endfor %}
+  </fieldset>
+  {# Étape propre au prestataire : sa fiche, créée en même temps que le compte (validation par l'agence). #}
+  <fieldset class="step" data-titre="Mon entreprise" data-role="{{ role_prestataire }}">
+    <legend>Votre entreprise</legend>
+    <p class="muted">Votre fiche sera vérifiée par l'agence avant d'apparaître dans le catalogue.</p>
+    {% if fiche_form.non_field_errors %}<div class="msg error" role="alert">{{ fiche_form.non_field_errors|join:" " }}</div>{% endif %}
+    {% include "partials/auth_field.html" with field=fiche_form.nom help=1 %}
+    <div class="afield{% if fiche_form.services.errors %} has-error{% endif %}">
+      <span class="label">{{ fiche_form.services.label }}</span>
+      <div class="services-choix">{% for c in fiche_form.services %}<label class="check">{{ c.tag }} {{ c.choice_label }}</label>{% endfor %}</div>
+      {% for e in fiche_form.services.errors %}<small class="err">{{ e }}</small>{% endfor %}
+    </div>
+    {% include "partials/auth_field.html" with field=fiche_form.telephone %}
+    {% include "partials/auth_field.html" with field=fiche_form.email help=1 %}
+    <div class="afield{% if fiche_form.photo.errors %} has-error{% endif %}">
+      <label for="{{ fiche_form.photo.id_for_label }}">{{ fiche_form.photo.label }}</label>
+      {{ fiche_form.photo }}
+      {% for e in fiche_form.photo.errors %}<small class="err">{{ e }}</small>{% endfor %}
+    </div>
   </fieldset>
   <fieldset class="step" data-step="2" data-titre="Coordonnées">
     <legend>Vos coordonnées</legend>
@@ -49,7 +69,18 @@
 {% block extra_js %}<script>
 (() => {
   const form = document.getElementById('regForm'), etat = document.getElementById('regEtat');
-  const steps = [...form.querySelectorAll('.step')], lis = [...document.querySelectorAll('#regSteps li')];
+  const tousSteps = [...form.querySelectorAll('.step')], tousLis = [...document.querySelectorAll('#regSteps li')];
+  // étapes propres à un rôle (data-role) : affichées seulement si ce rôle est choisi ; sinon désactivées
+  // (leurs champs ne sont ni vérifiés ni envoyés)
+  const role = () => (form.querySelector('input[name=role]:checked') || {}).value;
+  let steps = [], lis = [];
+  const filtrer = () => {
+    const r = role();
+    tousSteps.forEach(s => { s.disabled = !!s.dataset.role && s.dataset.role !== r; });
+    tousLis.forEach(l => { l.hidden = !!l.dataset.role && l.dataset.role !== r; });
+    steps = tousSteps.filter(s => !s.disabled); lis = tousLis.filter(l => !l.hidden);
+  };
+  filtrer();
   const prev = document.getElementById('prev'), next = document.getElementById('next'), send = document.getElementById('send');
   const champs = s => [...s.querySelectorAll('input')];
   const premierInvalide = s => champs(s).find(i => !i.checkValidity());
@@ -57,7 +88,7 @@
   // en cas d'erreur renvoyée par le serveur, on ouvre la première étape concernée
   const err = steps.findIndex(s => s.querySelector('.err')); if (err >= 0) k = err;
   const show = (annoncer = true) => {
-    steps.forEach((s, i) => s.hidden = i !== k);
+    tousSteps.forEach(s => s.hidden = steps.indexOf(s) !== k);
     lis.forEach((l, i) => { l.className = i < k ? 'done' : i === k ? 'on' : ''; l.querySelector('b').textContent = i < k ? '✓' : i + 1;
       if (i === k) l.setAttribute('aria-current', 'step'); else l.removeAttribute('aria-current'); });
     prev.hidden = k === 0; next.hidden = k === steps.length - 1; send.hidden = k !== steps.length - 1;
@@ -66,6 +97,7 @@
     const f = steps[k].querySelector('.has-error input') || steps[k].querySelector('input:not([type=radio]):not([type=checkbox])');
     if (f) f.focus();
   };
+  form.querySelectorAll('input[name=role]').forEach(i => i.addEventListener('change', () => { filtrer(); show(false); }));
   next.onclick = () => { const i = premierInvalide(steps[k]); if (i) { i.reportValidity(); return; } k++; show(); };
   prev.onclick = () => { k--; show(); };
   form.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && k < steps.length - 1) { e.preventDefault(); next.click(); } });

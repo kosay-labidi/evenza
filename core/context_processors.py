@@ -1,6 +1,7 @@
 from django.conf import settings
 
 from .navigation import navigation_pour
+from .permissions import peut_acceder_admin_django
 
 
 def evenza(request):
@@ -12,7 +13,8 @@ def navigation(request):
     """Barre latérale de l'espace professionnel, filtrée selon les permissions de l'utilisateur."""
     if not getattr(request, "user", None) or not request.user.is_authenticated:
         return {}
-    return {"nav_espace": navigation_pour(request)}
+    return {"nav_espace": navigation_pour(request),
+            "lien_admin_django": peut_acceder_admin_django(request.user)}   # is_staff, pas le rôle ADMIN
 
 
 

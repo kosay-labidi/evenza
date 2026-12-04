@@ -3,19 +3,22 @@
 <section class="page-banner">
   <div><span class="eyebrow">{{ user.get_role_display }}</span><h1>Bonjour {{ user.first_name|default:user.username }}</h1><p>Voici l'essentiel de votre activité Évenza.</p></div>
   <div class="actions">
-    {% if user.est_organisateur %}<a class="btn primary" href="{% url 'evenements:creer' %}">Nouvel événement</a><a class="btn ghost" href="{% url 'evenements:mes_evenements' %}">Mes événements</a>
-    {% else %}<a class="btn primary" href="{% url 'evenements:liste' %}">Réserver un événement</a>{% endif %}
+    {% if vue_agence %}<a class="btn primary" href="{% url 'evenements:creer' %}">Nouvel événement</a><a class="btn ghost" href="{% url 'evenements:mes_evenements' %}">Mes événements</a>
+    {% elif vue_prestataire %}<a class="btn primary" href="{% url 'prestataires:mes_reservations' %}">Mes réservations</a>
+    {% elif vue_client %}<a class="btn primary" href="{% url 'evenements:demande_creer' %}">Nouvelle demande</a><a class="btn ghost" href="{% url 'evenements:mes_demandes' %}">Mes demandes</a>
+    {% elif vue_billets %}<a class="btn primary" href="{% url 'evenements:liste' %}">Réserver un événement</a>{% endif %}
   </div>
 </section>
 {% endblock %}
 {% block content %}
-{% if user.est_organisateur %}
+{% if vue_agence %}
 <div class="kpi-grid stagger">
   <div class="kpi"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></span><b data-count="{{ nb_evenements }}">{{ nb_evenements }}</b><span>Événements</span></div>
   <div class="kpi"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span><b data-count="{{ nb_publies }}">{{ nb_publies }}</b><span>Publiés</span></div>
   <div class="kpi"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg></span><b data-count="{{ nb_inscrits }}">{{ nb_inscrits }}</b><span>Inscriptions confirmées</span></div>
   <div class="kpi"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 15.4 7.2 17.9l.9-5.4-3.9-3.8 5.4-.8z"/></svg></span><b data-count="{{ nb_reservations }}">{{ nb_reservations }}</b><span>Réservations prestataires</span></div>
   <div class="kpi"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/></svg></span><b data-count="{{ nb_affectations }}">{{ nb_affectations }}</b><span>Ressources affectées</span></div>
+  <a class="kpi" href="{% url 'evenements:demandes_agence' %}"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H8l-4 4z"/></svg></span><b data-count="{{ nb_demandes_a_traiter }}">{{ nb_demandes_a_traiter }}</b><span>Demandes clients à traiter</span></a>
 </div>
 
 {% include "core/_modules.html" %}
@@ -32,6 +35,57 @@
   </section>
   {% include "core/_calendrier.html" %}
 </div>
+{% elif vue_prestataire %}
+{% if sans_fiche %}
+{% url 'prestataires:ma_fiche_creer' as url_creer %}
+{% include "partials/empty_state.html" with icone="fiche" titre="Vous n'avez pas encore de fiche" texte="Créez votre fiche prestataire : après validation par l'agence, vous apparaîtrez dans le catalogue et pourrez être réservé." action_url=url_creer action_label="Créer ma fiche" %}
+{% else %}
+{% if fiche and not fiche.est_approuve %}
+{# Bandeau : fiche en attente de validation ou refusée #}
+<div class="msg {% if fiche.est_refuse %}error{% else %}warning{% endif %}" role="status" data-bandeau-fiche>
+  {% if fiche.est_en_attente %}Votre fiche « {{ fiche.nom }} » est en attente de validation par l'agence : vous apparaîtrez dans le catalogue dès qu'elle sera approuvée.
+  {% else %}Votre fiche « {{ fiche.nom }} » a été refusée par l'agence{% if fiche.motif_refus %} : {{ fiche.motif_refus }}{% endif %}. Corrigez-la pour la soumettre de nouveau.{% endif %}
+  <a href="{% url 'prestataires:ma_fiche' %}">Voir ma fiche</a>
+</div>
+{% endif %}
+<div class="kpi-grid stagger">
+  <a class="kpi" href="{% url 'prestataires:mes_reservations' %}?statut=DEMANDEE"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><b data-count="{{ nb_presta_demandees }}">{{ nb_presta_demandees }}</b><span>Demandes à traiter</span></a>
+  <div class="kpi"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span><b data-count="{{ nb_presta_confirmees }}">{{ nb_presta_confirmees }}</b><span>Prestations confirmées</span></div>
+  <div class="kpi"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></span><b data-count="{{ nb_presta_a_venir }}">{{ nb_presta_a_venir }}</b><span>Prestations à venir</span></div>
+</div>
+<div class="dash-grid">
+  <section class="panel">
+    <div class="panel-head"><h2>Prochaines prestations</h2><a href="{% url 'prestataires:mes_reservations' %}">Tout voir</a></div>
+    <div class="table-wrap flat"><table class="table"><thead><tr><th>Événement</th><th>Date</th><th>Lieu</th><th>Service</th><th>Statut</th></tr></thead><tbody>
+    {% for r in prochaines_prestations %}<tr><td>{{ r.evenement }}</td><td>{{ r.evenement.date_debut|date:"d/m/Y H:i" }}</td><td>{{ r.evenement.lieu.ville }}</td><td>{{ r.service }}</td><td><span class="badge {{ r.statut|lower }}">{{ r.get_statut_display }}</span></td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">Aucune prestation à venir.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  {% include "core/_calendrier.html" %}
+</div>
+{% endif %}
+{% elif vue_client %}
+{% if devis_en_attente %}
+<section class="panel" style="margin-bottom:20px">
+  <div class="panel-head"><h2>Devis en attente de votre réponse</h2></div>
+  <ul>{% for d in devis_en_attente %}<li><b>{{ d.titre }}</b> · {{ d.montant_devis|floatformat:2 }} DT · <a class="btn primary sm" href="{{ d.get_absolute_url }}">Répondre au devis</a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+<div class="kpi-grid stagger">
+  <a class="kpi" href="{% url 'evenements:mes_demandes' %}"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H8l-4 4z"/></svg></span><b data-count="{{ nb_demandes_en_cours }}">{{ nb_demandes_en_cours }}</b><span>Demandes en cours</span></a>
+  {% for s in demandes_par_statut %}<div class="kpi"><b data-count="{{ s.nb }}">{{ s.nb }}</b><span>{{ s.libelle }}</span></div>{% endfor %}
+  <div class="kpi"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></span><b data-count="{{ nb_evenements_commandes }}">{{ nb_evenements_commandes }}</b><span>Événements commandés</span></div>
+</div>
+<div class="dash-grid">
+  <section class="panel">
+    <div class="panel-head"><h2>Mes événements commandés</h2><a href="{% url 'evenements:mes_demandes' %}">Mes demandes</a></div>
+    <div class="table-wrap flat"><table class="table"><thead><tr><th>Titre</th><th>Date</th><th>Lieu</th><th>Statut</th><th><span class="sr-only">Action</span></th></tr></thead><tbody>
+    {% for e in evenements_commandes %}<tr><td>{{ e.titre }}</td><td>{{ e.date_debut|date:"d/m/Y H:i" }}</td><td>{{ e.lieu.ville }}</td><td><span class="badge {{ e.statut|lower }}">{{ e.get_statut_display }}</span></td><td><a href="{% url 'evenements:suivi' e.pk %}">Suivre →</a></td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">Aucun événement pour l'instant. <a href="{% url 'evenements:demande_creer' %}">Confier un événement à l'agence</a></td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  {% include "core/_calendrier.html" %}
+</div>
 {% else %}
 <div class="kpi-grid stagger">
   <div class="kpi"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/></svg></span><b data-count="{{ nb_billets }}">{{ nb_billets }}</b><span>Billets confirmés</span></div>
@@ -40,7 +94,8 @@
 </div>
 {% endif %}
 
-<div class="dash-grid{% if user.est_organisateur %} one{% endif %}">
+{% if vue_billets %}
+<div class="dash-grid{% if vue_agence %} one{% endif %}">
   <section class="panel">
     <div class="panel-head"><h2>Mes inscriptions</h2><a href="{% url 'participants:mes_inscriptions' %}">Tout voir</a></div>
     <div class="table-wrap flat"><table class="table"><thead><tr><th>Événement</th><th>Date</th><th>Statut</th><th><span class="sr-only">Action</span></th></tr></thead><tbody>
@@ -48,6 +103,7 @@
     {% empty %}<tr><td colspan="4" class="muted">Aucune inscription. <a href="{% url 'evenements:liste' %}">Découvrir les événements</a></td></tr>{% endfor %}
     </tbody></table></div>
   </section>
-  {% if not user.est_organisateur %}{% include "core/_calendrier.html" %}{% endif %}
+  {% if not vue_agence %}{% include "core/_calendrier.html" %}{% endif %}
 </div>
+{% endif %}
 {% endblock %}

@@ -1,0 +1,26 @@
+{% extends "detail_base.html" %}{% block title %}Ma fiche{% endblock %}
+{% block eyebrow %}Espace prestataire{% endblock %}
+{% block heading %}{% if fiche %}{{ fiche.nom }}{% else %}Ma fiche{% endif %}{% endblock %}
+{% block intro_wrap %}{% if fiche %}<p>La fiche que voient les organisateurs de l'agence.</p>{% endif %}{% endblock %}
+{% block page_actions %}{% if fiche %}<a class="btn primary" href="{% url 'prestataires:ma_fiche_modifier' %}">Modifier ma fiche</a>
+<a class="btn ghost" href="{% url 'prestataires:mes_reservations' %}">Mes réservations</a>{% elif peut_creer %}<a class="btn primary" href="{% url 'prestataires:ma_fiche_creer' %}">Créer ma fiche</a>{% endif %}{% endblock %}
+{% block detail %}
+{% if fiche %}
+<div class="panel-head"><h2>Validation</h2></div>
+<p><span class="badge {% if fiche.est_approuve %}confirmee{% elif fiche.est_refuse %}annulee{% else %}attente{% endif %}">{% if fiche.est_approuve %}Approuvée{% elif fiche.est_refuse %}Refusée{% else %}En attente de validation{% endif %}</span></p>
+{% if fiche.est_en_attente %}<p class="muted">L'agence vérifie votre fiche : vous apparaîtrez dans le catalogue et pourrez être réservé dès qu'elle sera approuvée.</p>
+{% elif fiche.est_refuse %}<p class="muted">L'agence a refusé votre fiche : vous n'apparaissez pas dans le catalogue. Corrigez-la puis enregistrez-la pour la soumettre de nouveau.</p>
+  {% if fiche.motif_refus %}<p><b>Motif du refus :</b> {{ fiche.motif_refus }}</p>{% endif %}{% endif %}
+<div class="panel-head" style="margin-top:28px"><h2>Coordonnées</h2></div>
+<dl class="dl">
+  <dt>E-mail</dt><dd>{{ fiche.email|default:"—" }}</dd>
+  <dt>Téléphone</dt><dd>{{ fiche.telephone|default:"—" }}</dd>
+</dl>
+<div class="panel-head" style="margin-top:28px"><h2>Services</h2></div>
+<ul>{% for s in services %}<li>{{ s }}</li>{% empty %}<li class="muted">Aucun service renseigné.</li>{% endfor %}</ul>
+{% elif peut_creer %}
+{% include "partials/empty_state.html" with icone="fiche" titre="Vous n'avez pas encore de fiche" texte="Créez votre fiche prestataire : après validation par l'agence, vous apparaîtrez dans le catalogue et pourrez être réservé." %}
+{% else %}
+{% include "partials/empty_state.html" with icone="fiche" titre="Aucune fiche prestataire rattachée" texte="Ce compte n'est rattaché à aucune fiche prestataire." %}
+{% endif %}
+{% endblock %}

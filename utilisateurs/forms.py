@@ -125,16 +125,17 @@ class MotDePasseNouveauMixin:
 
 
 # ======================================================================= inscription publique
-# Évenza est une agence événementielle, pas une place de marché : l'inscription publique ne crée
-# que des comptes Participant ou Client. Les comptes Organisateur, Prestataire et Administrateur
-# sont créés par un administrateur (UtilisateurCreationAdminForm, réservé à AdminRequiredMixin).
-ROLES_INSCRIPTION_PUBLIQUE = (Utilisateur.Role.PARTICIPANT, Utilisateur.Role.CLIENT)
-MSG_ROLE_RESERVE = ("Ce rôle n'est pas disponible à l'inscription. Les comptes organisateur, prestataire "
-                    "et administrateur sont créés par l'agence Évenza.")
+# L'inscription publique crée des comptes Participant, Client ou Prestataire. Un prestataire remplit aussi
+# sa fiche (prestataires.forms.FichePrestataireForm), créée dans la même transaction et soumise à la
+# validation de l'agence. Les comptes Organisateur et Administrateur sont créés par un administrateur
+# (UtilisateurCreationAdminForm, réservé à AdminRequiredMixin).
+ROLES_INSCRIPTION_PUBLIQUE = (Utilisateur.Role.PARTICIPANT, Utilisateur.Role.CLIENT, Utilisateur.Role.PRESTATAIRE)
+MSG_ROLE_RESERVE = ("Ce rôle n'est pas disponible à l'inscription. Les comptes organisateur et administrateur "
+                    "sont créés par l'agence Évenza.")
 
 
 class InscriptionCompteForm(CoordonneesMixin, IdentifiantMixin, MotDePasseCreationMixin, auth_forms.UserCreationForm):
-    """Création de compte publique : uniquement Participant ou Client (contrôlé côté serveur)."""
+    """Création de compte publique : Participant, Client ou Prestataire (contrôlé côté serveur)."""
     noms_obligatoires = True
     role = forms.ChoiceField(choices=[(r.value, r.label) for r in ROLES_INSCRIPTION_PUBLIQUE],
                              error_messages={"invalid_choice": MSG_ROLE_RESERVE})
@@ -187,9 +188,20 @@ class NouveauMotDePasseForm(MotDePasseNouveauMixin, auth_forms.SetPasswordForm):
 
 
 # ======================================================================= gestion par l'administrateur
+MSG_CREATION_PRESTATAIRE = "Pour créer un prestataire, ouvrez sa fiche et utilisez « Inviter le prestataire »."
+
+
+def exclure_role_prestataire(champ):
+    """Retire le rôle Prestataire d'un champ de création de compte (un POST forcé est refusé par la validation)."""
+    champ.choices = [(v, l) for v, l in champ.choices if v != Utilisateur.Role.PRESTATAIRE]
+    champ.help_text = MSG_CREATION_PRESTATAIRE
+    champ.error_messages["invalid_choice"] = MSG_CREATION_PRESTATAIRE
+
+
 class UtilisateurCreationAdminForm(CoordonneesMixin, IdentifiantMixin, MotDePasseCreationMixin,
                                    auth_forms.UserCreationForm):
-    """Ajout d'un compte par l'admin : tous les rôles, e-mail obligatoire (réinitialisation possible).
+    """Ajout d'un compte par l'admin : tous les rôles sauf Prestataire (un compte prestataire naît de sa fiche :
+    inscription publique ou « Inviter le prestataire »), e-mail obligatoire (réinitialisation possible).
     Le rôle ADMIN reste un rôle MÉTIER : il n'accorde ni is_staff ni is_superuser."""
 
     class Meta(auth_forms.UserCreationForm.Meta):
@@ -201,6 +213,7 @@ class UtilisateurCreationAdminForm(CoordonneesMixin, IdentifiantMixin, MotDePass
         super().__init__(*args, **kwargs)
         self.preparer_coordonnees()
         self.fields["is_active"].label = "Compte actif"
+        exclure_role_prestataire(self.fields["role"])
 
 
 class UtilisateurAdminForm(CoordonneesMixin, IdentifiantMixin, forms.ModelForm):

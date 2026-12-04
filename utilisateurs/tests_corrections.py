@@ -79,7 +79,7 @@ class P01HierarchieTests(Base):
         liste = self.client.get(reverse("utilisateurs:utilisateur_liste")).content.decode()
         for a in self.actions:
             self.assertNotIn(reverse(f"utilisateurs:utilisateur_{a}", args=[self.root.pk]), liste)
-        self.assertIn(reverse("utilisateurs:utilisateur_modifier", args=[self.part.pk]), liste)
+        self.assertIn(reverse("utilisateurs:utilisateur_detail", args=[self.root.pk]), liste)   # consultable
 
     def test_superutilisateur_gere_les_comptes_techniques(self):
         self.client.force_login(self.root)

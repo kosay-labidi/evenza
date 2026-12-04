@@ -1738,3 +1738,81 @@ class BadgePlacesTests(GestionBase):
         r = self.client.get(reverse("participants:inscription_modifier", args=[ia.pk]))
         self.assertContains(r, "Plus que 2 places")
         self.assertContains(r, "Plus que 5 places")                             # VIP
+
+
+# ======================================================================= billetterie selon le rôle
+class BilletterieRolesTests(TestCase):
+    """La billetterie est ouverte au participant, à l'organisateur et à l'admin ; fermée au client
+    (commanditaire) et au prestataire (fournisseur) : 403 côté serveur, aucun lien ni bouton."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.urls import reverse
+        mk = Utilisateur.objects.create_user
+        cls.org = mk("org_b", password="x", role="ORGANISATEUR")
+        cls.comptes = {"ADMIN": mk("admin_b", password="x", role="ADMIN"), "ORGANISATEUR": cls.org,
+                       "PARTICIPANT": mk("part_b", password="x", role="PARTICIPANT"),
+                       "CLIENT": mk("client_b", password="x", role="CLIENT"),
+                       "PRESTATAIRE": mk("presta_b", password="x", role="PRESTATAIRE")}
+        lieu = Lieu.objects.create(nom="L", adresse="a", ville="Tunis", capacite=100)
+        cat = Categorie.objects.create(nom="Concert")
+        d = timezone.now() + timedelta(days=3)
+        cls.e = Evenement.objects.create(titre="Soirée jazz", categorie=cat, lieu=lieu, organisateur=cls.org,
+                                         date_debut=d, date_fin=d + timedelta(hours=2), capacite=50,
+                                         statut="PUBLIE")
+        cls.url_reserver = reverse("participants:reserver", args=[cls.e.pk])
+        cls.url_inscrire = reverse("participants:inscrire", args=[cls.e.pk])
+        cls.url_mes = reverse("participants:mes_inscriptions")
+
+    def test_client_et_prestataire_refuses(self):
+        for r in ("CLIENT", "PRESTATAIRE"):
+            self.client.force_login(self.comptes[r])
+            self.assertEqual(self.client.get(self.url_reserver).status_code, 403, r)
+            self.assertEqual(self.client.post(self.url_inscrire).status_code, 403, r)
+            self.assertEqual(self.client.get(self.url_mes).status_code, 403, r)
+        self.assertFalse(Inscription.objects.exists())
+
+    def test_billetterie_inchangee_pour_les_autres_roles(self):
+        for r in ("PARTICIPANT", "ORGANISATEUR", "ADMIN"):
+            self.client.force_login(self.comptes[r])
+            self.assertEqual(self.client.get(self.url_reserver).status_code, 200, r)
+            self.assertEqual(self.client.get(self.url_mes).status_code, 200, r)
+            self.assertEqual(self.client.post(self.url_inscrire).status_code, 302, r)
+            self.assertTrue(Inscription.objects.filter(participant=self.comptes[r], evenement=self.e).exists(), r)
+
+    def test_anonyme_redirige_vers_la_connexion(self):
+        from django.conf import settings
+        from django.shortcuts import resolve_url
+        for url in (self.url_reserver, self.url_mes):
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 302)
+            self.assertTrue(r["Location"].startswith(resolve_url(settings.LOGIN_URL)), r["Location"])
+
+    def test_transfert_et_modification_refuses_avant_tout_chargement(self):
+        """Le rôle est vérifié avant de chercher la réservation : 403, jamais 404."""
+        from django.urls import reverse
+        for r in ("CLIENT", "PRESTATAIRE"):
+            self.client.force_login(self.comptes[r])
+            for nom in ("participants:inscription_modifier", "participants:inscription_transferer"):
+                self.assertEqual(self.client.get(reverse(nom, args=[999])).status_code, 403, f"{r} → {nom}")
+
+    def test_menu_sans_mes_billets_pour_client_et_prestataire(self):
+        from django.urls import reverse
+        for r, voit in {"CLIENT": False, "PRESTATAIRE": False, "PARTICIPANT": True, "ORGANISATEUR": True,
+                        "ADMIN": True}.items():
+            self.client.force_login(self.comptes[r])
+            rep = self.client.get(reverse("core:dashboard"))
+            cles = [m["cle"] for m in rep.context["nav_espace"]["personnelle"]]
+            self.assertEqual("billets" in cles, voit, r)
+
+    def test_bouton_reserver_masque_pour_client_et_prestataire(self):
+        for r, voit in {"CLIENT": False, "PRESTATAIRE": False, "PARTICIPANT": True}.items():
+            self.client.force_login(self.comptes[r])
+            rep = self.client.get(self.e.get_absolute_url())
+            self.assertEqual(rep.status_code, 200, r)
+            self.assertEqual(rep.context["peut_reserver_billet"], voit, r)
+            if voit:
+                self.assertContains(rep, self.url_reserver)
+            else:
+                self.assertNotContains(rep, self.url_reserver)
+                self.assertNotContains(rep, "Réserver mes billets")

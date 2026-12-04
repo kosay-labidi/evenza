@@ -6,11 +6,12 @@ from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, TemplateView
 from django.db.models import Count, Min
 
-from evenements.models import Categorie, Evenement
+from evenements.models import Categorie, DemandeEvenement, Evenement
 from participants.models import Inscription
 from prestataires.models import Prestataire, Reservation
 from ressources.models import Affectation
 
+from . import permissions
 from .forms import ContactForm
 from .models import MessageContact
 
@@ -92,7 +93,10 @@ class DashboardView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         u = self.request.user
-        if u.est_organisateur:
+        # Blocs affichés : décidés ici avec core.permissions (le template ne teste aucun rôle).
+        ctx.update(vue_agence=permissions.peut_organiser(u), vue_prestataire=permissions.est_prestataire(u),
+                   vue_client=permissions.est_client(u), vue_billets=permissions.peut_reserver_billet(u))
+        if ctx["vue_agence"]:
             evts = Evenement.objects.filter(organisateur=u) if not u.est_admin else Evenement.objects.all()
             ctx.update(
                 nb_evenements=evts.count(),
@@ -100,20 +104,55 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                 nb_inscrits=Inscription.objects.filter(evenement__in=evts, statut=Inscription.Statut.CONFIRMEE).count(),
                 nb_reservations=Reservation.objects.filter(evenement__in=evts).count(),
                 nb_affectations=Affectation.objects.filter(evenement__in=evts).count(),
+                nb_demandes_a_traiter=permissions.demandes_visibles(u).filter(
+                    statut__in=(DemandeEvenement.Statut.SOUMISE, DemandeEvenement.Statut.EN_ETUDE)).count(),
                 mes_evenements=evts.select_related("lieu")[:8],
             )
             dates = evts.exclude(statut=Evenement.Statut.ANNULE)
+        elif ctx["vue_prestataire"]:
+            dates = self._prestataire(u, ctx)
+        elif ctx["vue_client"]:
+            dates = self._client(u, ctx)
         else:
             dates = Evenement.objects.filter(inscriptions__participant=u).exclude(
                 inscriptions__statut=Inscription.Statut.ANNULEE)
-        mes = Inscription.objects.filter(participant=u)
-        ctx["mes_inscriptions"] = mes.select_related("evenement", "evenement__lieu")[:8]
-        ctx["nb_billets"] = mes.filter(statut=Inscription.Statut.CONFIRMEE).count()
-        ctx["nb_attente"] = mes.filter(statut=Inscription.Statut.ATTENTE).count()
-        ctx["nb_a_venir"] = mes.exclude(statut=Inscription.Statut.ANNULEE).filter(
-            evenement__date_debut__gte=timezone.now()).count()
+        if ctx["vue_billets"]:   # ni le client ni le prestataire n'ont de billets
+            mes = Inscription.objects.filter(participant=u)
+            ctx["mes_inscriptions"] = mes.select_related("evenement", "evenement__lieu")[:8]
+            ctx["nb_billets"] = mes.filter(statut=Inscription.Statut.CONFIRMEE).count()
+            ctx["nb_attente"] = mes.filter(statut=Inscription.Statut.ATTENTE).count()
+            ctx["nb_a_venir"] = mes.exclude(statut=Inscription.Statut.ANNULEE).filter(
+                evenement__date_debut__gte=timezone.now()).count()
         ctx["calendrier"] = calendrier_du_mois(dates.distinct())
         return ctx
+
+    @staticmethod
+    def _prestataire(u, ctx):
+        """Réservations de la fiche rattachée : à traiter, confirmées, à venir ; calendrier des confirmées."""
+        S = Reservation.Statut
+        resas = permissions.reservations_prestataire(u).select_related("evenement", "evenement__lieu", "service")
+        a_venir = resas.filter(evenement__date_debut__gte=timezone.now()).exclude(statut=S.ANNULEE)
+        fiche = permissions.fiche_prestataire(u)
+        ctx.update(fiche=fiche, sans_fiche=fiche is None and permissions.est_prestataire(u),
+                   nb_presta_demandees=resas.filter(statut=S.DEMANDEE).count(),
+                   nb_presta_confirmees=resas.filter(statut=S.CONFIRMEE).count(),
+                   nb_presta_a_venir=a_venir.count(),
+                   prochaines_prestations=a_venir.order_by("evenement__date_debut")[:5])
+        return Evenement.objects.filter(reservations__in=resas.filter(statut=S.CONFIRMEE))
+
+    @staticmethod
+    def _client(u, ctx):
+        """Demandes en cours (par statut), devis en attente de réponse, événements commandés."""
+        S = DemandeEvenement.Statut
+        demandes = permissions.demandes_visibles(u)
+        en_cours = demandes.filter(statut__in=DemandeEvenement.EN_COURS)
+        commandes = u.evenements_commandes.select_related("lieu").order_by("date_debut")
+        ctx.update(nb_demandes_en_cours=en_cours.count(),
+                   demandes_par_statut=[{"libelle": S(code).label, "nb": n} for code, n in
+                                        en_cours.values_list("statut").annotate(n=Count("pk")).order_by("statut")],
+                   devis_en_attente=demandes.filter(statut=S.DEVIS_PROPOSE),
+                   nb_evenements_commandes=commandes.count(), evenements_commandes=commandes[:8])
+        return commandes.exclude(statut=Evenement.Statut.ANNULE)
 
 
 def calendrier_du_mois(evenements):

@@ -56,6 +56,17 @@ class Service(models.Model):
         return image_prestataires(f"services/{self.type.lower()}")
 
 
+def desactiver_comptes(fiches):
+    """Désactive les comptes rattachés à ces fiches, avant leur suppression (sinon : comptes prestataires sans
+    fiche). À appeler dans la même transaction que la suppression : si elle est refusée (réservations
+    protégées), rien ne change."""
+    from django.contrib.auth import get_user_model
+
+    ids = [f.compte_id for f in fiches if f.compte_id]
+    if ids:
+        get_user_model().objects.filter(pk__in=ids).update(is_active=False)
+
+
 class PrestataireQuerySet(models.QuerySet):
     def approuves(self):
         return self.filter(statut_validation=Prestataire.Validation.APPROUVE)

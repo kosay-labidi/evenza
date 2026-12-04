@@ -1,4 +1,6 @@
 import logging
+from datetime import timedelta
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
@@ -9,11 +11,12 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.db import IntegrityError, OperationalError, connection, transaction
 from django.db.models import Count, Q
 from django.core.cache import cache
-from django.http import HttpResponseRedirect, JsonResponse, QueryDict
+from django.http import HttpResponseRedirect, JsonResponse
 from django.views.decorators.http import require_POST
 from django.shortcuts import redirect
-from django.urls import reverse, reverse_lazy
-from django.views.generic import CreateView, DeleteView, DetailView, ListView, TemplateView, UpdateView
+from django.urls import reverse_lazy
+from django.utils import timezone
+from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
 from core.mixins import AdminRequiredMixin, SuppressionMixin
 from core.permissions import peut_gerer_compte
@@ -23,7 +26,8 @@ from .forms import (MSG_EMAIL_PRIS, ChangementMotDePasseForm, InscriptionCompteF
                     ProfilForm, UtilisateurAdminForm, UtilisateurCreationAdminForm, email_deja_utilise)
 from .models import Utilisateur
 from .securite import (DUREE_BLOCAGE, VARIABLE_URL_PUBLIQUE, admins_actifs, compter_tentative, connexion_bloquee,
-                       donnees_d_autrui, enregistrer_echec, limite_atteinte, motif_refus_changement,
+                       detacher_fiche_si_plus_prestataire, donnees_d_autrui, enregistrer_echec, limite_atteinte,
+                       motif_refus_changement,
                        motif_refus_desactivation, motif_refus_reactivation, motif_refus_suppression,
                        origine_de_confiance, reinitialiser_echecs)
 
@@ -38,7 +42,11 @@ BACKEND_CONNEXION = "utilisateurs.backends.EmailOuUsernameBackend"
 ROLES_INSCRIPTION = [
     ("PARTICIPANT", "Participant", "Je réserve des billets et je participe à des événements.", "M3 9a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V5H3zM14 5v12"),
     ("CLIENT", "Client", "Je confie l'organisation de mon événement à une agence.", "M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z"),
+    ("PRESTATAIRE", "Prestataire", "Je propose mes services (traiteur, son, lumière, photo…) aux événements de l'agence.",
+     "M12 3l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 15.4 7.2 17.9l.9-5.4-3.9-3.8 5.4-.8z"),
 ]
+MSG_INSCRIPTION_PRESTATAIRE = ("Votre compte est créé. Votre fiche est en attente de validation par l'agence : "
+                               "vous apparaîtrez dans le catalogue dès qu'elle sera approuvée.")
 
 
 MSG_OPERATION_CONCURRENTE = ("Une autre modification de compte est en cours. Rien n'a été changé : "
@@ -120,7 +128,8 @@ class ConnexionView(auth_views.LoginView):
 
 
 class InscriptionCompteView(CreateView):
-    """Inscription en 3 étapes (profil, coordonnées, sécurité) dans un seul formulaire."""
+    """Inscription en 3 étapes (profil, coordonnées, sécurité) dans un seul formulaire ; 4 pour un prestataire,
+    qui remplit aussi sa fiche (étape « Mon entreprise »). Compte et fiche sont créés ensemble ou pas du tout."""
     form_class = InscriptionCompteForm
     template_name = "utilisateurs/register.html"
     success_url = reverse_lazy("core:dashboard")
@@ -132,16 +141,49 @@ class InscriptionCompteView(CreateView):
             return redirect("core:dashboard")
         return super().dispatch(request, *args, **kwargs)
 
-    def form_valid(self, form):
+    def get_fiche_form(self, email_par_defaut=""):
+        from prestataires.forms import FichePrestataireForm   # import tardif : l'inscription dépend peu des prestataires
+        if self.request.method == "POST":
+            return FichePrestataireForm(self.request.POST, self.request.FILES, prefix="fiche",
+                                        email_par_defaut=email_par_defaut)
+        return FichePrestataireForm(prefix="fiche")
+
+    def get_context_data(self, **kwargs):
+        if kwargs.get("fiche_form") is None:            # autre rôle : étape « Mon entreprise » vierge
+            kwargs["fiche_form"] = self.get_fiche_form()
+        return super().get_context_data(role_prestataire=Utilisateur.Role.PRESTATAIRE, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        self.object = None
+        form = self.get_form()
+        compte_ok = form.is_valid()
+        email = form.cleaned_data.get("email", "") if compte_ok else request.POST.get("email", "")
+        fiche_form = self.get_fiche_form(email_par_defaut=email)
+        prestataire = request.POST.get("role") == Utilisateur.Role.PRESTATAIRE
+        fiche_ok = fiche_form.is_valid() if prestataire else True   # fiche ignorée pour les autres rôles
+        if compte_ok and fiche_ok:
+            return self.form_valid(form, fiche_form if prestataire else None)
+        return self.render_to_response(self.get_context_data(form=form, fiche_form=fiche_form))
+
+    def form_valid(self, form, fiche_form=None):
+        from prestataires.models import Prestataire
         try:
-            with transaction.atomic():
-                response = super().form_valid(form)
+            with transaction.atomic():                   # compte et fiche : tout ou rien
+                self.object = form.save()
+                if fiche_form is not None:
+                    fiche = fiche_form.save(commit=False)
+                    fiche.compte = fiche.cree_par = self.object
+                    fiche.statut_validation = Prestataire.Validation.EN_ATTENTE
+                    fiche.save()
+                    fiche_form.save_m2m()
         except IntegrityError:                       # e-mail ou identifiant pris au même instant
+            self.object = None                       # transaction annulée : ni compte ni fiche
             erreur_unicite(form)
-            return self.form_invalid(form)
+            return self.render_to_response(self.get_context_data(form=form, fiche_form=fiche_form))
         login(self.request, self.object, backend=BACKEND_CONNEXION)
-        messages.success(self.request, "Bienvenue sur Évenza ! Votre compte est créé.")
-        return response
+        messages.success(self.request, MSG_INSCRIPTION_PRESTATAIRE if fiche_form is not None
+                         else "Bienvenue sur Évenza ! Votre compte est créé.")
+        return redirect(self.get_success_url())
 
 
 class ProfilView(LoginRequiredMixin, EnregistrementSurMixin, SuccessMessageMixin, UpdateView):
@@ -218,44 +260,32 @@ class GestionCompteMixin(AdminRequiredMixin):
         return super().test_func() and peut_gerer_compte(self.request.user, self.get_object())
 
 
-CLE_SESSION_VUE = "utilisateurs_vue"      # mode d'affichage mémorisé dans la session (aucun modèle)
-
-
-def _qs(params):
-    """QueryDict -> « a=1&b=2 » (valeurs encodées)."""
-    return params.urlencode()
+def connexion_relative(derniere, maintenant):
+    """Dernière connexion en clair : « À l'instant », « Il y a 3 h », « Il y a 12 j » ou « Jamais connecté »."""
+    if derniere is None:
+        return "Jamais connecté"
+    ecart = maintenant - derniere
+    if ecart < timedelta(minutes=5):
+        return "À l'instant"
+    if ecart < timedelta(days=1):
+        return f"Il y a {max(1, int(ecart.total_seconds() // 3600))} h"
+    return f"Il y a {ecart.days} j"
 
 
 class UtilisateurListView(AdminRequiredMixin, ListView):
-    """Liste des comptes : KPI, recherche, filtres combinables, tri en liste blanche, pagination 10/20/50,
-    vue tableau ou cartes (mêmes données, mêmes droits). Toute la logique de filtre est dans filtres.py."""
+    """Liste des comptes : trouver quelqu'un (recherche « q », onglet « role », pagination). Les actions
+    sont sur la fiche. Les deux filtres sont validés par filtres.FiltresForm."""
     model = Utilisateur
     template_name = "utilisateurs/utilisateur_list.html"
-    TRIS = filtres.TRIS
+    paginate_by = filtres.PAR_PAGE
 
     def get_filtres(self):
         if not hasattr(self, "_filtres"):
-            self._form = filtres.FiltresForm(self.request.GET)
-            self._filtres = self._form.valeurs()
+            self._filtres = filtres.FiltresForm(self.request.GET).valeurs()
         return self._filtres
 
-    def get_vue(self):
-        vue = self.request.GET.get("vue")
-        if vue in filtres.VUES:
-            self.request.session[CLE_SESSION_VUE] = vue
-            return vue
-        vue = self.request.session.get(CLE_SESSION_VUE)
-        return vue if vue in filtres.VUES else "tableau"
-
-    def get_paginate_by(self, queryset):
-        return self.get_filtres().get("par_page") or filtres.PAR_PAGE_DEFAUT
-
     def get_queryset(self):
-        v = self.get_filtres()
-        tri = filtres.TRIS[v.get("tri") or filtres.TRI_DEFAUT][1]
-        return (filtres.filtrer(Utilisateur.objects.all(), v)
-                .annotate(nb_evenements=Count("evenements_organises", distinct=True),
-                          nb_inscriptions=Count("inscriptions", distinct=True)).order_by(*tri))
+        return filtres.trier_par_nom(filtres.filtrer(Utilisateur.objects.all(), self.get_filtres()))
 
     def paginate_queryset(self, queryset, page_size):
         """Numéro de page hors limites ou invalide : dernière / première page au lieu d'une erreur 404."""
@@ -264,84 +294,25 @@ class UtilisateurListView(AdminRequiredMixin, ListView):
         page = paginator.get_page(self.request.GET.get(self.page_kwarg))
         return paginator, page, page.object_list, page.has_other_pages()
 
-    def params(self, **changements):
-        """Paramètres GET actuels (sans « page »), modifiés : valeur None = paramètre retiré."""
-        p = self.request.GET.copy()
-        p.pop("page", None)
-        for cle, val in changements.items():
-            p.pop(cle, None)
-            if val not in (None, ""):
-                p[cle] = val
-        return p
-
-    def contexte_kpi(self, v):
-        mois = filtres.debut_du_mois().date().isoformat()
-        garder = {"tri": v.get("tri"), "par_page": self.request.GET.get("par_page") and v.get("par_page"),
-                  "vue": self.get_vue()}
-        garder = {k: val for k, val in garder.items() if val}            # valeurs validées uniquement
-        cartes = [
-            ("total", "Utilisateurs", "Tous les comptes", {}, not (v.get("statut") or v.get("connexion") == "jamais"
-                                                                  or v.get("inscrit_du"))),
-            ("actifs", "Comptes actifs", "Peuvent se connecter", {"statut": "actif"}, v.get("statut") == "actif"),
-            ("desactives", "Désactivés", "Accès bloqué, données conservées", {"statut": "inactif"},
-             v.get("statut") == "inactif"),
-            ("nouveaux_mois", "Nouveaux ce mois-ci", f"Depuis le {filtres.debut_du_mois():%d/%m}",
-             {"inscrit_du": mois}, str(v.get("inscrit_du") or "") == mois and not v.get("inscrit_au")),
-            ("jamais_connectes", "Jamais connectés", "Aucune connexion enregistrée", {"connexion": "jamais"},
-             v.get("connexion") == "jamais"),
-        ]
-        valeurs = filtres.indicateurs(Utilisateur.objects.all())
-        return [{"cle": cle, "titre": titre, "aide": aide, "valeur": valeurs[cle], "actif": actif,
-                 "url": "?" + "&".join(f"{k}={val}" for k, val in {**garder, **params}.items())}
-                for cle, titre, aide, params, actif in cartes]
-
-    def contexte_puces(self, v):
-        """Filtres actifs sous forme de puces supprimables."""
-        form, puces = self._form, []
-        for nom, libelle in filtres.FiltresForm.LIBELLES.items():
-            val = v.get(nom)
-            if val in (None, ""):
-                continue
-            champ = form.fields[nom]
-            texte = dict(champ.choices).get(val, val) if hasattr(champ, "choices") else val
-            if hasattr(val, "strftime"):
-                texte = val.strftime("%d/%m/%Y")
-            puces.append({"libelle": libelle, "valeur": texte, "url": "?" + _qs(self.params(**{nom: None}))})
-        return puces
-
-    def contexte_colonnes(self, tri):
-        colonnes = {}
-        for col, (asc, desc) in filtres.COLONNES_TRI.items():
-            etat = "ascending" if tri == asc else "descending" if tri == desc else "none"
-            suivant = desc if tri == asc else asc
-            colonnes[col] = {"url": "?" + _qs(self.params(tri=suivant)), "aria": etat}
-        return colonnes
-
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        user = self.request.user
+        maintenant = timezone.now()
         for compte in ctx["object_list"]:
-            compte.gerable = peut_gerer_compte(user, compte)
+            compte.connexion = connexion_relative(compte.last_login, maintenant)
         v = self.get_filtres()
-        tri = v.get("tri") or filtres.TRI_DEFAUT
-        ctx.update(
-            form_filtres=self._form, erreurs_filtres=self._form.errors,
-            q=v.get("q", ""), role_actif=v.get("role", ""), statut=v.get("statut", ""), tri=tri,
-            tris=[(cle, libelle) for cle, (libelle, _) in filtres.TRIS.items()], roles=Utilisateur.Role.choices,
-            par_page=self.get_paginate_by(None), choix_par_page=filtres.PAR_PAGE, vue=self.get_vue(),
-            kpis=self.contexte_kpi(v), puces=self.contexte_puces(v), colonnes=self.contexte_colonnes(tri),
-            total_global=Utilisateur.objects.count(),
-            url_vue_tableau="?" + _qs(self.params(vue="tableau")), url_vue_cartes="?" + _qs(self.params(vue="cartes")),
-            selectionnables=any(c.gerable and c.pk != user.pk for c in ctx["object_list"]),
-        )
-        # Onglets de rôle avec effectifs (selon les autres filtres en cours).
-        sans_role = {k: val for k, val in v.items() if k != "role"}
-        effectifs = dict(filtres.filtrer(Utilisateur.objects.all(), sans_role).order_by()
+        q, role = (v.get("q") or "").strip(), v.get("role", "")
+        # Onglets de rôle avec effectifs (selon la recherche en cours).
+        effectifs = dict(filtres.filtrer(Utilisateur.objects.all(), {"q": q}).order_by()
                          .values_list("role").annotate(n=Count("pk")))
-        ctx["onglets_roles"] = [(val, nom, effectifs.get(val, 0)) for val, nom in Utilisateur.Role.choices]
-        ctx["total_tous_roles"] = sum(effectifs.values())
-        ctx["filtres"] = _qs(self.params())
-        ctx["filtres_sans_role"] = _qs(self.params(role=None))
+        ctx.update(
+            q=q, role_actif=role,
+            onglets_roles=[(val, nom, effectifs.get(val, 0)) for val, nom in Utilisateur.Role.choices],
+            total_tous_roles=sum(effectifs.values()),
+            # paramètres validés uniquement, réutilisés par les onglets et la pagination
+            filtres=urlencode({k: val for k, val in (("q", q), ("role", role)) if val}),
+            filtres_sans_role=urlencode({"q": q} if q else {}),
+            url_sans_recherche="?" + urlencode({"role": role} if role else {}),
+        )
         return ctx
 
 
@@ -360,7 +331,8 @@ class UtilisateurDetailView(AdminRequiredMixin, DetailView):
         ctx["fiche_role"] = roles.fiche_role(c.role)
         ctx["acces_admin_django"] = c.is_staff and c.is_active
         # Activité métier : uniquement ce qui existe réellement dans les modèles (lecture seule, comptages).
-        activite = {"nb_evenements": c.evenements_organises.count()}
+        activite = {"nb_evenements": c.evenements_organises.count(), "nb_demandes": c.demandes_evenement.count(),
+                    "nb_evenements_commandes": c.evenements_commandes.count()}
         par_statut = dict(c.inscriptions.order_by().values_list("statut").annotate(n=Count("pk")))
         activite["inscriptions"] = {"total": sum(par_statut.values()), "confirmees": par_statut.get("CONFIRMEE", 0),
                                     "attente": par_statut.get("ATTENTE", 0), "annulees": par_statut.get("ANNULEE", 0)}
@@ -430,7 +402,9 @@ class UtilisateurUpdateView(GestionCompteMixin, SuccessMessageMixin, UpdateView)
                 if self.confirmation_requise(avant, nouveau):
                     # Rien n'est enregistré : on affiche l'étape de confirmation (même formulaire, mêmes valeurs).
                     return self.render_to_response(self.contexte_confirmation(form, avant, nouveau))
-                return super().form_valid(form)
+                reponse = super().form_valid(form)
+                detacher_fiche_si_plus_prestataire(self.object)   # même transaction que le changement de rôle
+                return reponse
         except OperationalError:
             form.add_error(None, MSG_OPERATION_CONCURRENTE)
         except IntegrityError:
@@ -484,97 +458,6 @@ class UtilisateurStatutView(GestionCompteMixin, DetailView):
                 "désactivé : il ne peut plus se connecter (ses données sont conservées)"
             messages.success(request, f"Le compte « {self.object.username} » a été {etat}.")
         return redirect("utilisateurs:utilisateur_detail", pk=self.object.pk)
-
-
-MAX_SELECTION = max(filtres.PAR_PAGE)        # une action groupée porte au plus sur une page de résultats
-
-
-class UtilisateurActionGroupeeView(AdminRequiredMixin, TemplateView):
-    """Activation / désactivation de plusieurs comptes (POST uniquement, jeton CSRF).
-
-    1er POST : récapitulatif (concernés, déjà dans le statut, protégés, refusés), rien n'est modifié.
-    2e POST (``confirmer``) : TOUT est revérifié sous verrou (verrouiller_admins) ; si un seul compte est
-    interdit, rien n'est modifié (tout ou rien). Aucune suppression groupée.
-    """
-    template_name = "utilisateurs/utilisateur_action_groupee.html"
-    http_method_names = ["post"]
-    ACTIONS = {"activer": True, "desactiver": False}
-
-    def url_retour(self):
-        """Retour à la liste avec ses filtres. On ne réutilise que des paires clé=valeur, jamais une URL."""
-        params = QueryDict(self.request.POST.get("retour", "")[:1000])
-        return reverse("utilisateurs:utilisateur_liste") + (f"?{params.urlencode()}" if params else "")
-
-    def lire_selection(self):
-        """(action, ids, erreur). Identifiants validés : entiers, sans doublon, nombre limité."""
-        action = self.request.POST.get("action")
-        if action not in self.ACTIONS:
-            return None, [], "Action inconnue."
-        brut = self.request.POST.getlist("ids")
-        try:
-            ids = sorted({int(x) for x in brut})
-        except (TypeError, ValueError):
-            return action, [], "Sélection invalide."
-        if not ids:
-            return action, [], "Sélectionnez au moins un compte."
-        if len(ids) > MAX_SELECTION:
-            return action, [], f"Sélection trop grande : {MAX_SELECTION} comptes au maximum à la fois."
-        return action, ids, None
-
-    def analyser(self, action, ids):
-        """Classe chaque compte sélectionné. Toujours recalculé (jamais repris du 1er POST)."""
-        acteur, activer = self.request.user, self.ACTIONS[action]
-        comptes = list(Utilisateur.objects.filter(pk__in=ids).order_by("username"))
-        r = {"a_modifier": [], "deja": [], "proteges": [], "refuses": [],
-             "introuvables": len(set(ids) - {c.pk for c in comptes}), "comptes": comptes}
-        for c in comptes:
-            if not peut_gerer_compte(acteur, c):
-                r["proteges"].append((c, "Compte technique protégé : géré uniquement par un superutilisateur."))
-            elif c.is_active == activer:
-                r["deja"].append(c)
-            elif not activer and c.pk == acteur.pk:
-                r["refuses"].append((c, "Vous ne pouvez pas désactiver votre propre compte."))
-            else:
-                r["a_modifier"].append(c)
-        if not activer:
-            # Dernier administrateur actif : il doit en rester au moins un APRÈS l'opération groupée.
-            admins_vises = [c for c in r["a_modifier"] if c.est_admin]
-            if admins_vises and not admins_actifs().exclude(pk__in=[c.pk for c in r["a_modifier"]]).exists():
-                for c in admins_vises:
-                    r["a_modifier"].remove(c)
-                    r["refuses"].append((c, "Impossible : il ne resterait plus aucun administrateur actif."))
-        r["bloquant"] = bool(r["proteges"] or r["refuses"] or r["introuvables"])
-        return r
-
-    def post(self, request, *args, **kwargs):
-        action, ids, erreur = self.lire_selection()
-        if erreur:
-            messages.error(request, erreur)
-            return redirect(self.url_retour())
-        if not request.POST.get("confirmer"):
-            return self.render_to_response(self.get_context_data(
-                action=action, activer=self.ACTIONS[action], analyse=self.analyser(action, ids),
-                retour=request.POST.get("retour", ""), url_retour=self.url_retour()))
-        try:
-            with transaction.atomic():
-                verrouiller_admins()
-                analyse = self.analyser(action, ids)          # revérifié sous verrou, au moment de la confirmation
-                if analyse["bloquant"]:
-                    messages.error(request, "Aucun compte n'a été modifié : la sélection contient des comptes "
-                                            "protégés, introuvables ou interdits pour cette action.")
-                    return redirect(self.url_retour())
-                pks = [c.pk for c in analyse["a_modifier"]]
-                Utilisateur.objects.filter(pk__in=pks).update(is_active=self.ACTIONS[action])
-        except OperationalError:
-            messages.error(request, MSG_OPERATION_CONCURRENTE)
-            return redirect(self.url_retour())
-        verbe = "réactivé" if self.ACTIONS[action] else "désactivé"
-        n, deja = len(pks), len(analyse["deja"])
-        texte = f"{n} compte{'s' if n > 1 else ''} {verbe}{'s' if n > 1 else ''}."
-        if deja:
-            texte += f" {deja} déjà dans ce statut (inchangé{'s' if deja > 1 else ''})."
-        messages.success(request, texte)
-        return redirect(self.url_retour())
 
 
 class UtilisateurDeleteView(GestionCompteMixin, SuppressionMixin, DeleteView):

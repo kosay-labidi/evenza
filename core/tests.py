@@ -64,11 +64,14 @@ class MenuParRoleTests(Fixtures):
         self.assertEqual(cles, ["apercu", "evenements", "participants", "programmes", "prestataires", "ressources"])
 
     def test_participant_client_prestataire_ne_voient_que_la_vue_d_ensemble(self):
+        # « Mes billets » : billetterie du participant uniquement (ni client ni prestataire)
+        attendu = {"PARTICIPANT": ["billets", "profil"], "CLIENT": ["demandes", "profil"],
+                   "PRESTATAIRE": ["mes_reservations", "ma_fiche", "profil"]}   # « Mon profil » toujours en dernier
         for u in (self.part, self.client_, self.presta):
             r, cles = self.nav(u)
             self.assertEqual(cles, ["apercu"], u.role)
             perso = [m["cle"] for m in r.context["nav_espace"]["personnelle"]]
-            self.assertEqual(perso, ["billets", "profil"])
+            self.assertEqual(perso, attendu[u.role], u.role)
 
     def test_libelles_de_la_barre_laterale_du_dashboard(self):
         r, _ = self.nav(self.admin)
@@ -149,3 +152,122 @@ class SitePublicTests(TestCase):
             r = self.client.get(reverse(url))
             self.assertEqual(r.status_code, 200, url)
             self.assertNotContains(r, 'id="app-side"')
+
+
+# ======================================================================= vue d'ensemble selon le rôle
+class DashboardRolesTests(Fixtures):
+    """Chaque rôle a sa vue d'ensemble : ni le client ni le prestataire n'ont de compteurs de billets."""
+
+    def dashboard(self, user):
+        self.client.force_login(user)
+        r = self.client.get(reverse("core:dashboard"))
+        self.assertEqual(r.status_code, 200, user.role)
+        return r
+
+    def test_pas_de_billets_pour_client_et_prestataire(self):
+        for u in (self.client_, self.presta):
+            ctx = self.dashboard(u).context
+            for cle in ("mes_inscriptions", "nb_billets", "nb_attente", "nb_a_venir"):
+                self.assertNotIn(cle, ctx, f"{u.role} : {cle}")
+        for u in (self.part, self.orga, self.admin):
+            self.assertIn("nb_billets", self.dashboard(u).context, u.role)
+
+    def test_vue_client(self):
+        from decimal import Decimal
+        from evenements.models import DemandeEvenement
+        d = DemandeEvenement.objects.create(client=self.client_, titre="Gala d'entreprise", description="x",
+                                            date_souhaitee=timezone.localdate() + timedelta(days=40), nb_invites=50)
+        d.prendre_en_charge(self.orga)
+        d.proposer_devis(Decimal("8000"))
+        r = self.dashboard(self.client_)
+        self.assertEqual(list(r.context["devis_en_attente"]), [d])
+        self.assertEqual(r.context["nb_demandes_en_cours"], 1)
+        self.assertContains(r, "Répondre au devis")
+        self.assertContains(r, d.get_absolute_url())
+
+    def test_vue_prestataire(self):
+        from decimal import Decimal
+        from prestataires.models import Prestataire, Reservation, Service
+        service = Service.objects.create(nom="Sono", type="SON")
+        fiche = Prestataire.objects.create(nom="Son Pro", compte=self.presta)
+        fiche.services.add(service)
+        evt = Evenement.objects.filter(organisateur=self.orga).first()
+        Reservation.objects.create(evenement=evt, prestataire=fiche, service=service, montant=Decimal("100"))
+        ctx = self.dashboard(self.presta).context
+        self.assertEqual((ctx["nb_presta_demandees"], ctx["nb_presta_confirmees"]), (1, 0))
+        self.assertEqual(len(ctx["prochaines_prestations"]), 1)
+
+    def test_compteur_demandes_pour_l_agence(self):
+        from evenements.models import DemandeEvenement
+        DemandeEvenement.objects.create(client=self.client_, titre="Mariage", description="x",
+                                        date_souhaitee=timezone.localdate() + timedelta(days=40), nb_invites=50)
+        for u in (self.orga, self.admin):
+            self.assertEqual(self.dashboard(u).context["nb_demandes_a_traiter"], 1, u.role)
+
+
+class LienAdminDjangoTests(Fixtures):
+    """Le lien « Administration Django » suit peut_acceder_admin_django (is_staff), pas le rôle ADMIN."""
+
+    def test_lien_selon_is_staff(self):
+        url = reverse("admin:index")
+        self.client.force_login(self.admin)   # rôle ADMIN sans is_staff
+        self.assertNotContains(self.client.get(reverse("core:dashboard")), f'href="{url}"')
+        staff = Utilisateur.objects.create_user("tech", "tech@ex.tn", MDP, role="ORGANISATEUR", is_staff=True)
+        self.client.force_login(staff)
+        self.assertContains(self.client.get(reverse("core:dashboard")), f'href="{url}"')
+
+
+class PanneauPublicTests(Fixtures):
+    """Pages publiques : le panneau du compte (barre de navigation mobile) liste les pages personnelles
+    autorisées pour le rôle (nav_espace.personnelle), jamais un lien « Mes billets » en dur."""
+
+    def accueil(self, user):
+        self.client.force_login(user)
+        r = self.client.get(reverse("core:home"))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("nav_espace", r.context, user.role)   # disponible aussi hors de l'espace professionnel
+        return r
+
+    def test_pas_de_mes_billets_pour_client_et_prestataire(self):
+        r = self.accueil(self.client_)
+        self.assertNotContains(r, "Mes billets")
+        self.assertNotContains(r, reverse("participants:mes_inscriptions"))
+        self.assertContains(r, reverse("evenements:mes_demandes"))
+        r = self.accueil(self.presta)
+        self.assertNotContains(r, "Mes billets")
+        self.assertNotContains(r, reverse("participants:mes_inscriptions"))
+        self.assertContains(r, reverse("prestataires:mes_reservations"))
+
+    def test_mes_billets_pour_le_participant(self):
+        self.assertContains(self.accueil(self.part), reverse("participants:mes_inscriptions"))
+
+class BarreLateraleVerreTests(Fixtures):
+    """Tâche 9 : plus de bouton « Créer » dans la barre du haut ; animation d'entrée de la barre latérale
+    seulement à la première page après la connexion (drapeau de session « bienvenue »)."""
+    ENTREE = "app-side--entree"
+
+    @staticmethod
+    def barre_du_haut(r):
+        html = r.content.decode()
+        debut = html.index('<header class="app-top">')
+        return html[debut:html.index("</header>", debut)]
+
+    def test_barre_du_haut_sans_lien_de_creation(self):
+        creer = reverse("evenements:creer")
+        for u in (self.orga, self.admin):
+            r, _ = self.nav(u)
+            self.assertNotIn(creer, self.barre_du_haut(r), u.role)
+            self.assertNotIn("Créer", self.barre_du_haut(r), u.role)
+            self.assertContains(r, creer)          # l'action reste dans l'en-tête de la page (« Nouvel événement »)
+
+    def test_entree_seulement_a_la_premiere_page_apres_connexion(self):
+        r = self.client.post(reverse("utilisateurs:login"), {"username": "orga", "password": MDP}, follow=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, self.ENTREE, count=1)                        # page d'arrivée
+        self.assertNotContains(self.client.get(reverse("core:dashboard")), self.ENTREE)          # rechargement
+        self.assertNotContains(self.client.get(reverse("evenements:mes_evenements")), self.ENTREE)
+
+    def test_pas_d_entree_sans_connexion_recente(self):
+        r, _ = self.nav(self.orga)                                          # session ouverte sans connexion
+        self.assertNotContains(r, self.ENTREE)
+        self.assertContains(r, 'class="side-scroll"')                       # la liste défile, le pied reste fixe

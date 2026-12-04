@@ -2,7 +2,6 @@
 import io
 from datetime import timedelta
 
-from django.contrib.messages import get_messages
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
@@ -17,7 +16,6 @@ from .models import Utilisateur
 
 MDP = "Mdp-12345!"
 LISTE = reverse("utilisateurs:utilisateur_liste")
-GROUPE = reverse("utilisateurs:utilisateur_action_groupee")
 
 
 def modifier_url(u):
@@ -52,130 +50,90 @@ class Base(TestCase):
         self.assertEqual(r.status_code, 200)
         return [u.username for u in r.context["object_list"]]
 
-    def msgs(self, r):
-        return [str(m) for m in get_messages(r.wsgi_request)]
 
 
-# =============================================================== Amélioration 1 : KPI
-class KpiTests(Base):
-    def test_valeurs_reelles(self):
-        r = self.client.get(LISTE)
-        k = {c["cle"]: c["valeur"] for c in r.context["kpis"]}
-        tous = Utilisateur.objects.all()
-        self.assertEqual(k["total"], tous.count())
-        self.assertEqual(k["actifs"], tous.filter(is_active=True).count())
-        self.assertEqual(k["desactives"], 1)
-        self.assertEqual(k["jamais_connectes"], tous.filter(last_login__isnull=True).count())
-        self.assertEqual(k["nouveaux_mois"], tous.filter(date_joined__gte=timezone.localtime().replace(
-            day=1, hour=0, minute=0, second=0, microsecond=0)).count())
+# =============================================================== Liste simplifiée : trouver quelqu'un
+class ListeSimplifieeTests(Base):
+    def test_recherche_nom_identifiant_email_telephone(self):
+        self.assertEqual(self.noms(q="zitou"), ["part"])                         # nom
+        self.assertEqual(self.noms(q="Omar"), ["orga"])                          # prénom
+        self.assertEqual(self.noms(q="dormeur"), ["dormeur"])                    # identifiant
+        self.assertEqual(self.noms(q="cli@ex"), ["cli"])                         # e-mail
+        self.assertEqual(self.noms(q="22123"), ["orga"])                         # téléphone
 
-    def test_kpi_globaux_independants_des_filtres(self):
-        k = {c["cle"]: c["valeur"] for c in self.client.get(LISTE, {"q": "orga"}).context["kpis"]}
-        self.assertEqual(k["total"], Utilisateur.objects.count())
+    def test_onglet_role_filtre_et_effectifs(self):
+        r = self.client.get(LISTE, {"role": "PARTICIPANT"})
+        participants = set(Utilisateur.objects.filter(role="PARTICIPANT").values_list("username", flat=True))
+        self.assertEqual({u.username for u in r.context["object_list"]}, participants)
+        effectifs = {val: n for val, _, n in r.context["onglets_roles"]}
+        for role in Utilisateur.Role.values:
+            self.assertEqual(effectifs[role], Utilisateur.objects.filter(role=role).count(), role)
+        self.assertEqual(r.context["total_tous_roles"], Utilisateur.objects.count())
+        self.assertContains(r, 'aria-current="page">Participant')
+        # les effectifs suivent la recherche en cours
+        r = self.client.get(LISTE, {"q": "zitou", "role": "ADMIN"})
+        effectifs = {val: n for val, _, n in r.context["onglets_roles"]}
+        self.assertEqual((effectifs["PARTICIPANT"], effectifs["ADMIN"], r.context["total_tous_roles"]), (1, 0, 1))
+        self.assertContains(r, "role=PARTICIPANT")
+        self.assertContains(r, "q=zitou")
 
-    def test_carte_cliquable_et_carte_active(self):
-        r = self.client.get(LISTE)
-        carte = next(c for c in r.context["kpis"] if c["cle"] == "desactives")
-        r = self.client.get(LISTE + carte["url"])
-        self.assertEqual([u.username for u in r.context["object_list"]], ["dormeur"])
-        actives = [c["cle"] for c in r.context["kpis"] if c["actif"]]
-        self.assertEqual(actives, ["desactives"])
-        self.assertContains(r, 'data-kpi="desactives"')
-
-    def test_kpi_en_une_requete(self):
-        from .filtres import indicateurs
-        with self.assertNumQueries(1):
-            indicateurs(Utilisateur.objects.all())
-
-
-# =============================================================== Amélioration 2 : filtres, tri, pagination
-class FiltresTriTests(Base):
-    def test_recherche_par_telephone_prenom_nom(self):
-        self.assertEqual(self.noms(q="22123"), ["orga"])
-        self.assertEqual(self.noms(q="zitou"), ["part"])
-        self.assertEqual(self.noms(q="Omar"), ["orga"])
-
-    def test_filtres_combines(self):
-        self.assertEqual(self.noms(role="PARTICIPANT", statut="actif"), ["part", "root"])  # root : rôle par défaut
-        self.assertEqual(self.noms(role="PARTICIPANT", statut="inactif"), ["dormeur"])
-        hier = (timezone.localdate() - timedelta(days=1)).isoformat()
-        recents = self.noms(inscrit_du=hier, role="CLIENT")
-        self.assertEqual(recents, ["cli"])
-        self.assertNotIn("orga", self.noms(inscrit_du=hier))
-
-    def test_connexion_jamais_et_inactivite(self):
-        jamais = set(self.noms(connexion="jamais"))
-        self.assertIn("cli", jamais)
-        self.assertNotIn("orga", jamais)
-        self.assertEqual(set(self.noms(connexion="30")), {"orga", "dormeur"})   # vu il y a 45 j ; jamais vu depuis 200 j
-        self.assertEqual(set(self.noms(connexion="60")), {"dormeur"})
-        debut = (timezone.localdate() - timedelta(days=50)).isoformat()
-        fin = (timezone.localdate() - timedelta(days=40)).isoformat()
-        self.assertEqual(self.noms(connecte_du=debut, connecte_au=fin), ["orga"])
-
-    def test_dates_invalides_ignorees_avec_message(self):
-        r = self.client.get(LISTE, {"inscrit_du": "31/02/2026", "role": "ORGANISATEUR"})
+    def test_role_invalide_ignore(self):
+        r = self.client.get(LISTE, {"role": "PIRATE"})
         self.assertEqual(r.status_code, 200)
-        self.assertEqual([u.username for u in r.context["object_list"]], ["orga"])   # le reste s'applique
-        self.assertContains(r, "Filtre ignoré")
-        r = self.client.get(LISTE, {"inscrit_du": "2026-05-10", "inscrit_au": "2026-05-01"})
-        self.assertContains(r, "antérieure à la date de début")
+        self.assertEqual(r.context["role_actif"], "")
+        self.assertEqual(len(r.context["object_list"]), Utilisateur.objects.count())
 
-    def test_tri_liste_blanche_et_sens(self):
-        self.assertEqual(self.noms(tri="nom; DROP TABLE"), self.noms())             # valeur inconnue : tri par défaut
-        asc, desc = self.noms(tri="identifiant"), self.noms(tri="-identifiant")
-        self.assertEqual(asc, sorted(asc))
-        self.assertEqual(desc, list(reversed(asc)))
-        statut = self.noms(tri="-statut")
-        self.assertEqual(statut[0], "dormeur")
-        connexion = self.noms(tri="connexion")
-        self.assertEqual(connexion[:3], ["chef", "part", "orga"])               # plus récente d'abord (chef : force_login)
-        self.assertEqual(self.noms(tri="-connexion")[-3:], ["orga", "part", "chef"])
-        r = self.client.get(LISTE, {"tri": "nom"})
-        self.assertEqual(r.context["colonnes"]["nom"]["aria"], "ascending")
-        self.assertIn("tri=-nom", r.context["colonnes"]["nom"]["url"])
+    def test_chaque_ligne_contient_un_lien_vers_la_fiche(self):
+        r = self.client.get(LISTE)
+        self.assertContains(r, "data-u-ligne", count=Utilisateur.objects.count())
+        for u in Utilisateur.objects.all():
+            self.assertContains(r, f'href="{reverse("utilisateurs:utilisateur_detail", args=[u.pk])}"')
 
-    def test_par_page_et_pagination_conserve_les_filtres(self):
+    def test_plus_de_case_a_cocher_ni_bouton_d_action(self):
+        html = self.client.get(LISTE).content.decode()
+        self.assertNotIn('type="checkbox"', html)
+        for u in Utilisateur.objects.all():
+            for action in ("modifier", "desactiver", "reactiver", "supprimer"):
+                self.assertNotIn(reverse(f"utilisateurs:utilisateur_{action}", args=[u.pk]), html)
+        for retire in ("Chiffres globaux", "Trier par", "Filtres avancés", "Par page", "Cartes"):
+            self.assertNotIn(retire, html)
+
+    def test_interdite_aux_non_administrateurs(self):
+        for compte in (self.orga, self.part, self.client_, self.presta):
+            c = Client()
+            c.force_login(compte)
+            self.assertEqual(c.get(LISTE).status_code, 403, compte.role)
+
+    def test_url_des_actions_groupees_supprimee(self):
+        url = LISTE + "actions-groupees/"
+        self.assertEqual(self.client.post(url, {"action": "desactiver", "ids": [self.part.pk]}).status_code, 404)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertTrue(Utilisateur.objects.get(pk=self.part.pk).is_active)
+
+    def test_tri_par_nom_et_connexion_relative(self):
+        self.assertEqual(self.noms(), ["orga", "chef", "cli", "dormeur", "presta", "root", "part"])
+        r = self.client.get(LISTE)
+        connexion = {u.username: u.connexion for u in r.context["object_list"]}
+        self.assertEqual(connexion["chef"], "À l'instant")                       # force_login
+        self.assertEqual(connexion["orga"], "Il y a 45 j")
+        self.assertEqual(connexion["cli"], "Jamais connecté")
+        self.assertContains(r, "· vous")
+        from .views import connexion_relative
+        maintenant = timezone.now()
+        self.assertEqual(connexion_relative(maintenant - timedelta(hours=3, minutes=10), maintenant), "Il y a 3 h")
+        self.assertEqual(connexion_relative(maintenant - timedelta(minutes=20), maintenant), "Il y a 1 h")
+
+    def test_pagination_par_20_conserve_les_filtres(self):
         for i in range(25):
             Utilisateur.objects.create_user(f"p{i:02d}", f"p{i}@ex.tn", MDP, role="PARTICIPANT")
-        r = self.client.get(LISTE, {"role": "PARTICIPANT", "par_page": 10, "tri": "-identifiant"})
-        self.assertEqual(len(r.context["object_list"]), 10)
-        self.assertContains(r, "role=PARTICIPANT")
-        self.assertIn("par_page=10", r.context["filtres"])
-        self.assertIn("tri=-identifiant", r.context["filtres"])
-        self.assertEqual(len(self.client.get(LISTE, {"par_page": 50}).context["object_list"]), 32)
-        self.assertEqual(self.client.get(LISTE, {"par_page": 999}).context["par_page"], 20)
+        r = self.client.get(LISTE, {"role": "PARTICIPANT", "q": "p"})
+        self.assertEqual(len(r.context["object_list"]), 20)
+        self.assertContains(r, "?page=2&q=p&amp;role=PARTICIPANT")
 
-    def test_puces_supprimables_et_etat_vide(self):
-        r = self.client.get(LISTE, {"q": "zzz", "statut": "actif"})
-        puces = {p["libelle"]: p["url"] for p in r.context["puces"]}
-        self.assertEqual(set(puces), {"Recherche", "Statut"})
-        self.assertNotIn("q=", puces["Recherche"])
-        self.assertIn("statut=actif", puces["Recherche"])
-        self.assertContains(r, "Aucun utilisateur ne correspond")
-        self.assertContains(r, "Réinitialiser les filtres")
-
-
-# =============================================================== Amélioration 3 : tableau / cartes
-class VuesTests(Base):
-    def test_cartes_memes_donnees_et_memorisation(self):
-        tableau = self.noms(role="PARTICIPANT")
-        r = self.client.get(LISTE, {"role": "PARTICIPANT", "vue": "cartes"})
-        self.assertEqual([u.username for u in r.context["object_list"]], tableau)
-        self.assertContains(r, 'class="u-cartes"')
-        r = self.client.get(LISTE)                                              # mémorisé en session
-        self.assertEqual(r.context["vue"], "cartes")
-        self.assertEqual(self.client.get(LISTE, {"vue": "pirate"}).context["vue"], "cartes")
-        self.assertEqual(self.client.get(LISTE, {"vue": "tableau"}).context["vue"], "tableau")
-
-    def test_cartes_respectent_les_protections(self):
-        r = self.client.get(LISTE, {"vue": "cartes"})
-        html = r.content.decode()
-        for action in ("modifier", "desactiver", "supprimer"):
-            self.assertNotIn(reverse(f"utilisateurs:utilisateur_{action}", args=[self.root.pk]), html)
-        self.assertIn(modifier_url(self.part), html)
-        self.assertNotIn(f'value="{self.root.pk}" form="u-groupe"', html)        # pas de case pour un compte protégé
-        self.assertNotIn(f'value="{self.admin.pk}" form="u-groupe"', html)       # ni pour soi-même
+    def test_etat_vide_et_effacer_la_recherche(self):
+        r = self.client.get(LISTE, {"q": "zzz", "role": "CLIENT"})
+        self.assertContains(r, "Aucun utilisateur trouvé.")
+        self.assertContains(r, 'href="?role=CLIENT">Effacer la recherche')
 
 
 # =============================================================== Amélioration 4 : fiche
@@ -210,12 +168,16 @@ class FicheTests(Base):
         Prestataire.objects.create(nom="Son Pro", compte=self.presta, email="son@ex.tn")
         r = self.fiche(self.presta)
         self.assertEqual(str(r.context["activite"]["prestataire"]["fiche"]), "Son Pro")
-        self.assertContains(r, "Préparées, pas encore appliquées")
+        # règles prestataire désormais appliquées : espace dédié, plus de section « préparées »
+        self.assertContains(r, "Mes réservations")
+        self.assertNotContains(r, "Préparées, pas encore appliquées")
 
     def test_client_sans_fonctionnalite_fictive(self):
         r = self.fiche(self.client_)
-        self.assertContains(r, "Aucune donnée « client » propre")
-        self.assertContains(r, "fonctionnalité future, non disponible")
+        self.assertContains(r, "Demandes d'organisation")   # activité réelle du client (plus de texte fictif)
+        # l'espace client existe désormais (« Mes demandes ») : plus de mention de fonctionnalité future
+        self.assertContains(r, "Mes demandes")
+        self.assertNotContains(r, "fonctionnalité future, non disponible")
 
     def test_compte_protege(self):
         r = self.fiche(self.root)
@@ -316,90 +278,6 @@ class ChangementRoleTests(Base):
         self.assertEqual(c["donnees"]["Événements organisés"], 1)
         self.assertIn("dont 1 à venir", c["avertissements"][0])
         self.assertIn("Événements", c["comparaison"]["retires"])
-
-
-# =============================================================== Amélioration 7 : actions groupées
-class ActionsGroupeesTests(Base):
-    def poster(self, action, ids, confirmer=False, retour="role=PARTICIPANT&statut=actif", client=None):
-        d = {"action": action, "ids": [str(i) for i in ids], "retour": retour}
-        if confirmer:
-            d["confirmer"] = "1"
-        return (client or self.client).post(GROUPE, d)
-
-    def actifs(self, *comptes):
-        return [Utilisateur.objects.get(pk=c.pk).is_active for c in comptes]
-
-    def test_recapitulatif_sans_modification_puis_confirmation(self):
-        r = self.poster("desactiver", [self.part.pk, self.orga.pk, self.inactif.pk])
-        self.assertEqual(r.status_code, 200)
-        a = r.context["analyse"]
-        self.assertEqual((len(a["a_modifier"]), len(a["deja"]), a["bloquant"]), (2, 1, False))
-        self.assertEqual(self.actifs(self.part, self.orga), [True, True])        # rien de modifié
-        r = self.poster("desactiver", [self.part.pk, self.orga.pk, self.inactif.pk], confirmer=True)
-        self.assertRedirects(r, LISTE + "?role=PARTICIPANT&statut=actif", fetch_redirect_response=False)
-        self.assertEqual(self.actifs(self.part, self.orga), [False, False])
-        self.assertIn("2 comptes désactivés. 1 déjà dans ce statut (inchangé).", self.msgs(r))
-        r = self.poster("activer", [self.part.pk, self.orga.pk], confirmer=True)
-        self.assertEqual(self.actifs(self.part, self.orga), [True, True])
-
-    def test_tout_ou_rien_soi_meme_ou_compte_protege(self):
-        for ids in ([self.part.pk, self.admin.pk], [self.part.pk, self.root.pk]):
-            r = self.poster("desactiver", ids)
-            self.assertTrue(r.context["analyse"]["bloquant"])
-            self.assertNotContains(r, 'name="confirmer"')
-            r = self.poster("desactiver", ids, confirmer=True)                  # requête forgée
-            self.assertEqual(self.actifs(self.part), [True])
-            self.assertIn("Aucun compte n'a été modifié", " ".join(self.msgs(r)))
-
-    def test_dernier_administrateur_actif(self):
-        adj = Utilisateur.objects.create_user("adj", "adj@ex.tn", MDP, role="ADMIN")
-        # L'acteur reste admin : désactiver tous les AUTRES administrateurs est permis…
-        r = self.poster("desactiver", [adj.pk, self.part.pk])
-        self.assertFalse(r.context["analyse"]["bloquant"])
-        # … et la règle « au moins un admin actif après l'opération » reste vérifiée sur l'ensemble :
-        # si l'acteur n'est plus admin actif en base (changé entre-temps), retirer le dernier est refusé en bloc.
-        from django.test import RequestFactory
-        from .views import UtilisateurActionGroupeeView
-        Utilisateur.objects.filter(pk__in=[self.admin.pk, self.root.pk]).update(is_active=False)
-        vue = UtilisateurActionGroupeeView()
-        vue.request = RequestFactory().post(GROUPE)
-        vue.request.user = self.admin
-        analyse = vue.analyser("desactiver", [adj.pk])
-        self.assertTrue(analyse["bloquant"])
-        self.assertIn("plus aucun administrateur", analyse["refuses"][0][1])
-
-    def test_validation_des_identifiants(self):
-        r = self.poster("desactiver", ["abc"])
-        self.assertIn("Sélection invalide.", self.msgs(r))
-        r = self.poster("desactiver", [])
-        self.assertIn("Sélectionnez au moins un compte.", self.msgs(r))
-        r = self.poster("supprimer", [self.part.pk])
-        self.assertIn("Action inconnue.", self.msgs(r))
-        r = self.poster("desactiver", list(range(1, 60)))
-        self.assertTrue(any("Sélection trop grande" in m for m in self.msgs(r)))
-        r = self.poster("desactiver", [self.part.pk, 999999], confirmer=True)    # identifiant inexistant
-        self.assertEqual(self.actifs(self.part), [True])
-
-    def test_get_interdit_csrf_et_permissions(self):
-        self.assertEqual(self.client.get(GROUPE).status_code, 405)
-        c = Client(enforce_csrf_checks=True)
-        c.force_login(self.admin)
-        self.assertEqual(c.post(GROUPE, {"action": "desactiver", "ids": [self.part.pk], "confirmer": "1"}).status_code, 403)
-        c = Client()
-        c.force_login(self.orga)
-        self.assertEqual(self.poster("desactiver", [self.part.pk], confirmer=True, client=c).status_code, 403)
-        self.assertEqual(self.actifs(self.part), [True])
-
-    def test_retour_ne_peut_pas_sortir_de_la_liste(self):
-        r = self.poster("activer", [self.inactif.pk], confirmer=True, retour="//evil.example/?x=1")
-        self.assertTrue(r["Location"].startswith(LISTE + "?"))
-
-    def test_revérifie_au_moment_de_la_confirmation(self):
-        r = self.poster("desactiver", [self.part.pk])
-        self.assertFalse(r.context["analyse"]["bloquant"])
-        Utilisateur.objects.filter(pk=self.part.pk).update(is_staff=True)        # devient compte technique entre-temps
-        self.poster("desactiver", [self.part.pk], confirmer=True)
-        self.assertEqual(self.actifs(self.part), [True])
 
 
 # =============================================================== Photo : contrôles renforcés
