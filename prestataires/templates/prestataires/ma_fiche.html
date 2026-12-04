@@ -1,7 +1,8 @@
-{% extends "detail_base.html" %}{% block title %}Ma fiche{% endblock %}
+{% extends "detail_base.html" %}{% load static %}{% block title %}Ma fiche{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'css/prestataire-espace.css' %}?v=1">{% endblock %}
 {% block eyebrow %}Espace prestataire{% endblock %}
 {% block heading %}{% if fiche %}{{ fiche.nom }}{% else %}Ma fiche{% endif %}{% endblock %}
-{% block intro_wrap %}{% if fiche %}<p>La fiche que voient les organisateurs de l'agence.</p>{% endif %}{% endblock %}
+{% block intro_wrap %}{% if fiche %}<p>La fiche que voient les organisateurs de l'agence.</p>{% include "prestataires/_espace_nav.html" with onglet="fiche" %}{% endif %}{% endblock %}
 {% block page_actions %}{% if fiche %}<a class="btn primary" href="{% url 'prestataires:ma_fiche_modifier' %}">Modifier ma fiche</a>
 <a class="btn ghost" href="{% url 'prestataires:mes_reservations' %}">Mes réservations</a>{% elif peut_creer %}<a class="btn primary" href="{% url 'prestataires:ma_fiche_creer' %}">Créer ma fiche</a>{% endif %}{% endblock %}
 {% block detail %}

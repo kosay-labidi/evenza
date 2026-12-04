@@ -15,6 +15,7 @@
     <b class="pr-kmontant">{{ r.montant|floatformat:"2g" }} DT</b>
     <span class="pr-badge {{ r.statut|lower }}">{{ r.get_statut_display }}</span>
   </div>
+  {% include "prestataires/_evaluer_lien.html" %}
   {% if r.peut_confirmer or r.peut_annuler %}<div class="pr-kboutons">
     {% if r.peut_confirmer %}<form method="post" action="{% url 'prestataires:reservation_statut' r.pk 'CONFIRMEE' %}" data-pr-statut="CONFIRMEE">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
       <button class="pr-kbtn ok" type="submit" aria-label="Confirmer la réservation de {{ r.prestataire }}"><span aria-hidden="true">✓</span> Confirmer</button></form>{% endif %}

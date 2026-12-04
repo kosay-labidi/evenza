@@ -1,9 +1,13 @@
+from datetime import timedelta
+from decimal import Decimal
+
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.messages.views import SuccessMessageMixin
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Case, Count, IntegerField, Q, Sum, Value, When
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -18,9 +22,11 @@ from core.permissions import (est_administrateur, est_prestataire, evenements_ge
                               peut_renvoyer_invitation, peut_traiter_reservation, reservations_prestataire)
 from evenements.models import Evenement
 
-from .forms import (FichePrestataireForm, InvitationPrestataireForm, PrestataireForm, RefusPrestataireForm,
-                    ReservationForm)
-from .models import Prestataire, Reservation, Service, desactiver_comptes, image_prestataires
+from . import espace
+from .forms import (AvisForm, FichePrestataireForm, InvitationPrestataireForm, OffreForm, PrestataireForm,
+                    RefusPrestataireForm, ReservationForm, TarifForm)
+from .models import (SERVICES_MAX, Avis, Prestataire, PrestataireService, Reservation, Service, Tarif,
+                     desactiver_comptes, image_prestataires)
 
 
 def _event_return_url(request, evenement):
@@ -83,9 +89,10 @@ class PrestataireListView(OrganisateurRequiredMixin, ListView):
         if service:
             # Sous-requête : évite les doublons de lignes dus à la jointure sur les services.
             qs = qs.filter(pk__in=Prestataire.objects.filter(services__type=service).values("pk"))
-        return (qs.annotate(nb_reservations=Count("reservations", distinct=True),
-                            nb_en_cours=Count("reservations", filter=Q(reservations__statut__in=EN_COURS),
-                                              distinct=True))
+        return (espace.avec_stats_avis(
+                    qs.annotate(nb_reservations=Count("reservations", distinct=True),
+                                nb_en_cours=Count("reservations", filter=Q(reservations__statut__in=EN_COURS),
+                                                  distinct=True)))
                 .prefetch_related("services").order_by("nom"))
 
     def get_context_data(self, **kwargs):
@@ -113,7 +120,7 @@ class PrestataireDetailView(OrganisateurRequiredMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         # L'admin voit toutes les réservations du prestataire ; l'organisateur, celles de ses événements.
-        resas = (self.object.reservations.select_related("evenement", "service")
+        resas = (self.object.reservations.select_related("evenement", "service", "avis")
                  .filter(evenement__in=evenements_geres(self.request.user))
                  .order_by("-evenement__date_debut", "-date_demande"))
         total = resas.filter(statut=Reservation.Statut.CONFIRMEE).aggregate(t=Sum("montant"))["t"] or 0
@@ -121,8 +128,11 @@ class PrestataireDetailView(OrganisateurRequiredMixin, DetailView):
         nb_confirmees = resas.filter(statut=Reservation.Statut.CONFIRMEE).count()
         taux = round(100 * nb_confirmees / nb) if nb else 0
         u = self.request.user
+        avis = (Avis.objects.filter(reservation__prestataire=self.object)
+                .select_related("reservation__evenement", "reservation__evenement__organisateur"))
+        kwargs.update(espace.calendrier_organisateur(self.object, self.request.GET.get("mois")))
         return super().get_context_data(reservations=resas, total_confirme=total, nb_confirmees=nb_confirmees,
-                                        taux_confirmation=taux,
+                                        taux_confirmation=taux, avis_liste=avis,
                                         peut_inviter=peut_inviter_prestataire(u, self.object),
                                         peut_renvoyer=peut_renvoyer_invitation(u, self.object),
                                         invitation_en_attente=invitation_en_attente(self.object), **kwargs)
@@ -298,17 +308,38 @@ class ReservationCreateView(ReservationOrganisateurMixin, CreateView):
     form_class = ReservationForm
 
     def get_evenement(self):
-        return get_object_or_404(Evenement, pk=self.kwargs["evenement_pk"])
-
-    def get_context_data(self, **kwargs):
-        return super().get_context_data(evenement=self.get_evenement(), **kwargs)
+        if not hasattr(self, "_evenement"):
+            self._evenement = get_object_or_404(Evenement, pk=self.kwargs["evenement_pk"])
+        return self._evenement
 
     def get_initial(self):
+        """Prestataire (et service) passés dans l'URL ; montant pré-rempli avec Tarif.prix_pour()."""
         initial = super().get_initial()
         pk = self.request.GET.get("prestataire", "")
         if pk.isdigit():
             initial["prestataire"] = pk
+            offres = PrestataireService.objects.filter(prestataire_id=pk, actif=True)
+            svc = self.request.GET.get("service", "")
+            if svc.isdigit():
+                offre = offres.filter(service_id=svc).first()
+            else:
+                offre = offres.first() if offres.count() == 1 else None
+            if offre:
+                initial["service"] = offre.service_id
+                prix = espace.prix_evenement(offre, self.get_evenement())
+                if prix is not None:
+                    initial["montant"] = prix
         return initial
+
+    def get_form_kwargs(self):
+        """L'événement est connu AVANT la validation : Reservation.clean() vérifie les disponibilités."""
+        kwargs = super().get_form_kwargs()
+        kwargs["instance"] = Reservation(evenement=self.get_evenement(), statut=Reservation.Statut.DEMANDEE)
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        evt = self.get_evenement()
+        return super().get_context_data(evenement=evt, tarifs_evenement=espace.tarifs_pour_evenement(evt), **kwargs)
 
     def form_valid(self, form):
         form.instance.evenement = self.get_evenement()
@@ -331,7 +362,7 @@ class ReservationsEvenementView(ProprietaireEvenementMixin, ListView):
         return self._evenement
 
     def get_queryset(self):
-        return (self.get_evenement().reservations.select_related("prestataire", "service")
+        return (self.get_evenement().reservations.select_related("prestataire", "service", "evenement", "avis")
                 .prefetch_related("prestataire__services"))
 
     def get_context_data(self, **kwargs):
@@ -523,3 +554,258 @@ class PrestataireValidationView(AdminRequiredMixin, View):
         p.refuser(request.user, form.cleaned_data["motif"])
         messages.success(request, f"« {p} » est refusé. L'organisateur verra le motif sur sa fiche.")
         return redirect(retour)
+
+
+
+# =====================================================================================================
+#  Espace du prestataire : Mes services, Mes tarifs, Mes disponibilités
+# =====================================================================================================
+def _ajax(request):
+    return request.headers.get("x-requested-with") == "XMLHttpRequest" or \
+        "application/json" in request.headers.get("accept", "")
+
+
+class EspacePrestataireMixin(PrestataireRequiredMixin):
+    """Pages « Mon espace » : le prestataire connecté, sur SA fiche (jamais d'identifiant de fiche dans l'URL).
+    Participant, client, organisateur → 403 (PrestataireRequiredMixin). Sans fiche → « Ma fiche »."""
+    onglet = ""
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and self.test_func():
+            self.fiche = fiche_prestataire(request.user)
+            if self.fiche is None:
+                messages.info(request, "Votre espace s'ouvre dès que votre fiche prestataire existe.")
+                return redirect("prestataires:ma_fiche")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(fiche=self.fiche, onglet=self.onglet, **kwargs)
+
+
+class MesServicesView(EspacePrestataireMixin, TemplateView):
+    """Mes services : ajouter (3 au maximum, pas deux fois le même), modifier la description,
+    activer / désactiver (interrupteur, AJAX), supprimer s'il n'y a aucune réservation à venir."""
+    template_name = "prestataires/espace_services.html"
+    onglet = "services"
+    MSG_REVALIDATION = (" Un nouveau service doit être vérifié par l'agence : votre fiche repasse en validation "
+                        "et n'est plus réservable d'ici là.")
+
+    def offres(self):
+        return self.fiche.offres.select_related("service", "tarif")
+
+    def get_context_data(self, form_ajout=None, **kwargs):
+        offres = list(self.offres())
+        for o in offres:
+            o.nb_futures = o.reservations_futures().count()
+        complet = len(offres) >= SERVICES_MAX
+        if form_ajout is None and not complet:
+            form_ajout = OffreForm(prestataire=self.fiche)
+        return super().get_context_data(offres=offres, form_ajout=form_ajout, complet=complet,
+                                        services_max=SERVICES_MAX, places=range(SERVICES_MAX - len(offres)),
+                                        **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        action = request.POST.get("action", "")
+        if action == "ajouter":
+            return self.ajouter()
+        offre = get_object_or_404(self.fiche.offres.select_related("service"), pk=request.POST.get("offre") or 0)
+        if action == "basculer":
+            return self.basculer(offre)
+        if action == "modifier":
+            form = OffreForm(request.POST, instance=offre, prestataire=self.fiche)
+            if form.is_valid():
+                form.save()
+                messages.success(request, f"« {offre.service.nom} » : description enregistrée.")
+            else:
+                messages.error(request, " ".join(e for errs in form.errors.values() for e in errs))
+        elif action == "supprimer":
+            self.supprimer(offre)
+        return redirect("prestataires:espace_services")
+
+    def ajouter(self):
+        form = OffreForm(self.request.POST, prestataire=self.fiche)
+        if not form.is_valid():
+            return self.render_to_response(self.get_context_data(form_ajout=form, ouvrir_ajout=True))
+        form.save()
+        message = f"« {form.instance.service.nom} » est ajouté à vos services."
+        fiche = self.fiche
+        if fiche.est_approuve or fiche.est_refuse:
+            fiche.statut_validation = Prestataire.Validation.EN_ATTENTE
+            fiche.valide_par, fiche.date_validation, fiche.motif_refus = None, None, ""
+            fiche.save(update_fields=["statut_validation", "valide_par", "date_validation", "motif_refus"])
+            message += self.MSG_REVALIDATION
+        messages.success(self.request, message)
+        return redirect("prestataires:espace_services")
+
+    def basculer(self, offre):
+        valeur = self.request.POST.get("actif")
+        offre.actif = (valeur == "1") if valeur in ("0", "1") else not offre.actif
+        offre.save(update_fields=["actif"])
+        texte = (f"« {offre.service.nom} » est actif : les organisateurs peuvent le réserver." if offre.actif else
+                 f"« {offre.service.nom} » est désactivé : il n'est plus proposé (les réservations en cours restent).")
+        if _ajax(self.request):
+            return JsonResponse({"ok": True, "actif": offre.actif, "message": texte})
+        messages.success(self.request, texte)
+        return redirect("prestataires:espace_services")
+
+    def supprimer(self, offre):
+        if not offre.peut_etre_supprime:
+            messages.error(self.request, f"« {offre.service.nom} » a une réservation à venir : il ne peut pas être "
+                                         "supprimé. Désactivez-le à la place.")
+        elif self.fiche.offres.count() <= 1:
+            messages.error(self.request, "Gardez au moins un service : désactivez-le plutôt que de le supprimer.")
+        else:
+            nom = offre.service.nom
+            offre.delete()
+            messages.success(self.request, f"« {nom} » est retiré de vos services.")
+
+
+class MesTarifsView(EspacePrestataireMixin, TemplateView):
+    """Mes tarifs : un tarif par service (prix de base, unité, majoration du vendredi et du samedi).
+    Chaque changement de prix est historisé ; les réservations déjà enregistrées gardent leur montant."""
+    template_name = "prestataires/espace_tarifs.html"
+    onglet = "tarifs"
+
+    def get_offre(self):
+        offres = self.fiche.offres.select_related("service")
+        pk = self.request.POST.get("offre") or self.request.GET.get("service") or ""
+        return (offres.filter(pk=pk).first() if str(pk).isdigit() else None) or offres.first()
+
+    def get_context_data(self, form=None, **kwargs):
+        offre = self.get_offre()
+        ctx = {"offres": self.fiche.offres.select_related("service", "tarif"), "offre": offre}
+        if offre is not None:
+            tarif = offre.tarif_existant
+            form = form or TarifForm(instance=tarif or Tarif(prestataire_service=offre))
+            premier = espace.lire_mois(self.request.GET.get("mois"))
+            precedent, suivant = espace.mois_voisins(premier)
+            prix = form["prix_base"].value() if form.is_bound else (tarif.prix_base if tarif else None)
+            maj = form["majoration_weekend"].value() if form.is_bound else (tarif.majoration_weekend if tarif else 0)
+            try:
+                prix_dec = Decimal(str(prix)) if prix not in (None, "") else Decimal(0)
+                maj_int = max(0, min(50, int(maj or 0)))
+            except (ArithmeticError, ValueError):
+                prix_dec, maj_int = Decimal(0), 0
+            ctx.update(form=form, tarif=tarif, mois=premier, mois_nom=espace.nom_mois(premier),
+                       mois_precedent=precedent, mois_suivant=suivant, jours_noms=espace.JOURS_COURTS,
+                       semaines=espace.calendrier_prix(tarif, premier, prix_dec, maj_int),
+                       historique=list(reversed(tarif.historique.all()[:8])) if tarif else [],
+                       prix_apercu=prix_dec, majoration_apercu=maj_int)
+        return super().get_context_data(**ctx, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        offre = self.get_offre()
+        if offre is None:
+            return redirect("prestataires:espace_services")
+        tarif = offre.tarif_existant
+        form = TarifForm(request.POST, instance=tarif or Tarif(prestataire_service=offre))
+        if not form.is_valid():
+            return self.render_to_response(self.get_context_data(form=form))
+        form.save()
+        messages.success(request, f"Tarif de « {offre.service.nom} » enregistré. Les réservations déjà "
+                                  "enregistrées gardent leur montant.")
+        return redirect(f"{reverse('prestataires:espace_tarifs')}?service={offre.pk}")
+
+
+class MesDisponibilitesView(EspacePrestataireMixin, TemplateView):
+    """Mes créneaux : planning d'une semaine (matin / après-midi / soir). POST « copier » : la semaine sur le mois."""
+    template_name = "prestataires/espace_disponibilites.html"
+    onglet = "disponibilites"
+
+    def get_context_data(self, **kwargs):
+        lundi = espace.lire_lundi(self.request.GET.get("semaine"))
+        dimanche = lundi + timedelta(days=6)
+        return super().get_context_data(
+            planning=espace.planning_semaine(self.fiche, lundi), lundi=lundi, dimanche=dimanche,
+            semaine_precedente=lundi - timedelta(days=7), semaine_suivante=lundi + timedelta(days=7),
+            cette_semaine=espace.lire_lundi(""), mois_nom=espace.nom_mois(lundi), **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        lundi = espace.lire_lundi(request.POST.get("semaine"))
+        if request.POST.get("action") == "copier":
+            with transaction.atomic():
+                nb_jours, ignores = espace.copier_semaine_sur_mois(self.fiche, lundi)
+            texte = f"Semaine copiée : {nb_jours} jour{'s' if nb_jours > 1 else ''} de {espace.nom_mois(lundi)} mis à jour."
+            if ignores:
+                texte += f" {ignores} créneau{'x' if ignores > 1 else ''} réservé{'s' if ignores > 1 else ''} laissé{'s' if ignores > 1 else ''} tel{'s' if ignores > 1 else ''} quel{'s' if ignores > 1 else ''}."
+            messages.success(request, texte)
+        return redirect(f"{reverse('prestataires:espace_disponibilites')}?semaine={lundi.isoformat()}")
+
+
+class BasculerCreneauView(EspacePrestataireMixin, View):
+    """POST (AJAX + CSRF) : ouvrir / fermer un ou plusieurs créneaux. Sans JavaScript : redirection et message."""
+    http_method_names = ["post"]
+
+    def post(self, request, *args, **kwargs):
+        cles = request.POST.getlist("cases") or request.POST.getlist("case")
+        fermer = (request.POST.get("etat") or request.GET.get("etat")) == "ferme"
+        with transaction.atomic():
+            modifies, refuses = espace.basculer_creneaux(self.fiche, cles, fermer, request.POST.get("motif", ""))
+        if _ajax(request):
+            return JsonResponse({"ok": bool(modifies), "modifies": modifies, "refuses": refuses})
+        for r in refuses[:3]:
+            messages.error(request, r["raison"])
+        if modifies:
+            messages.success(request, f"{len(modifies)} créneau{'x' if len(modifies) > 1 else ''} "
+                                      f"{'fermé' if fermer else 'ouvert'}{'s' if len(modifies) > 1 else ''}.")
+        semaine = espace.lire_lundi(request.POST.get("semaine"))
+        return redirect(f"{reverse('prestataires:espace_disponibilites')}?semaine={semaine.isoformat()}")
+
+
+# =====================================================================================================
+#  Évaluer un prestataire (organisateur de l'événement, réservation confirmée, après la fin de l'événement)
+# =====================================================================================================
+def peut_evaluer(user, reservation):
+    """Seul l'organisateur de l'événement évalue (pas l'admin ni un autre organisateur)."""
+    return peut_organiser(user) and reservation.evenement.organisateur_id == user.id
+
+
+class EvaluerPrestataireView(LoginRequiredMixin, UserPassesTestMixin, FormView):
+    """« La lettre » : trois critères (1 à 5), un commentaire, « Sceller mon avis ». Un avis scellé est définitif."""
+    template_name = "prestataires/evaluer.html"
+    form_class = AvisForm
+
+    def get_reservation(self):
+        if not hasattr(self, "_reservation"):
+            self._reservation = get_object_or_404(
+                Reservation.objects.select_related("evenement", "prestataire", "service"), pk=self.kwargs["pk"])
+        return self._reservation
+
+    def test_func(self):
+        return peut_evaluer(self.request.user, self.get_reservation())
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), "reservation": self.get_reservation()}
+
+    def retour(self):
+        return _next_sur(self.request) or reverse("prestataires:reservations_evenement",
+                                                  args=[self.get_reservation().evenement_id])
+
+    def get_context_data(self, **kwargs):
+        r = self.get_reservation()
+        return super().get_context_data(reservation=r, avis=r.avis_existant, ouvert=r.peut_etre_evaluee,
+                                        scelle=self.request.GET.get("scelle") == "1", retour=self.retour(),
+                                        criteres=[("note_qualite", "Qualité"), ("note_ponctualite", "Ponctualité"),
+                                                  ("note_elegance", "Élégance")], **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        r = self.get_reservation()
+        if not r.peut_etre_evaluee:
+            if r.avis_existant:
+                messages.error(request, "Cette réservation a déjà été évaluée : un avis scellé ne se modifie plus.")
+            elif r.statut != Reservation.Statut.CONFIRMEE:
+                messages.error(request, "Seule une réservation confirmée peut être évaluée.")
+            else:
+                messages.error(request, "L'évaluation sera possible après la fin de l'événement.")
+            return redirect(request.path)
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        try:
+            with transaction.atomic():
+                form.save()
+        except IntegrityError:                     # deux envois simultanés
+            messages.error(self.request, "Cette réservation a déjà été évaluée.")
+            return redirect(self.request.path)
+        messages.success(self.request, f"Votre avis sur « {self.get_reservation().prestataire} » est scellé.")
+        return redirect(f"{self.request.path}?scelle=1")

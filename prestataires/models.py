@@ -1,7 +1,10 @@
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from datetime import datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
+
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.templatetags.static import static
 from django.urls import reverse
@@ -92,7 +95,7 @@ class Prestataire(models.Model):
     nom = models.CharField(max_length=120)
     telephone = models.CharField(max_length=20, blank=True)
     email = models.EmailField(blank=True)
-    services = models.ManyToManyField(Service, related_name="prestataires")
+    services = models.ManyToManyField(Service, related_name="prestataires", through="PrestataireService")
     photo = models.ImageField("photo ou logo", upload_to="prestataires/", blank=True)
 
     # ---- Validation par l'administrateur ----
@@ -168,6 +171,46 @@ class Prestataire(models.Model):
         mots = [m for m in self.nom.split() if m[:1].isalnum()]
         return "".join(m[0] for m in mots[:2]).upper() or "?"
 
+    # ---- Évaluations (Avis des organisateurs) ----
+    # Les listes annotent « avis_moyenne » et « avis_nb » (une seule requête) ; sinon, calcul à la demande.
+    def _stats_avis(self):
+        if "avis_nb" in self.__dict__:
+            return self.__dict__.get("avis_moyenne"), self.__dict__["avis_nb"]
+        if not hasattr(self, "_cache_avis"):
+            notes = [a.note_moyenne for a in Avis.objects.filter(reservation__prestataire=self)]
+            self._cache_avis = ((sum(notes) / len(notes)) if notes else None, len(notes))
+        return self._cache_avis
+
+    @property
+    def note_moyenne(self):
+        """Moyenne des avis (sur 5, arrondie à 0,1), ou None sans avis."""
+        moyenne = self._stats_avis()[0]
+        return round(moyenne, 1) if moyenne is not None else None
+
+    @property
+    def nb_avis(self):
+        return self._stats_avis()[1]
+
+    # ---- Disponibilités ----
+    def creneaux_reserves(self, debut, fin, exclure_reservation=None):
+        """{(date, créneau): titre de l'événement} des réservations CONFIRMÉES entre deux dates (incluses)."""
+        resas = (self.reservations.filter(statut=Reservation.Statut.CONFIRMEE)
+                 .filter(evenement__date_debut__date__lte=fin, evenement__date_fin__date__gte=debut)
+                 .select_related("evenement"))
+        if exclure_reservation is not None and exclure_reservation.pk:
+            resas = resas.exclude(pk=exclure_reservation.pk)
+        occupes = {}
+        for r in resas:
+            for cle in creneaux_occupes(r.evenement.date_debut, r.evenement.date_fin):
+                if debut <= cle[0] <= fin:
+                    occupes.setdefault(cle, r.evenement.titre)
+        return occupes
+
+    def creneaux_fermes(self, debut, fin):
+        """{(date, créneau): motif} des indisponibilités déclarées entre deux dates (incluses)."""
+        return {(i.date, i.creneau): i.motif
+                for i in self.indisponibilites.filter(date__gte=debut, date__lte=fin)}
+
 
 class Reservation(models.Model):
     """Association Événement–Prestataire, porteuse d'attributs (montant, statut)."""
@@ -211,11 +254,56 @@ class Reservation(models.Model):
         if self.prestataire_id and not self.prestataire.est_approuve and self._prestataire_change():
             erreurs["prestataire"] = (f"« {self.prestataire} » n'est pas approuvé par l'administrateur : "
                                       "il ne peut pas être réservé.")
-        if self.prestataire_id and self.service_id and \
-                not self.prestataire.services.filter(pk=self.service_id).exists():
-            erreurs["service"] = f"{self.prestataire} ne propose pas le service « {self.service} »."
+        if self.prestataire_id and self.service_id:
+            offre = PrestataireService.objects.filter(prestataire_id=self.prestataire_id,
+                                                      service_id=self.service_id).first()
+            if offre is None:
+                erreurs["service"] = f"{self.prestataire} ne propose pas le service « {self.service} »."
+            elif not offre.actif and self._state.adding:
+                erreurs["service"] = f"{self.prestataire} a désactivé le service « {self.service} » pour le moment."
+        if not erreurs and self._doit_verifier_disponibilite():
+            conflit = self.conflit_disponibilite()
+            if conflit:
+                erreurs["prestataire"] = conflit
         if erreurs:
             raise ValidationError(erreurs)
+
+    def _doit_verifier_disponibilite(self):
+        """Nouvelle réservation, ou changement de prestataire / d'événement d'une réservation non annulée."""
+        if self.statut == self.Statut.ANNULEE or not (self.prestataire_id and self.evenement_id):
+            return False
+        if self._state.adding:
+            return True
+        ancien = Reservation.objects.filter(pk=self.pk).values("prestataire_id", "evenement_id", "statut").first()
+        return ancien is None or ancien["prestataire_id"] != self.prestataire_id \
+            or ancien["evenement_id"] != self.evenement_id or ancien["statut"] != self.statut
+
+    def conflit_disponibilite(self):
+        """Message d'erreur si le prestataire est indisponible ou déjà réservé (CONFIRMÉE, autre événement)
+        sur l'un des créneaux de l'événement ; sinon chaîne vide."""
+        evt = self.evenement
+        cles = creneaux_occupes(evt.date_debut, evt.date_fin)
+        if not cles:
+            return ""
+        debut, fin = min(c[0] for c in cles), max(c[0] for c in cles)
+        fermes = self.prestataire.creneaux_fermes(debut, fin)
+        for cle in sorted(cles):
+            if cle in fermes:
+                return (f"{self.prestataire} est indisponible le {cle[0]:%d/%m/%Y} "
+                        f"({Indisponibilite.Creneau(cle[1]).label.lower()}).")
+        autres = (self.prestataire.reservations.filter(statut=self.Statut.CONFIRMEE)
+                  .exclude(evenement_id=self.evenement_id)
+                  .filter(evenement__date_debut__date__lte=fin, evenement__date_fin__date__gte=debut)
+                  .select_related("evenement"))
+        if self.pk:
+            autres = autres.exclude(pk=self.pk)
+        for r in autres:
+            communs = cles & creneaux_occupes(r.evenement.date_debut, r.evenement.date_fin)
+            if communs:
+                jour = min(communs)[0]
+                return (f"{self.prestataire} est déjà réservé le {jour:%d/%m/%Y} "
+                        f"(événement « {r.evenement.titre} »).")
+        return ""
 
     def _prestataire_change(self):
         if self._state.adding:
@@ -241,5 +329,257 @@ class Reservation(models.Model):
             libelle = dict(self.Statut.choices).get(statut, statut)
             raise ValidationError(f"Impossible de passer une réservation « {self.get_statut_display()} » "
                                   f"au statut « {libelle} ».")
+        if statut == self.Statut.CONFIRMEE:
+            conflit = self.conflit_disponibilite()
+            if conflit:
+                raise ValidationError(f"Confirmation impossible : {conflit}")
         self.statut = statut
         self.save(update_fields=["statut"])
+
+    # ---- Évaluation (Avis) ----
+    @property
+    def avis_existant(self):
+        try:
+            return self.avis
+        except Avis.DoesNotExist:
+            return None
+
+    @property
+    def evenement_termine(self):
+        return self.evenement.date_fin <= timezone.now()
+
+    @property
+    def peut_etre_evaluee(self):
+        """CONFIRMÉE, événement terminé, pas encore d'avis (le droit de l'utilisateur est vérifié à part)."""
+        return self.statut == self.Statut.CONFIRMEE and self.evenement_termine and self.avis_existant is None
+
+
+# =====================================================================================================
+#  Espace du prestataire : services (actif / inactif), tarifs, disponibilités ; évaluation par l'organisateur
+# =====================================================================================================
+SERVICES_MAX = 3
+JOURS_MAJORES = (4, 5)   # vendredi, samedi (date.weekday())
+
+
+class PrestataireService(models.Model):
+    """Relation Prestataire–Service, porteuse d'attributs (actif, description courte).
+
+    Réutilise la table de l'ancienne relation automatique : les services déjà enregistrés sont conservés.
+    """
+    prestataire = models.ForeignKey(Prestataire, on_delete=models.CASCADE, related_name="offres")
+    service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="offres")
+    actif = models.BooleanField(default=True)
+    description = models.CharField("description courte", max_length=160, blank=True)
+
+    class Meta:
+        db_table = "prestataires_prestataire_services"
+        unique_together = ("prestataire", "service")
+        ordering = ["service__type", "service__nom"]
+        verbose_name = "service du prestataire"
+        verbose_name_plural = "services du prestataire"
+
+    def __str__(self):
+        return f"{self.prestataire} · {self.service.nom}"
+
+    def clean(self):
+        if not (self.prestataire_id and self.service_id):
+            return
+        autres = PrestataireService.objects.filter(prestataire_id=self.prestataire_id).exclude(pk=self.pk)
+        if autres.filter(service_id=self.service_id).exists():
+            raise ValidationError({"service": "Vous proposez déjà ce service."})
+        if self._state.adding and autres.count() >= SERVICES_MAX:
+            raise ValidationError(f"{SERVICES_MAX} services maximum : désactivez ou supprimez-en un d'abord.")
+
+    def reservations_futures(self):
+        """Réservations DEMANDÉE ou CONFIRMÉE de ce service pour un événement qui n'est pas encore terminé."""
+        return Reservation.objects.filter(
+            prestataire_id=self.prestataire_id, service_id=self.service_id,
+            statut__in=(Reservation.Statut.DEMANDEE, Reservation.Statut.CONFIRMEE),
+            evenement__date_fin__gte=timezone.now())
+
+    @property
+    def peut_etre_supprime(self):
+        return not self.reservations_futures().exists()
+
+    @property
+    def tarif_existant(self):
+        try:
+            return self.tarif
+        except Tarif.DoesNotExist:
+            return None
+
+
+class Tarif(models.Model):
+    """Tarif d'un service du prestataire. Un changement de prix est historisé (HistoriqueTarif) ;
+    il ne modifie jamais le montant d'une réservation déjà enregistrée."""
+
+    class Unite(models.TextChoices):
+        FORFAIT = "FORFAIT", "Forfait"
+        PAR_PERSONNE = "PAR_PERSONNE", "Par personne"
+        PAR_HEURE = "PAR_HEURE", "Par heure"
+
+    prestataire_service = models.OneToOneField(PrestataireService, on_delete=models.CASCADE, related_name="tarif",
+                                               verbose_name="service")
+    prix_base = models.DecimalField("prix de base", max_digits=10, decimal_places=2,
+                                    validators=[MinValueValidator(Decimal("0.01"))])
+    unite = models.CharField("unité", max_length=12, choices=Unite.choices, default=Unite.FORFAIT)
+    majoration_weekend = models.PositiveSmallIntegerField(
+        "majoration week-end (%)", default=0, validators=[MinValueValidator(0), MaxValueValidator(50)],
+        help_text="Appliquée le vendredi et le samedi, de 0 à 50 %.")
+    date_modification = models.DateTimeField("dernière modification", auto_now=True)
+
+    class Meta:
+        verbose_name = "tarif"
+
+    def __str__(self):
+        return f"{self.prestataire_service} : {self.prix_base} DT ({self.get_unite_display().lower()})"
+
+    def clean(self):
+        if self.prix_base is not None and self.prix_base <= 0:
+            raise ValidationError({"prix_base": "Le prix doit être strictement supérieur à 0."})
+
+    def save(self, *args, **kwargs):
+        ancien = None
+        if self.pk:
+            ancien = Tarif.objects.filter(pk=self.pk).values_list("prix_base", flat=True).first()
+        super().save(*args, **kwargs)
+        if ancien is not None and Decimal(ancien) != Decimal(self.prix_base):
+            HistoriqueTarif.objects.create(tarif=self, ancien_prix=ancien, nouveau_prix=self.prix_base)
+
+    @staticmethod
+    def est_majore(jour):
+        return jour.weekday() in JOURS_MAJORES
+
+    def prix_pour(self, jour, nb_personnes=1, nb_heures=1):
+        """Prix pour une date : × nb_personnes (par personne) ou × nb_heures (par heure),
+        majoré de ``majoration_weekend`` % le vendredi et le samedi. Arrondi au millime près (2 décimales)."""
+        if isinstance(jour, datetime):
+            jour = timezone.localtime(jour).date() if timezone.is_aware(jour) else jour.date()
+        prix = Decimal(self.prix_base)
+        if self.unite == self.Unite.PAR_PERSONNE:
+            prix *= max(int(nb_personnes or 1), 1)
+        elif self.unite == self.Unite.PAR_HEURE:
+            prix *= max(Decimal(str(nb_heures or 1)), Decimal(1))
+        if self.est_majore(jour) and self.majoration_weekend:
+            prix *= Decimal(100 + self.majoration_weekend) / Decimal(100)
+        return prix.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+class HistoriqueTarif(models.Model):
+    """Rempli automatiquement par Tarif.save() à chaque changement du prix de base."""
+    tarif = models.ForeignKey(Tarif, on_delete=models.CASCADE, related_name="historique")
+    ancien_prix = models.DecimalField(max_digits=10, decimal_places=2)
+    nouveau_prix = models.DecimalField(max_digits=10, decimal_places=2)
+    date = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-pk"]
+        verbose_name = "historique de tarif"
+        verbose_name_plural = "historique des tarifs"
+
+    def __str__(self):
+        return f"{self.tarif.prestataire_service} : {self.ancien_prix} → {self.nouveau_prix}"
+
+    @property
+    def hausse(self):
+        return self.nouveau_prix > self.ancien_prix
+
+
+# ---- Disponibilités ----
+# Créneaux d'une journée (heure locale) : matin [0 h, 12 h), après-midi [12 h, 18 h), soir [18 h, 24 h).
+BORNES_CRENEAUX = (("MATIN", 0, 12), ("APRES_MIDI", 12, 18), ("SOIR", 18, 24))
+
+
+def creneaux_occupes(debut, fin):
+    """Ensemble {(date, créneau)} couvert par un événement (dates en heure locale)."""
+    if debut is None or fin is None:
+        return set()
+    if timezone.is_aware(debut):
+        debut = timezone.localtime(debut).replace(tzinfo=None)
+    if timezone.is_aware(fin):
+        fin = timezone.localtime(fin).replace(tzinfo=None)
+    if fin <= debut:
+        fin = debut + timedelta(minutes=1)
+    cles, jour = set(), debut.date()
+    while jour <= fin.date():
+        minuit = datetime.combine(jour, datetime.min.time())
+        for code, h1, h2 in BORNES_CRENEAUX:
+            if debut < minuit + timedelta(hours=h2) and fin > minuit + timedelta(hours=h1):
+                cles.add((jour, code))
+        jour += timedelta(days=1)
+    return cles
+
+
+class Indisponibilite(models.Model):
+    """Créneau fermé par le prestataire. Un créneau réservé (réservation CONFIRMÉE) ne peut pas être fermé."""
+
+    class Creneau(models.TextChoices):
+        MATIN = "MATIN", "Matin"
+        APRES_MIDI = "APRES_MIDI", "Après-midi"
+        SOIR = "SOIR", "Soir"
+
+    prestataire = models.ForeignKey(Prestataire, on_delete=models.CASCADE, related_name="indisponibilites")
+    date = models.DateField()
+    creneau = models.CharField("créneau", max_length=10, choices=Creneau.choices)
+    motif = models.CharField(max_length=120, blank=True)
+
+    class Meta:
+        verbose_name = "indisponibilité"
+        ordering = ["date", "creneau"]
+        constraints = [models.UniqueConstraint(fields=("prestataire", "date", "creneau"),
+                                               name="indisponibilite_unique_par_creneau")]
+
+    def __str__(self):
+        return f"{self.prestataire} · {self.date:%d/%m/%Y} · {self.get_creneau_display()}"
+
+    def clean(self):
+        if self.prestataire_id and self.date and self.creneau:
+            reserves = self.prestataire.creneaux_reserves(self.date, self.date)
+            if (self.date, self.creneau) in reserves:
+                raise ValidationError(
+                    f"Créneau réservé (« {reserves[(self.date, self.creneau)]} ») : il ne peut pas être fermé.")
+
+
+# ---- Évaluation d'un prestataire ----
+NOTE_VALIDATEURS = [MinValueValidator(1), MaxValueValidator(5)]
+
+
+class Avis(models.Model):
+    """Avis de l'organisateur sur une réservation CONFIRMÉE, après la fin de l'événement. Définitif."""
+    reservation = models.OneToOneField(Reservation, on_delete=models.CASCADE, related_name="avis")
+    note_qualite = models.PositiveSmallIntegerField("qualité", validators=NOTE_VALIDATEURS)
+    note_ponctualite = models.PositiveSmallIntegerField("ponctualité", validators=NOTE_VALIDATEURS)
+    note_elegance = models.PositiveSmallIntegerField("élégance", validators=NOTE_VALIDATEURS)
+    commentaire = models.TextField(blank=True, max_length=1500)
+    date = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "avis"
+        verbose_name_plural = "avis"
+        ordering = ["-date"]
+
+    def __str__(self):
+        return f"Avis sur {self.reservation}"
+
+    @property
+    def note_moyenne(self):
+        return round((self.note_qualite + self.note_ponctualite + self.note_elegance) / 3, 1)
+
+    def clean(self):
+        if self.pk:
+            raise ValidationError("Un avis scellé ne peut plus être modifié.")
+        r = self.reservation if self.reservation_id else None
+        if r is None:
+            return
+        if r.statut != Reservation.Statut.CONFIRMEE:
+            raise ValidationError("Seule une réservation confirmée peut être évaluée.")
+        if not r.evenement_termine:
+            raise ValidationError("L'évaluation sera possible après la fin de l'événement "
+                                  f"({timezone.localtime(r.evenement.date_fin):%d/%m/%Y %H:%M}).")
+        if Avis.objects.filter(reservation_id=self.reservation_id).exists():
+            raise ValidationError("Cette réservation a déjà été évaluée.")
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("Un avis scellé ne peut plus être modifié.")
+        super().save(*args, **kwargs)

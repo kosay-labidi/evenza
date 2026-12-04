@@ -16,6 +16,15 @@ from .models import Prestataire, Reservation, Service
 MDP = "Test12345!"
 
 
+def inline_services(*services):
+    """Données de l'inline « Services du prestataire » de l'admin (modèle intermédiaire PrestataireService)."""
+    d = {"offres-TOTAL_FORMS": str(len(services)), "offres-INITIAL_FORMS": "0",
+         "offres-MIN_NUM_FORMS": "0", "offres-MAX_NUM_FORMS": "3"}
+    for i, svc in enumerate(services):
+        d.update({f"offres-{i}-service": svc.pk, f"offres-{i}-actif": "on", f"offres-{i}-description": ""})
+    return d
+
+
 class BaseTests(TestCase):
     """Jeu de données commun : un admin, deux organisateurs, un participant, un événement, un prestataire."""
 
@@ -324,11 +333,12 @@ class ServicesTests(BaseTests):
         self.login(self.admin)
         r = self.client.post(reverse("admin:prestataires_prestataire_add"),
                              {"nom": "Multi", "email": "multi@ex.tn", "telephone": "55 444 333",
-                              "services": [self.traiteur.pk, self.son.pk], "statut_validation": "APPROUVE"})
+                              "statut_validation": "APPROUVE", **inline_services(self.traiteur, self.son)})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(Prestataire.objects.get(nom="Multi").services.count(), 2)
         r = self.client.get(reverse("admin:prestataires_prestataire_add"))
-        self.assertContains(r, "selectfilter")  # widget filter_horizontal
+        # services saisis dans l'inline du modèle intermédiaire (actif / description) au lieu de filter_horizontal
+        self.assertContains(r, "offres-TOTAL_FORMS")
 
 
 # ---------- US 4.6 — Modifier / Supprimer ----------
@@ -561,7 +571,7 @@ class ValidationPrestatairesTests(BaseTests):
         self.login(self.admin)
         self.client.post(reverse("admin:prestataires_prestataire_add"),
                          {"nom": "Via admin", "email": "via@ex.tn", "telephone": "41 111 222",
-                          "services": [self.son.pk], "statut_validation": "APPROUVE"})
+                          "statut_validation": "APPROUVE", **inline_services(self.son)})
         p = Prestataire.objects.get(nom="Via admin")
         self.assertEqual((p.statut_validation, p.cree_par, p.valide_par), ("APPROUVE", self.admin, self.admin))
 
@@ -862,6 +872,11 @@ class EspacePrestataireTests(BaseTests):
         self.p2.services.add(self.son)
         self.resa = Reservation.objects.create(evenement=self.evt, prestataire=self.p, service=self.traiteur,
                                                montant=Decimal("500"))
+        # Disponibilités : un prestataire ne peut pas être confirmé deux fois sur le même créneau. L'événement de
+        # l'autre organisateur est donc décalé d'un jour pour cette classe (avant : même heure que self.evt).
+        Evenement.objects.filter(pk=self.evt_autre.pk).update(date_debut=self.evt_autre.date_debut + timedelta(days=1),
+                                                              date_fin=self.evt_autre.date_fin + timedelta(days=1))
+        self.evt_autre.refresh_from_db()
         self.resa_confirmee = Reservation.objects.create(evenement=self.evt_autre, prestataire=self.p,
                                                          service=self.traiteur, montant=Decimal("300"),
                                                          statut=Reservation.Statut.CONFIRMEE)
@@ -967,3 +982,317 @@ class EspacePrestataireTests(BaseTests):
         for url in (reverse("prestataires:liste"), reverse("prestataires:detail", args=[self.p.pk]),
                     reverse("prestataires:reservations_evenement", args=[self.evt.pk])):
             self.assertEqual(self.client.get(url).status_code, 403, url)
+
+
+# =====================================================================================================
+#  Espace du prestataire (services, tarifs, disponibilités) et évaluation par l'organisateur
+# =====================================================================================================
+from .models import (SERVICES_MAX, Avis, HistoriqueTarif, Indisponibilite, PrestataireService,  # noqa: E402
+                     Tarif, creneaux_occupes)
+
+
+class EspaceBase(BaseTests):
+    def setUp(self):
+        super().setUp()
+        mk = Utilisateur.objects.create_user
+        self.compte = mk("presta_esp", password=MDP, role="PRESTATAIRE")
+        self.client_role = mk("client_esp", password=MDP, role="CLIENT")
+        self.p.compte = self.compte
+        self.p.save()
+        self.offre = PrestataireService.objects.get(prestataire=self.p, service=self.traiteur)
+        self.lumiere = Service.objects.create(nom="Spots", type="LUMIERE")
+        self.photo = Service.objects.create(nom="Reportage", type="PHOTO")
+
+    def creneaux_evt(self, evt=None):
+        return sorted(creneaux_occupes((evt or self.evt).date_debut, (evt or self.evt).date_fin))
+
+
+class MesServicesTests(EspaceBase):
+    def setUp(self):
+        super().setUp()
+        self.url = reverse("prestataires:espace_services")
+
+    def test_quatrieme_service_refuse(self):
+        self.p.services.add(self.son, self.lumiere)          # 3 services
+        self.login(self.compte)
+        r = self.client.post(self.url, {"action": "ajouter", "service": self.photo.pk})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.p.offres.count(), SERVICES_MAX)
+        self.assertFalse(self.p.services.filter(pk=self.photo.pk).exists())
+        with self.assertRaises(ValidationError):
+            PrestataireService(prestataire=self.p, service=self.photo).full_clean()
+
+    def test_meme_service_deux_fois_refuse(self):
+        with self.assertRaises(ValidationError):
+            PrestataireService(prestataire=self.p, service=self.traiteur).full_clean()
+
+    def test_ajout_d_un_service(self):
+        self.login(self.compte)
+        self.client.post(self.url, {"action": "ajouter", "service": self.son.pk, "description": "Sono 500 W"})
+        offre = self.p.offres.get(service=self.son)
+        self.assertTrue(offre.actif)
+        self.assertEqual(offre.description, "Sono 500 W")
+
+    def test_suppression_bloquee_si_reservation_future(self):
+        self.p.services.add(self.son)
+        self.reserver()                                      # DEMANDEE, événement dans 5 jours
+        self.login(self.compte)
+        self.client.post(self.url, {"action": "supprimer", "offre": self.offre.pk})
+        self.assertTrue(PrestataireService.objects.filter(pk=self.offre.pk).exists())
+        self.assertFalse(self.offre.peut_etre_supprime)
+
+    def test_suppression_possible_sans_reservation_future(self):
+        self.p.services.add(self.son)
+        self.login(self.compte)
+        self.client.post(self.url, {"action": "supprimer", "offre": self.offre.pk})
+        self.assertFalse(PrestataireService.objects.filter(pk=self.offre.pk).exists())
+
+    def test_desactiver_en_ajax(self):
+        self.login(self.compte)
+        r = self.client.post(self.url, {"action": "basculer", "offre": self.offre.pk, "actif": "0"},
+                             HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(r.json()["actif"], False)
+        self.offre.refresh_from_db()
+        self.assertFalse(self.offre.actif)
+
+    def test_service_desactive_non_reservable(self):
+        PrestataireService.objects.filter(pk=self.offre.pk).update(actif=False)
+        r = Reservation(evenement=self.evt, prestataire=self.p, service=self.traiteur, montant=100)
+        with self.assertRaises(ValidationError) as e:
+            r.full_clean()
+        self.assertIn("service", e.exception.message_dict)
+
+    def test_pas_d_acces_aux_services_d_un_autre(self):
+        autre = Prestataire.objects.create(nom="Autre", email="autre@ex.tn")
+        autre.services.add(self.son)
+        offre = autre.offres.get()
+        self.login(self.compte)
+        r = self.client.post(self.url, {"action": "supprimer", "offre": offre.pk})
+        self.assertEqual(r.status_code, 404)
+
+
+class TarifsTests(EspaceBase):
+    def setUp(self):
+        super().setUp()
+        self.tarif = Tarif.objects.create(prestataire_service=self.offre, prix_base=Decimal("1000"),
+                                          majoration_weekend=20)
+
+    @staticmethod
+    def prochain(jour_semaine):
+        d = timezone.localdate()
+        return d + timedelta(days=(jour_semaine - d.weekday()) % 7)
+
+    def test_prix_pour_majore_le_samedi(self):
+        self.assertEqual(self.tarif.prix_pour(self.prochain(5)), Decimal("1200.00"))   # samedi
+        self.assertEqual(self.tarif.prix_pour(self.prochain(4)), Decimal("1200.00"))   # vendredi
+        self.assertEqual(self.tarif.prix_pour(self.prochain(2)), Decimal("1000.00"))   # mercredi
+        self.assertEqual(self.tarif.prix_pour(self.prochain(6)), Decimal("1000.00"))   # dimanche
+
+    def test_prix_par_personne(self):
+        self.tarif.unite = Tarif.Unite.PAR_PERSONNE
+        self.tarif.prix_base = Decimal("25")
+        self.assertEqual(self.tarif.prix_pour(self.prochain(0), nb_personnes=10), Decimal("250.00"))
+
+    def test_prix_strictement_positif(self):
+        for prix in (Decimal("0"), Decimal("-5")):
+            self.tarif.prix_base = prix
+            with self.assertRaises(ValidationError):
+                self.tarif.full_clean()
+
+    def test_majoration_entre_0_et_50(self):
+        self.tarif.majoration_weekend = 60
+        with self.assertRaises(ValidationError):
+            self.tarif.full_clean()
+
+    def test_historique_rempli_a_chaque_changement_de_prix(self):
+        self.tarif.prix_base = Decimal("1500")
+        self.tarif.save()
+        self.tarif.majoration_weekend = 10             # pas de changement de prix : pas d'historique
+        self.tarif.save()
+        h = HistoriqueTarif.objects.get(tarif=self.tarif)
+        self.assertEqual((h.ancien_prix, h.nouveau_prix), (Decimal("1000"), Decimal("1500")))
+
+    def test_reservation_confirmee_garde_son_montant(self):
+        r = self.reserver(statut="CONFIRMEE")
+        self.tarif.prix_base = Decimal("9999")
+        self.tarif.save()
+        r.refresh_from_db()
+        self.assertEqual(r.montant, Decimal("100"))
+
+    def test_formulaire_de_reservation_pre_rempli(self):
+        self.login(self.org)
+        r = self.client.get(reverse("prestataires:reserver", args=[self.evt.pk]) + f"?prestataire={self.p.pk}")
+        attendu = self.tarif.prix_pour(self.evt.date_debut)
+        self.assertEqual(r.context["form"].initial["montant"], attendu)
+
+    def test_page_mes_tarifs_enregistre(self):
+        self.login(self.compte)
+        url = reverse("prestataires:espace_tarifs")
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.post(url, {"offre": self.offre.pk, "prix_base": "1100", "unite": "FORFAIT",
+                               "majoration_weekend": "15"})
+        self.tarif.refresh_from_db()
+        self.assertEqual((self.tarif.prix_base, self.tarif.majoration_weekend), (Decimal("1100"), 15))
+        self.assertEqual(self.tarif.historique.count(), 1)
+
+
+class DisponibilitesTests(EspaceBase):
+    def test_reservation_refusee_sur_un_creneau_indisponible(self):
+        jour, creneau = self.creneaux_evt()[0]
+        Indisponibilite.objects.create(prestataire=self.p, date=jour, creneau=creneau, motif="Congé")
+        form = ReservationForm(data={"prestataire": self.p.pk, "service": self.traiteur.pk, "montant": "100"},
+                               instance=Reservation(evenement=self.evt))
+        self.assertFalse(form.is_valid())
+        self.assertIn("indisponible", str(form.errors))
+
+    def test_reservation_refusee_si_deja_confirme_sur_le_creneau(self):
+        Reservation.objects.create(evenement=self.evt_autre, prestataire=self.p, service=self.traiteur, montant=50,
+                                   statut="CONFIRMEE")      # même heure que self.evt
+        r = Reservation(evenement=self.evt, prestataire=self.p, service=self.traiteur, montant=100)
+        with self.assertRaises(ValidationError):
+            r.full_clean()
+
+    def test_confirmation_refusee_si_creneau_deja_pris(self):
+        Reservation.objects.create(evenement=self.evt_autre, prestataire=self.p, service=self.traiteur, montant=50,
+                                   statut="CONFIRMEE")
+        r = self.reserver()
+        with self.assertRaises(ValidationError):
+            r.changer_statut(Reservation.Statut.CONFIRMEE)
+
+    def test_creneau_reserve_impossible_a_fermer(self):
+        self.reserver(statut="CONFIRMEE")
+        jour, creneau = self.creneaux_evt()[0]
+        with self.assertRaises(ValidationError):
+            Indisponibilite(prestataire=self.p, date=jour, creneau=creneau).full_clean()
+        self.login(self.compte)
+        r = self.client.post(reverse("prestataires:espace_basculer"),
+                             {"cases": f"{jour.isoformat()}|{creneau}", "etat": "ferme"},
+                             HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(len(r.json()["refuses"]), 1)
+        self.assertFalse(Indisponibilite.objects.filter(prestataire=self.p).exists())
+
+    def test_basculer_ferme_puis_ouvre(self):
+        jour = timezone.localdate() + timedelta(days=10)
+        self.login(self.compte)
+        url = reverse("prestataires:espace_basculer")
+        cases = [f"{jour.isoformat()}|MATIN", f"{jour.isoformat()}|SOIR"]
+        r = self.client.post(url, {"cases": cases, "etat": "ferme"}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(len(r.json()["modifies"]), 2)
+        self.assertEqual(self.p.indisponibilites.count(), 2)
+        self.client.post(url, {"cases": cases[:1], "etat": "ouvert"}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(list(self.p.indisponibilites.values_list("creneau", flat=True)), ["SOIR"])
+
+    def test_planning_et_copie_de_la_semaine(self):
+        self.login(self.compte)
+        url = reverse("prestataires:espace_disponibilites")
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.context["planning"]["lignes"]), 3)
+        lundi = r.context["lundi"]
+        self.client.post(url, {"action": "copier", "semaine": lundi.isoformat()})   # rien de fermé : sans erreur
+        self.assertEqual(self.client.get(url + "?semaine=" + lundi.isoformat()).status_code, 200)
+
+    def test_calendrier_organisateur_sur_la_fiche(self):
+        jour, creneau = self.creneaux_evt()[0]
+        Indisponibilite.objects.create(prestataire=self.p, date=jour, creneau=creneau)
+        self.login(self.org)
+        r = self.client.get(self.p.get_absolute_url() + f"?mois={jour:%Y-%m}")
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(r.context["dispo_details"][jour.isoformat()]["creneaux"][creneau])
+
+
+class EvaluationTests(EspaceBase):
+    def setUp(self):
+        super().setUp()
+        passe = timezone.now() - timedelta(days=3)
+        self.evt_passe = Evenement.objects.create(titre="Passé", categorie=self.evt.categorie, lieu=self.evt.lieu,
+                                                  organisateur=self.org, date_debut=passe,
+                                                  date_fin=passe + timedelta(hours=3), capacite=10)
+        self.resa_passee = Reservation.objects.create(evenement=self.evt_passe, prestataire=self.p,
+                                                      service=self.traiteur, montant=100, statut="CONFIRMEE")
+        self.notes = {"note_qualite": "5", "note_ponctualite": "4", "note_elegance": "5", "commentaire": "Parfait."}
+
+    def url(self, r):
+        return reverse("prestataires:evaluer", args=[r.pk])
+
+    def test_organisateur_evalue_apres_la_fin(self):
+        self.login(self.org)
+        r = self.client.post(self.url(self.resa_passee), self.notes)
+        self.assertRedirects(r, self.url(self.resa_passee) + "?scelle=1")
+        avis = Avis.objects.get(reservation=self.resa_passee)
+        self.assertEqual(avis.note_moyenne, 4.7)
+        self.assertEqual((self.p.note_moyenne, self.p.nb_avis), (4.7, 1))
+
+    def test_avis_refuse_avant_la_fin_de_l_evenement(self):
+        r_future = self.reserver(statut="CONFIRMEE")
+        self.login(self.org)
+        self.client.post(self.url(r_future), self.notes)
+        self.assertFalse(Avis.objects.filter(reservation=r_future).exists())
+        with self.assertRaises(ValidationError):
+            Avis(reservation=r_future, note_qualite=5, note_ponctualite=5, note_elegance=5).full_clean()
+
+    def test_avis_refuse_si_reservation_non_confirmee(self):
+        self.resa_passee.statut = "DEMANDEE"
+        self.resa_passee.save()
+        self.login(self.org)
+        self.client.post(self.url(self.resa_passee), self.notes)
+        self.assertFalse(Avis.objects.exists())
+
+    def test_un_seul_avis_par_reservation(self):
+        self.login(self.org)
+        self.client.post(self.url(self.resa_passee), self.notes)
+        self.client.post(self.url(self.resa_passee), {**self.notes, "note_qualite": "1"})
+        self.assertEqual(Avis.objects.filter(reservation=self.resa_passee).count(), 1)
+        self.assertEqual(Avis.objects.get().note_qualite, 5)
+
+    def test_avis_ne_peut_plus_etre_modifie(self):
+        avis = Avis.objects.create(reservation=self.resa_passee, note_qualite=3, note_ponctualite=3, note_elegance=3)
+        avis.note_qualite = 5
+        with self.assertRaises(ValidationError):
+            avis.save()
+
+    def test_un_autre_organisateur_ne_peut_pas_evaluer(self):
+        self.login(self.autre_org)
+        self.assertEqual(self.client.get(self.url(self.resa_passee)).status_code, 403)
+        self.assertEqual(self.client.post(self.url(self.resa_passee), self.notes).status_code, 403)
+        self.assertFalse(Avis.objects.exists())
+
+    def test_note_affichee_sur_la_liste(self):
+        Avis.objects.create(reservation=self.resa_passee, note_qualite=5, note_ponctualite=5, note_elegance=4)
+        self.login(self.org)
+        r = self.client.get(reverse("prestataires:liste"))
+        self.assertContains(r, "1 avis")
+        p = next(x for x in r.context["object_list"] if x.pk == self.p.pk)
+        self.assertAlmostEqual(p.note_moyenne, 4.7)
+
+    def test_bouton_evaluer_dans_les_reservations(self):
+        self.login(self.org)
+        r = self.client.get(reverse("prestataires:reservations_evenement", args=[self.evt_passe.pk]))
+        self.assertContains(r, self.url(self.resa_passee))
+
+
+class AccesEspacePrestataireTests(EspaceBase):
+    URLS = ("prestataires:espace_services", "prestataires:espace_tarifs", "prestataires:espace_disponibilites")
+
+    def test_participant_et_client_refuses(self):
+        for user in (self.participant, self.client_role, self.org):
+            self.login(user)
+            for nom in self.URLS:
+                self.assertEqual(self.client.get(reverse(nom)).status_code, 403, (user, nom))
+            r = self.client.post(reverse("prestataires:espace_basculer"), {"cases": "2030-01-01|MATIN", "etat": "ferme"})
+            self.assertEqual(r.status_code, 403)
+
+    def test_anonyme_redirige_vers_la_connexion(self):
+        for nom in self.URLS:
+            self.assertEqual(self.client.get(reverse(nom)).status_code, 302)
+
+    def test_prestataire_accede_a_son_espace(self):
+        self.login(self.compte)
+        for nom in self.URLS:
+            self.assertEqual(self.client.get(reverse(nom)).status_code, 200, nom)
+
+    def test_prestataire_sans_fiche_redirige(self):
+        sans = Utilisateur.objects.create_user("sans_fiche_esp", password=MDP, role="PRESTATAIRE")
+        self.login(sans)
+        r = self.client.get(reverse("prestataires:espace_services"))
+        self.assertEqual(r.url, reverse("prestataires:ma_fiche"))

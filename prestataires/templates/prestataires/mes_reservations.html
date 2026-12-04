@@ -1,4 +1,6 @@
-{% extends "list_base.html" %}{% block title %}Mes réservations{% endblock %}
+{% extends "list_base.html" %}{% load static %}{% block title %}Mes réservations{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'css/prestataire-espace.css' %}?v=1">{% endblock %}
+{% block kpis %}{% if fiche %}{% include "prestataires/_espace_nav.html" with onglet="reservations" %}{% endif %}{% endblock %}
 {% block eyebrow %}Espace prestataire{% endblock %}
 {% block heading %}Mes réservations{% endblock %}
 {% block intro %}{% if fiche %}Les prestations demandées à « {{ fiche.nom }} » par l'agence : confirmez ou refusez les nouvelles demandes.{% elif sans_fiche %}Votre espace prestataire.{% else %}Supervision : toutes les réservations de prestataires.{% endif %}{% endblock %}

@@ -16,12 +16,18 @@ urlpatterns = [
     path("evenement/<int:evenement_pk>/reserver/", views.ReservationCreateView.as_view(), name="reserver"),
     path("evenement/<int:evenement_pk>/reservations/", views.ReservationsEvenementView.as_view(),
          name="reservations_evenement"),
+    # évaluation (avant reservation_statut, qui capterait « evaluer ») par l'organisateur de l'événement
+    path("reservation/<int:pk>/evaluer/", views.EvaluerPrestataireView.as_view(), name="evaluer"),
     path("reservation/<int:pk>/<str:statut>/", views.ReservationStatutView.as_view(), name="reservation_statut"),
     # espace du prestataire
     path("mes-reservations/", views.MesReservationsPrestataireView.as_view(), name="mes_reservations"),
     path("ma-fiche/", views.MaFichePrestataireView.as_view(), name="ma_fiche"),
     path("ma-fiche/modifier/", views.MaFicheUpdateView.as_view(), name="ma_fiche_modifier"),
     path("ma-fiche/creer/", views.MaFicheCreateView.as_view(), name="ma_fiche_creer"),
+    path("espace/services/", views.MesServicesView.as_view(), name="espace_services"),
+    path("espace/tarifs/", views.MesTarifsView.as_view(), name="espace_tarifs"),
+    path("espace/disponibilites/", views.MesDisponibilitesView.as_view(), name="espace_disponibilites"),
+    path("espace/disponibilites/basculer/", views.BasculerCreneauView.as_view(), name="espace_basculer"),
     # invitation d'une fiche existante (administrateur)
     path("<int:pk>/inviter/", views.InviterPrestataireView.as_view(), name="inviter"),
     path("<int:pk>/renvoyer-invitation/", views.RenvoyerInvitationView.as_view(), name="renvoyer_invitation"),
