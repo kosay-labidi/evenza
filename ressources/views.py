@@ -2,13 +2,31 @@ from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
 from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
-from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
+from django.views.generic import CreateView, DeleteView, DetailView, ListView, TemplateView, UpdateView
 
-from core.mixins import OrganisateurRequiredMixin, ProprietaireEvenementMixin, SuppressionDiffereeMixin
+from core import permissions
+from core.mixins import ModuleRequiredMixin, ProprietaireEvenementMixin, SuppressionDiffereeMixin
 from evenements.models import Evenement
 
 from .forms import AffectationForm, RessourceForm
 from .models import Affectation, Ressource
+
+
+class RessourcesModuleMixin(ModuleRequiredMixin):
+    """Tâche 16 : accès au module selon ressources/navigation.py (organisateur et admin comme avant, plus le
+    responsable logistique)."""
+    module = "ressources"
+
+
+class AffectationAccesMixin(ProprietaireEvenementMixin):
+    """Affecter, modifier ou retirer une ressource : organisateur propriétaire et admin (règle d'origine), plus
+    le responsable logistique pour tous les événements (core.permissions.peut_affecter_ressources)."""
+
+    def test_func(self):
+        u = self.request.user
+        # le rôle est vérifié avant de charger l'événement : un rôle sans le module reçoit 403, jamais 404
+        return (permissions.acces_module_ressources(u)
+                and permissions.peut_affecter_ressources(u, self.get_evenement()))
 
 
 def _event_return_url(request, evenement):
@@ -16,7 +34,7 @@ def _event_return_url(request, evenement):
     return f"{url}?sans_programmes=1" if request.GET.get("sans_programmes") == "1" else url
 
 
-class RessourceListView(OrganisateurRequiredMixin, ListView):
+class RessourceListView(RessourcesModuleMixin, ListView):
     """Catalogue : recherche par nom, filtres par type et par état."""
     model = Ressource
     paginate_by = 20
@@ -44,14 +62,14 @@ class RessourceListView(OrganisateurRequiredMixin, ListView):
         return ctx
 
 
-class RessourceCreateView(OrganisateurRequiredMixin, SuccessMessageMixin, CreateView):
+class RessourceCreateView(RessourcesModuleMixin, SuccessMessageMixin, CreateView):
     model = Ressource
     form_class = RessourceForm
     success_url = reverse_lazy("ressources:liste")
     success_message = "La ressource « %(nom)s » a été ajoutée."
 
 
-class AffectationCreateView(ProprietaireEvenementMixin, CreateView):
+class AffectationCreateView(AffectationAccesMixin, CreateView):
     model = Affectation
     form_class = AffectationForm
 
@@ -76,7 +94,7 @@ class AffectationCreateView(ProprietaireEvenementMixin, CreateView):
 
 
 # ---- Ressource : détail, modification, suppression ----
-class RessourceDetailView(OrganisateurRequiredMixin, DetailView):
+class RessourceDetailView(RessourcesModuleMixin, DetailView):
     model = Ressource
 
     def get_context_data(self, **kwargs):
@@ -85,7 +103,7 @@ class RessourceDetailView(OrganisateurRequiredMixin, DetailView):
         return ctx
 
 
-class RessourceUpdateView(OrganisateurRequiredMixin, SuccessMessageMixin, UpdateView):
+class RessourceUpdateView(RessourcesModuleMixin, SuccessMessageMixin, UpdateView):
     model = Ressource
     form_class = RessourceForm
     success_message = "La ressource « %(nom)s » a été modifiée."
@@ -94,7 +112,7 @@ class RessourceUpdateView(OrganisateurRequiredMixin, SuccessMessageMixin, Update
         return reverse_lazy("ressources:detail", args=[self.object.pk])
 
 
-class RessourceDeleteView(OrganisateurRequiredMixin, SuppressionDiffereeMixin, DeleteView):
+class RessourceDeleteView(RessourcesModuleMixin, SuppressionDiffereeMixin, DeleteView):
     model = Ressource
     success_url = reverse_lazy("ressources:liste")
     protege_message = ("Impossible de supprimer « {objet} » : cette ressource est encore affectée à des événements "
@@ -108,7 +126,7 @@ class RessourceDeleteView(OrganisateurRequiredMixin, SuppressionDiffereeMixin, D
 
 
 # ---- Affectation : liste, modification, suppression ----
-class AffectationListView(OrganisateurRequiredMixin, ListView):
+class AffectationListView(RessourcesModuleMixin, ListView):
     """Affectations des événements de l'organisateur (toutes pour l'admin)."""
     model = Affectation
     paginate_by = 20
@@ -116,7 +134,7 @@ class AffectationListView(OrganisateurRequiredMixin, ListView):
     def get_queryset(self):
         u = self.request.user
         qs = Affectation.objects.select_related("ressource", "evenement", "evenement__lieu")
-        if not u.est_admin:
+        if not permissions.voit_toute_la_logistique(u):     # admin et responsable logistique : tout
             qs = qs.filter(evenement__organisateur=u)
         evt = self.request.GET.get("evenement")
         if evt:
@@ -129,7 +147,8 @@ class AffectationListView(OrganisateurRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         u = self.request.user
-        ctx["evenements"] = Evenement.objects.all() if u.est_admin else Evenement.objects.filter(organisateur=u)
+        ctx["evenements"] = (Evenement.objects.all() if permissions.voit_toute_la_logistique(u)
+                             else Evenement.objects.filter(organisateur=u))
         ctx["evenements_choix"] = ctx["evenements"].exclude(statut=Evenement.Statut.ANNULE).order_by("-date_debut")
         ctx["ressources"] = Ressource.objects.all()
         params = self.request.GET.copy(); params.pop("page", None)
@@ -137,7 +156,7 @@ class AffectationListView(OrganisateurRequiredMixin, ListView):
         return ctx
 
 
-class AffectationUpdateView(ProprietaireEvenementMixin, SuccessMessageMixin, UpdateView):
+class AffectationUpdateView(AffectationAccesMixin, SuccessMessageMixin, UpdateView):
     model = Affectation
     form_class = AffectationForm
     success_message = "Affectation modifiée sans conflit."
@@ -152,7 +171,7 @@ class AffectationUpdateView(ProprietaireEvenementMixin, SuccessMessageMixin, Upd
         return _event_return_url(self.request, self.object.evenement)
 
 
-class AffectationDeleteView(ProprietaireEvenementMixin, SuppressionDiffereeMixin, DeleteView):
+class AffectationDeleteView(AffectationAccesMixin, SuppressionDiffereeMixin, DeleteView):
     model = Affectation
     success_message = "L'affectation « {objet} » a été supprimée."
 
@@ -161,3 +180,27 @@ class AffectationDeleteView(ProprietaireEvenementMixin, SuppressionDiffereeMixin
 
     def get_success_url(self):
         return _event_return_url(self.request, self.object.evenement)
+
+
+# ---- Planning logistique (Tâche 16) : événements, programmes et affectations, en lecture seule ----
+class PlanningView(RessourcesModuleMixin, TemplateView):
+    """Événements à venir avec leur programme (séances) et leurs ressources, et les conflits détectés.
+    Lecture seule : le responsable logistique ne modifie ni les événements ni les programmes."""
+    template_name = "ressources/planning.html"
+
+    def get_context_data(self, **kwargs):
+        from django.db.models import Prefetch
+        from django.utils import timezone
+
+        from programmes.models import Seance
+
+        from .services import conflits_a_venir
+
+        u = self.request.user
+        evenements = (permissions.evenements_logistique(u).filter(date_fin__gte=timezone.now())
+                      .exclude(statut=Evenement.Statut.ANNULE).order_by("date_debut")
+                      .prefetch_related(Prefetch("seances", queryset=Seance.objects.order_by("date")),
+                                        Prefetch("affectations",
+                                                 queryset=Affectation.objects.select_related("ressource"))))
+        conflits = conflits_a_venir(evenements=permissions.evenements_logistique(u))
+        return super().get_context_data(evenements=evenements[:30], conflits=conflits, **kwargs)

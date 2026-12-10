@@ -15,28 +15,31 @@ from django.http import HttpResponseRedirect, JsonResponse
 from django.views.decorators.http import require_POST
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.timesince import timesince
 from django.contrib.auth.tokens import default_token_generator
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django.views.generic import CreateView, DeleteView, DetailView, FormView, ListView, UpdateView, View
 
-from core.mixins import AdminRequiredMixin, SuppressionDiffereeMixin
-from core.permissions import (peut_envoyer_lien_reinitialisation, peut_gerer_compte,
-                              peut_renvoyer_invitation_compte)
+from core.mixins import AdminRequiredMixin, PermissionRequiseMixin, SuppressionDiffereeMixin
+from core.permissions import (peut_envoyer_lien_reinitialisation, peut_gerer_compte, peut_inviter_client,
+                              peut_renvoyer_invitation_compte, peut_revoquer_cles)
 from participants.models import Inscription
 
 from . import filtres, roles
 from .forms import ConfirmationSuppressionCompteForm, PhotoProfilForm
 from .validateurs import PHOTO_TAILLE_MAX_MO, longueur_min_mot_de_passe, regles_mot_de_passe
+from .forms import InvitationClientForm
 from .forms import (MSG_EMAIL_PRIS, ChangementMotDePasseForm, InscriptionCompteForm, NouveauMotDePasseForm,
                     ProfilForm, UtilisateurAdminForm, UtilisateurCreationAdminForm, email_deja_utilise)
 from .emails import envoyer
-from . import anonymisation, journal
+from . import anonymisation, centre_securite, journal
+from core.permissions import est_administrateur
 from .journal import champs_modifies, journaliser
 from .models import JournalAction
-from .invitations import MSG_ENVOI_ECHOUE, envoyer_invitation
+from .invitations import MSG_ENVOI_ECHOUE, envoyer_invitation, invitation_impossible
 from .models import Utilisateur
 from .notifications import (envoyer_alerte_blocage, envoyer_alerte_mot_de_passe, envoyer_bienvenue)
 from .securite import (compte_de_l_identifiant, identifiant_bloque, premiere_alerte_de_blocage)
@@ -239,9 +242,17 @@ class ProfilView(LoginRequiredMixin, EnregistrementSurMixin, SuccessMessageMixin
         kwargs.setdefault("onglet", "informations" if self.request.method == "POST"
                           else onglet_profil(self.request.GET.get("onglet")))
         kwargs.setdefault("form_mdp", ChangementMotDePasseForm(compte))
+        # formulaire replié par défaut (Tâche 16 B) : pas d'autofocus sur « Mot de passe actuel »
+        kwargs["form_mdp"].fields["old_password"].widget.attrs.pop("autofocus", None)
         dernier = (JournalAction.objects.filter(cible=compte, action=JournalAction.Action.MOT_DE_PASSE_MODIFIE)
                    .values_list("date", flat=True).first())
+        kwargs.setdefault("cles", compte.cles_acces.all())          # Tâche 16 : appareils Face ID
+        # Tâche 16 B : « Centre de sécurité » (présentation seulement, calculée hors du gabarit)
+        kwargs.update(centre_securite.contexte(compte, kwargs["cles"]))
+        kwargs.setdefault("url_historique", reverse("utilisateurs:utilisateur_historique", args=[compte.pk])
+                          if est_administrateur(compte) else None)
         return super().get_context_data(mdp_modifie_le=dernier, regles_mdp=regles_mot_de_passe(),
+                                        mdp_modifie_depuis=timesince(dernier, depth=1) if dernier else "",
                                         onglets=ONGLETS_PROFIL.items(), photo_mo=PHOTO_TAILLE_MAX_MO,
                                         photo_formats="JPG, PNG ou WebP",
                                         mdp_longueur_min=longueur_min_mot_de_passe(), **kwargs)
@@ -587,6 +598,8 @@ class UtilisateurDetailView(AdminRequiredMixin, DetailView):
         entrees = journal.historique(c, limite=21)        # une requête ; la 21e dit s'il y a une suite
         ctx["historique"], ctx["historique_suite"] = entrees[:20], len(entrees) > 20
         ctx["acces_admin_django"] = c.is_staff and c.is_active
+        ctx["nb_cles"] = c.cles_acces.count()                              # Tâche 16 : appareils Face ID
+        ctx["peut_revoquer_cles"] = peut_revoquer_cles(self.request.user, c) and ctx["nb_cles"] > 0
         # Activité métier : uniquement ce qui existe réellement dans les modèles (lecture seule, comptages).
         activite = {"nb_evenements": c.evenements_organises.count(), "nb_demandes": c.demandes_evenement.count(),
                     "nb_evenements_commandes": c.evenements_commandes.count()}
@@ -910,3 +923,54 @@ def apercu_photo(request):
     reponse = JsonResponse({"photo": _vignette(u.photo) if u.photo else None, "initiales": _initiales(u)})
     reponse["Cache-Control"] = "no-store"
     return reponse
+
+
+# ======================================================================= invitation d'un client (Tâche 16)
+class InviterClientView(PermissionRequiseMixin, FormView):
+    """Le chargé de clientèle crée le compte CLIENT d'un prospect, sans mot de passe, et lui envoie l'invitation
+    (même flux que la création par l'administrateur). Journal : CREATION puis INVITATION."""
+    permission = peut_inviter_client
+    form_class = InvitationClientForm
+    template_name = "utilisateurs/inviter_client.html"
+
+    def form_valid(self, form):
+        motif = invitation_impossible(self.request)
+        if motif:
+            messages.error(self.request, motif)
+            return self.form_invalid(form)
+        try:
+            with transaction.atomic():
+                compte = form.save(commit=False)
+                compte.role = Utilisateur.Role.CLIENT
+                compte.set_unusable_password()
+                compte.save()
+                journaliser(self.request.user, compte, JournalAction.Action.CREATION, role=compte.role,
+                            origine="invitation_client")
+                envoi = envoyer_invitation(self.request, compte)
+                journaliser(self.request.user, compte, JournalAction.Action.INVITATION)
+        except IntegrityError:                       # e-mail ou identifiant pris au même instant
+            erreur_unicite(form)
+            return self.form_invalid(form)
+        if envoi.echoue:
+            messages.error(self.request, MSG_ENVOI_ECHOUE)
+        else:
+            messages.success(self.request, f"Le compte client « {compte.username} » est créé. Une invitation a été "
+                                           f"envoyée à {compte.email} pour choisir son mot de passe.")
+        return redirect("utilisateurs:inviter_client")
+
+
+# ======================================================================= clés d'accès : administration (Tâche 16)
+class RevoquerClesView(ActionCompteMixin):
+    """Fiche utilisateur : « Révoquer tous les appareils » (protégé par peut_gerer_compte)."""
+    regle = staticmethod(peut_revoquer_cles)
+
+    def post(self, request, pk):
+        from .cles_acces import revoquer_toutes
+        compte = self.get_compte()
+        nb = revoquer_toutes(request.user, compte)
+        if nb:
+            messages.success(request, f"{nb} appareil(s) révoqué(s) : « {compte.username} » devra se connecter avec "
+                                      "son mot de passe.")
+        else:
+            messages.info(request, f"« {compte.username} » n'avait aucun appareil enregistré.")
+        return redirect("utilisateurs:utilisateur_detail", pk=compte.pk)

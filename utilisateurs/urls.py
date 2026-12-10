@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import views
+from . import cles_acces, views
 
 app_name = "utilisateurs"
 urlpatterns = [
@@ -35,4 +35,13 @@ urlpatterns = [
          name="utilisateur_renvoyer_invitation"),
     path("utilisateurs/<int:pk>/lien-reinitialisation/", views.LienReinitialisationView.as_view(),
          name="utilisateur_lien_reinitialisation"),
+    # Tâche 16 : invitation d'un client (chargé de clientèle) et clés d'accès (Face ID, WebAuthn)
+    path("clients/inviter/", views.InviterClientView.as_view(), name="inviter_client"),
+    path("utilisateurs/<int:pk>/revoquer-cles/", views.RevoquerClesView.as_view(), name="utilisateur_revoquer_cles"),
+    path("cles-acces/enregistrement/options/", cles_acces.options_enregistrement, name="cle_options_enregistrement"),
+    path("cles-acces/enregistrement/verifier/", cles_acces.verifier_enregistrement, name="cle_verifier_enregistrement"),
+    path("cles-acces/connexion/options/", cles_acces.options_connexion, name="cle_options_connexion"),
+    path("cles-acces/connexion/verifier/", cles_acces.verifier_connexion, name="cle_verifier_connexion"),
+    path("cles-acces/<int:pk>/renommer/", cles_acces.renommer, name="cle_renommer"),
+    path("cles-acces/<int:pk>/retirer/", cles_acces.retirer, name="cle_retirer"),
 ]

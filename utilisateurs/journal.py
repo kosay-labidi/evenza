@@ -44,7 +44,10 @@ def champs_modifies(form):
 ICONES = {A.CREATION: "plus", A.INVITATION: "document", A.INVITATION_RENVOYEE: "document",
           A.MODIFICATION: "modifier", A.CHANGEMENT_ROLE: "profil", A.DESACTIVATION: "fermer",
           A.REACTIVATION: "coche", A.SUPPRESSION: "supprimer", A.LIEN_REINITIALISATION: "bouclier",
-          A.MOT_DE_PASSE_MODIFIE: "bouclier", A.CONNEXION_BLOQUEE: "alerte", A.ANONYMISATION: "supprimer"}
+          A.MOT_DE_PASSE_MODIFIE: "bouclier", A.CONNEXION_BLOQUEE: "alerte", A.ANONYMISATION: "supprimer",
+          # Tâche 16 : clés d'accès (Face ID, WebAuthn)
+          A.CLE_AJOUTEE: "empreinte", A.CLE_RETIREE: "fermer", A.CLES_REVOQUEES: "bouclier",
+          A.CONNEXION_CLE: "empreinte"}
 
 
 def _role(valeur):
@@ -64,6 +67,15 @@ def phrase(entree):
         return f"Compte modifié : {', '.join(champs)}" if champs else "Compte modifié"
     if action == A.DESACTIVATION and d.get("motif"):
         return f"Compte désactivé ({d['motif']})"
+    if action == A.CREATION and d.get("origine") == "invitation_client":          # Tâche 16
+        return "Compte client créé par le chargé de clientèle"
+    if action in (A.CLE_AJOUTEE, A.CLE_RETIREE, A.CONNEXION_CLE):                  # Tâche 16 : nom de l'appareil
+        debut = {A.CLE_AJOUTEE: "Face ID activé", A.CLE_RETIREE: "Appareil retiré",
+                 A.CONNEXION_CLE: "Connexion avec Face ID"}[action]
+        return f"{debut} : {d['appareil']}" if d.get("appareil") else debut
+    if action == A.CLES_REVOQUEES:
+        n = d.get("nombre")
+        return f"Appareils révoqués ({n})" if n else "Appareils révoqués"
     if action == A.MOT_DE_PASSE_MODIFIE and d.get("origine") == "activation":
         return "Compte activé : mot de passe choisi"
     if action == A.MOT_DE_PASSE_MODIFIE and d.get("origine") == "oubli":

@@ -99,3 +99,17 @@ def envoyer_alerte_blocage(request, compte):
     contexte = {"compte": compte, "prenom": prenom_ou_identifiant(compte), "minutes": DUREE_BLOCAGE // 60,
                 "bouton_texte": "Mot de passe oublié", "bouton_url": url_absolue(request, "utilisateurs:password_reset")}
     return envoyer("alerte_blocage", compte.email, contexte, SUJET_CONNEXION_BLOQUEE)
+
+
+# ---------------------------------------------------------------- Tâche 16 : clés d'accès (Face ID, WebAuthn)
+SUJET_NOUVEL_APPAREIL = "Évenza : un nouvel appareil peut se connecter à votre compte"
+
+
+def envoyer_alerte_nouvel_appareil(request, compte, appareil):
+    """Après l'ajout d'une clé d'accès : nom de l'appareil seulement (jamais l'identifiant de la clé), avec un lien
+    vers « Mon profil » pour la retirer."""
+    url = url_absolue(request, "utilisateurs:profil")
+    contexte = {"compte": compte, "prenom": prenom_ou_identifiant(compte), "moment": _heure_de_tunis(),
+                "appareil": appareil, "bouton_texte": "Gérer mes appareils",
+                "bouton_url": f"{url}?onglet=securite" if url else None}
+    return envoyer("nouvel_appareil", compte.email, contexte, SUJET_NOUVEL_APPAREIL)

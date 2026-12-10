@@ -9,6 +9,7 @@
 {% block body_class %}cx{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/connexion.css' %}?v=5">
+<link rel="stylesheet" href="{% static 'css/metiers.css' %}?v=1">
 {% endblock %}
 
 {% block body %}
@@ -45,6 +46,14 @@
         <button class="cx-go" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l1.5-2h5L16 6"/></svg>Se connecter</button>
         <p class="cx-err" id="cx-err" role="alert">{% if bloque %}Trop de tentatives de connexion. Réessayez dans {{ duree_blocage }} minutes ou utilisez « Mot de passe oublié ».{% elif form.non_field_errors %}Identifiant ou mot de passe incorrect. Vérifiez les majuscules.{% endif %}</p>
       </form>
+      {% comment %}Tâche 16 : connexion par clé d'accès (Face ID, Touch ID, empreinte, Windows Hello). Bouton masqué tant que
+         static/js/cles_acces.js n'a pas vérifié que le navigateur prend WebAuthn en charge (window.PublicKeyCredential).{% endcomment %}
+      <div class="cx-cle" hidden data-cle-connexion data-url-options="{% url 'utilisateurs:cle_options_connexion' %}"
+           data-url-verifier="{% url 'utilisateurs:cle_verifier_connexion' %}" data-next="{{ next }}">
+        <span class="cx-cle-ou" aria-hidden="true">ou</span>
+        <button type="button" class="cx-cle-btn" data-cle-connecter>{% include "partials/icon.html" with nom="empreinte" taille=20 %}Se connecter avec Face ID ou empreinte</button>
+        <p class="cx-cle-msg" role="alert" hidden data-cle-message></p>
+      </div>
       <p class="cx-new">Pas encore de compte ? <a href="{% url 'utilisateurs:register' %}">Créer un compte</a></p>
     </main>
 
@@ -65,4 +74,4 @@
 <div class="cx-flash" id="cx-flash" aria-hidden="true"></div>
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'js/connexion.js' %}?v=2"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/connexion.js' %}?v=2"></script><script src="{% static 'js/cles_acces.js' %}?v=3" defer></script>{% endblock %}

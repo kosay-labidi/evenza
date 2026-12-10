@@ -107,6 +107,18 @@ qu'un lien masqué correspond toujours à une page refusée (HTTP 403).
 | Participant | Vue d'ensemble, Mes billets, Mon profil |
 | Client | Vue d'ensemble, Mes demandes (demandes d'organisation, devis, suivi de son événement), Mon profil |
 | Prestataire | Vue d'ensemble, Mes réservations (confirmer / refuser), Ma fiche (modifiable), Mon profil |
+| Agent d'accueil | Vue d'ensemble (entrées du jour), Contrôle d'entrée (scan QR, liste des participants sans montants) des seuls événements affectés, de la veille au lendemain, Mes billets, Mon profil |
+| Responsable logistique | Vue d'ensemble (conflits à venir), Ressources (catalogue, affectations sur tous les événements, planning en lecture seule des événements et programmes), Mes billets, Mon profil |
+| Chargé de clientèle | Vue d'ensemble (demandes à traiter), Demandes clients (prise en charge, devis, refus), Catalogue prestataires (lecture seule), Inviter un client, Mes billets, Mon profil |
+| Comptable | Vue d'ensemble (chiffre du mois), Comptabilité (billets vendus, réservations de prestataires, devis acceptés ; exports CSV et PDF ; lecture seule), Mes billets, Mon profil |
+
+Les quatre derniers rôles (métiers de l'agence) sont attribués **uniquement par un administrateur** (invitation sans mot
+de passe) et ne sont jamais proposés à l'inscription publique.
+
+**Connexion par Face ID** : Face ID, Touch ID, l'empreinte Android et Windows Hello passent par la norme WebAuthn
+(bibliothèque `webauthn`). Aucune donnée biométrique n'arrive au serveur : il ne garde qu'une clé publique
+(`utilisateurs.CleAcces`). Activation dans « Mon profil » → Sécurité → Connexion biométrique. WebAuthn exige
+`http://localhost:8000` (pas `127.0.0.1`) ou HTTPS.
 
 ## Stack technique
 
@@ -115,6 +127,7 @@ qu'un lien masqué correspond toujours à une page refusée (HTTP 403).
 - **Front-end** : templates Django, HTML/CSS et JavaScript sans framework
 - **Animations** : IntersectionObserver, View Transitions ; Three.js et GSAP pour l'intro 3D (embarqués dans `static/vendor/`)
 - **Images** : Pillow
+- **Connexion biométrique** : `webauthn` (py_webauthn, clés d'accès WebAuthn)
 
 Architecture **3-tiers** : navigateur web (client), Django (serveur d'application), SQLite/PostgreSQL (serveur de données).
 
@@ -168,6 +181,10 @@ Créés par `seed_demo` :
 | `participant` | `Demo12345!` | Participant |
 | `prestataire` | `Demo12345!` | Prestataire (rattaché à la fiche « Délices de Carthage ») |
 | `client` | `Demo12345!` | Client (une demande d'organisation de chaque statut) |
+| `accueil` | `Demo12345!` | Agent d'accueil (affecté au festival et au forum) |
+| `logistique` | `Demo12345!` | Responsable logistique |
+| `commercial` | `Demo12345!` | Chargé de clientèle |
+| `comptable` | `Demo12345!` | Comptable (lecture seule) |
 
 > ⚠️ Ces identifiants servent uniquement au développement local. Ne les utilisez pas en production.
 
@@ -181,7 +198,7 @@ Les paramètres sensibles se lisent dans le fichier `.env` à la racine du proje
 | `DJANGO_SECRET_KEY` | Clé secrète Django | clé de développement (**à changer en production**) |
 | `DJANGO_DEBUG` | `1` = mode debug, `0` = production | `1` |
 | `DJANGO_ALLOWED_HOSTS` | Hôtes autorisés si `DEBUG=0`, séparés par des virgules | vide |
-| `EVENZA_URL_PUBLIQUE` | Adresse du site utilisée dans les liens des e-mails | l'hôte local de la requête |
+| `EVENZA_URL_PUBLIQUE` | Adresse du site utilisée dans les liens des e-mails ; donne aussi l'identifiant de site et l'origine attendus par WebAuthn (Face ID) | l'hôte local de la requête (WebAuthn : `localhost`) |
 | `EMAIL_HOST_USER` | Adresse Gmail d'envoi des e-mails | vide |
 | `EMAIL_HOST_PASSWORD` | Mot de passe d'application Google (16 caractères), **jamais** le mot de passe du compte | vide |
 | `DJANGO_EMAIL_BACKEND` | Force un backend d'envoi précis (prioritaire sur le reste) | non défini |

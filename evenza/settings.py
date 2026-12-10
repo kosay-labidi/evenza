@@ -118,3 +118,22 @@ EVENZA_CONTACT = {
     "horaires": "Lundi – vendredi · 9 h – 18 h",
     "reseaux": [],
 }
+
+# ---- Clés d'accès WebAuthn : Face ID, Touch ID, empreinte, Windows Hello (Tâche 16) ----
+# Aucune donnée biométrique n'arrive au serveur : il ne stocke qu'une clé publique (utilisateurs.CleAcces).
+# L'identifiant du site (RP ID) et l'origine attendue sont déduits de EVENZA_URL_PUBLIQUE. WebAuthn refuse une
+# adresse IP comme identifiant de site : en local, ouvrez http://localhost:8000 (pas 127.0.0.1) ou un tunnel HTTPS.
+def _webauthn_depuis_url(url):
+    from urllib.parse import urlsplit
+    morceaux = urlsplit(url or "http://localhost:8000")
+    hote = morceaux.hostname or "localhost"
+    if hote.replace(".", "").isdigit() or hote.startswith("["):     # adresse IP : non admise par WebAuthn
+        hote, netloc = "localhost", f"localhost:{morceaux.port}" if morceaux.port else "localhost"
+    else:
+        netloc = morceaux.netloc
+    return hote, f"{morceaux.scheme or 'http'}://{netloc}"
+
+
+WEBAUTHN_RP_ID, WEBAUTHN_ORIGINE = _webauthn_depuis_url(os.environ.get("EVENZA_URL_PUBLIQUE", ""))
+WEBAUTHN_RP_NAME = "Évenza"
+WEBAUTHN_DUREE_DEFI = 5 * 60          # secondes : un défi (challenge) expire au bout de 5 minutes

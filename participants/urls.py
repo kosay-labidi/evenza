@@ -19,6 +19,9 @@ urlpatterns = [
     path("evenement/<int:evenement_pk>/billets/nouveau/", views.TypeBilletCreateView.as_view(), name="type_creer"),
     path("evenement/<int:evenement_pk>/liste/", views.ParticipantsEvenementView.as_view(), name="liste"),
     path("evenement/<int:evenement_pk>/checkin/", views.CheckinView.as_view(), name="checkin"),
+    # Tâche 16 : espace de l'agent d'accueil
+    path("accueil/", views.AccueilAgentView.as_view(), name="accueil"),
+    path("accueil/evenement/<int:evenement_pk>/", views.AccueilListeView.as_view(), name="accueil_liste"),
     path("inscription/<int:pk>/modifier/", views.ModifierInscriptionView.as_view(), name="inscription_modifier"),
     path("inscription/<int:pk>/annuler/", views.AnnulerInscriptionView.as_view(), name="annuler"),
     path("inscription/<int:pk>/avis/", views.AvisCreateView.as_view(), name="avis"),

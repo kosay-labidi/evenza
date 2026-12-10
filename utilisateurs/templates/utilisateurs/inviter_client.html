@@ -1,0 +1,18 @@
+{% extends "form_base.html" %}{% block title %}Inviter un client{% endblock %}
+{% comment %} Tâche 16 : le chargé de clientèle crée le compte d'un client sans mot de passe ; le client reçoit une
+   invitation par e-mail pour choisir le sien. Le rôle est toujours « Client ». {% endcomment %}
+{% block eyebrow %}Espace clientèle{% endblock %}
+{% block heading %}Inviter un <em>client</em>{% endblock %}
+{% block content %}
+<section class="card narrow form-card">
+  <p class="muted" style="margin-top:0">Le compte est créé avec le rôle <b>Client</b>, sans mot de passe. Votre contact reçoit un e-mail pour activer son compte et suivre ses demandes d'organisation.</p>
+  <form method="post" class="form" novalidate>
+    {% csrf_token %}
+    {% include "partials/form_fields.html" %}
+    <div class="actions">
+      <button class="btn primary" type="submit">Envoyer l'invitation</button>
+      <a class="btn ghost" href="{% url 'core:dashboard' %}">Annuler</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -47,6 +47,11 @@ class Command(BaseCommand):
                 [("Yassine", "Trabelsi"), ("Amira", "Gharbi"), ("Omar", "Jaziri"), ("Lina", "Mansour")], start=2)]
         presta = user("prestataire", "PRESTATAIRE", "Nour", "Traiteur")
         client = user("client", "CLIENT", "Mehdi", "Ben Salah")
+        # Tâche 16 : un compte par métier de l'agence (même mot de passe que les autres comptes de démo)
+        agent = user("accueil", "AGENT_ACCUEIL", "Rania", "Accueil")
+        user("logistique", "LOGISTIQUE", "Walid", "Logistique")
+        user("commercial", "COMMERCIAL", "Ines", "Clientèle")
+        user("comptable", "COMPTABLE", "Hichem", "Comptable")
 
         # --- référentiels ---
         cats = {n: Categorie.objects.get_or_create(nom=n)[0] for n in ["Concert", "Mariage", "Conférence", "Gala", "Festival"]}
@@ -139,12 +144,20 @@ class Command(BaseCommand):
 
         self._demandes(client, org, cats, lieux, now)
 
+        # --- Tâche 16 : l'agent d'accueil est affecté au festival et au forum ---
+        festival.agents_accueil.add(agent)
+        conf.agents_accueil.add(agent)
+
         self.stdout.write(self.style.SUCCESS("Données de démonstration créées."))
         self.stdout.write("  admin        / Admin12345!   (superutilisateur, /admin/)")
         self.stdout.write(f"  organisateur / {MDP}")
         self.stdout.write(f"  participant  / {MDP}")
         self.stdout.write(f"  client       / {MDP}   (une demande d'organisation de chaque statut)")
         self.stdout.write(f"  prestataire  / {MDP}   (fiche « Délices de Carthage »)")
+        self.stdout.write(f"  accueil      / {MDP}   (agent d'accueil : festival et forum)")
+        self.stdout.write(f"  logistique   / {MDP}   (responsable logistique)")
+        self.stdout.write(f"  commercial   / {MDP}   (chargé de clientèle)")
+        self.stdout.write(f"  comptable    / {MDP}   (comptable, lecture seule)")
 
     @staticmethod
     def _demandes(client, org, cats, lieux, now):

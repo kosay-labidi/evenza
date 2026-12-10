@@ -1,0 +1,53 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}Comptabilité{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'css/metiers.css' %}?v=1">{% endblock %}
+{% comment %} Tâche 16 : comptabilité en lecture seule (comptable ; admin en supervision). Aucun formulaire POST :
+   le filtre est en GET et les exports sont de simples liens. {% endcomment %}
+{% block banner %}
+<section class="page-banner">
+  <div><span class="eyebrow">Espace comptable</span><h1>Comptabi<em>lité</em></h1>
+    <p>Billets vendus, réservations de prestataires et devis acceptés du {{ du|date:"d/m/Y" }} au {{ au|date:"d/m/Y" }}{% if evenement %} · {{ evenement.titre }}{% endif %}.</p></div>
+  <div class="actions">
+    <a class="btn primary" href="{% url 'core:comptabilite_csv' %}{% if params %}?{{ params }}{% endif %}">Exporter en CSV</a>
+    <a class="btn" href="{% url 'core:comptabilite_pdf' %}{% if params %}?{{ params }}{% endif %}">Exporter en PDF</a>
+  </div>
+</section>
+{% endblock %}
+{% block content %}
+<form class="filters m-filtres" method="get" aria-label="Filtrer par période et par événement">
+  {% for champ in form %}<label class="m-filtre"><span>{{ champ.label }}</span>{{ champ }}</label>{% endfor %}
+  <button class="btn primary sm" type="submit">Afficher</button>
+  {% if params %}<a class="btn ghost sm" href="{{ request.path }}">Mois en cours</a>{% endif %}
+</form>
+{% if form.non_field_errors %}<div class="msg error" role="alert">{{ form.non_field_errors|join:" " }} Le mois en cours est affiché.</div>{% endif %}
+
+<div class="kpi-grid stagger">
+  <div class="kpi"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="comptabilite" taille=22 %}</span><b>{{ releve.totaux.recettes|floatformat:2 }}</b><span>Recettes (DT)</span></div>
+  <div class="kpi"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="billet" taille=22 %}</span><b>{{ releve.totaux.billets|floatformat:2 }}</b><span>Billets vendus (DT) · {{ releve.totaux.places }} place(s)</span></div>
+  <div class="kpi"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="demandes" taille=22 %}</span><b>{{ releve.totaux.devis|floatformat:2 }}</b><span>Devis acceptés (DT)</span></div>
+  <div class="kpi"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="prestataires" taille=22 %}</span><b>{{ releve.totaux.reservations|floatformat:2 }}</b><span>Réservations prestataires (DT)</span></div>
+</div>
+
+<section class="panel m-bloc" aria-labelledby="t-billets">
+  <div class="panel-head"><h2 id="t-billets">Billets vendus</h2><span class="muted small">{{ releve.billets|length }}</span></div>
+  <div class="table-wrap flat"><table class="table"><thead><tr><th>Date</th><th>Événement</th><th>Billet</th><th>Participant</th><th>E-mail</th><th class="m-num">Montant (DT)</th></tr></thead><tbody>
+  {% for i in releve.billets %}<tr><td>{{ i.date_inscription|date:"d/m/Y" }}</td><td>{{ i.evenement.titre }}</td><td>{{ i.type_billet.nom|default:"Entrée" }} × {{ i.quantite }}</td><td>{{ i.participant.get_full_name|default:i.participant.username }}</td><td>{{ i.participant.email }}</td><td class="m-num">{{ i.montant|floatformat:2 }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="muted">Aucun billet vendu sur cette période.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="panel m-bloc" aria-labelledby="t-devis">
+  <div class="panel-head"><h2 id="t-devis">Devis acceptés</h2><span class="muted small">{{ releve.devis|length }}</span></div>
+  <div class="table-wrap flat"><table class="table"><thead><tr><th>Date</th><th>Demande</th><th>Client</th><th>E-mail</th><th>Statut</th><th class="m-num">Montant (DT)</th></tr></thead><tbody>
+  {% for d in releve.devis %}<tr><td>{{ d.date_maj|date:"d/m/Y" }}</td><td>{{ d.titre }}</td><td>{{ d.client.get_full_name|default:d.client.username }}</td><td>{{ d.client.email }}</td><td><span class="badge termine">{{ d.get_statut_display }}</span></td><td class="m-num">{{ d.montant_devis|floatformat:2 }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="muted">Aucun devis accepté sur cette période.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="panel m-bloc" aria-labelledby="t-resa">
+  <div class="panel-head"><h2 id="t-resa">Réservations de prestataires</h2><span class="muted small">{{ releve.reservations|length }}</span></div>
+  <div class="table-wrap flat"><table class="table"><thead><tr><th>Date</th><th>Événement</th><th>Prestataire</th><th>Service</th><th class="m-num">Montant (DT)</th></tr></thead><tbody>
+  {% for r in releve.reservations %}<tr><td>{{ r.date_demande|date:"d/m/Y" }}</td><td>{{ r.evenement.titre }}</td><td>{{ r.prestataire.nom }}</td><td>{{ r.service }}</td><td class="m-num">{{ r.montant|floatformat:2 }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">Aucune réservation confirmée sur cette période.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

@@ -677,3 +677,8 @@ html.film-on,html.film-on body{overflow:hidden}
 .role-pill.role-participant{background:var(--ok-bg);color:var(--ok)}
 .role-pill.role-prestataire{background:var(--color-soft-pink);color:var(--color-primary)}
 .role-pill.role-client{background:var(--info-bg);color:var(--info)}
+/* Tâche 16 : métiers de l'agence (mêmes teintes que .u-role-*, aucun vert) */
+.role-pill.role-agent_accueil{background:var(--err-bg);color:var(--err)}
+.role-pill.role-logistique{background:color-mix(in srgb,var(--bronze) 35%,var(--cream));color:var(--ink)}
+.role-pill.role-commercial{background:var(--cream);color:var(--ink);box-shadow:inset 0 0 0 1px var(--gold)}
+.role-pill.role-comptable{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}

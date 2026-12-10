@@ -21,6 +21,8 @@ def navigation(request):
 # libellé affiché sous « Bienvenue, <prénom> » selon le rôle
 LIBELLES_BIENVENUE = {"ORGANISATEUR": "Espace organisateur", "PARTICIPANT": "Vos billets et événements",
                       "PRESTATAIRE": "Espace prestataire", "CLIENT": "Espace client"}
+LIBELLES_BIENVENUE.update({"AGENT_ACCUEIL": "Espace accueil", "LOGISTIQUE": "Espace logistique",   # Tâche 16
+                           "COMMERCIAL": "Espace clientèle", "COMPTABLE": "Espace comptable"})
 
 
 def bienvenue(request):

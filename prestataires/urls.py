@@ -5,6 +5,7 @@ from . import views
 app_name = "prestataires"
 urlpatterns = [
     path("", views.PrestataireListView.as_view(), name="liste"),
+    path("catalogue/", views.CatalogueLectureView.as_view(), name="catalogue"),   # Tâche 16 : lecture seule
     path("nouveau/", views.PrestataireCreateView.as_view(), name="creer"),
     path("a-valider/", views.PrestatairesAValiderView.as_view(), name="a_valider"),
     path("<int:pk>/approuver/", views.PrestataireValidationView.as_view(decision="approuver"), name="approuver"),

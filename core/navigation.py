@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from importlib import import_module
 from typing import Callable
 
-from .permissions import est_connecte, peut_reserver_billet
+from .permissions import est_comptable, est_connecte, peut_reserver_billet
 
 
 @dataclass(frozen=True)
@@ -48,6 +48,13 @@ ESPACE_PERSONNEL = (
 )
 
 
+# Pages propres à un métier de l'agence qui ne relèvent d'aucune des six gestions (Tâche 16).
+ESPACE_METIERS = (
+    Module("comptabilite", "Comptabilité", "core:comptabilite", "comptabilite", est_comptable, namespace="core",
+           urls_actives=("comptabilite", "comptabilite_csv", "comptabilite_pdf")),
+)
+
+
 def modules():
     """Les six modules métier, dans l'ordre, lus depuis ``<app>/navigation.py``."""
     return [import_module(f"{app}.navigation").MODULE for app in ORDRE_MODULES]
@@ -59,6 +66,7 @@ def espace_personnel():
     avec ``acces=acces_espace_client``), et « Mon profil » toujours en dernier, pour tous les rôles.
     Chaque lien n'est affiché qu'aux rôles autorisés par son ``acces``."""
     declares = [m for app in ORDRE_MODULES for m in getattr(import_module(f"{app}.navigation"), "ESPACE", ())]
+    declares += list(ESPACE_METIERS)
     communs = [m for m in ESPACE_PERSONNEL if m.cle != "profil"]
     profil = [m for m in ESPACE_PERSONNEL if m.cle == "profil"]
     return (*communs, *declares, *profil)
@@ -77,8 +85,11 @@ def module_actif(request):
     if not match:
         return None
     ns, url = match.namespace, match.url_name
+    user = getattr(request, "user", None)
     for m in espace_personnel():                     # d'abord les pages personnelles (plus spécifiques)
-        if m.namespace == ns and url in m.urls_actives:
+        # Tâche 16 : une page personnelle ne s'active que pour un rôle qui la voit dans son menu (ex. le
+        # check-in est à la fois « Contrôle d'entrée » de l'agent et une page du module Participants).
+        if m.namespace == ns and url in m.urls_actives and (user is None or m.acces(user)):
             return m.cle
     if ns == "core" and url == "dashboard":
         return APERCU.cle

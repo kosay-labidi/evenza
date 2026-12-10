@@ -24,6 +24,12 @@ class Utilisateur(AbstractUser):
         PARTICIPANT = "PARTICIPANT", "Participant"
         PRESTATAIRE = "PRESTATAIRE", "Prestataire"
         CLIENT = "CLIENT", "Client"
+        # Métiers de l'agence (Tâche 16) : rôles internes attribués uniquement par un administrateur,
+        # jamais proposés à l'inscription publique.
+        AGENT_ACCUEIL = "AGENT_ACCUEIL", "Agent d'accueil"
+        LOGISTIQUE = "LOGISTIQUE", "Responsable logistique"
+        COMMERCIAL = "COMMERCIAL", "Chargé de clientèle"
+        COMPTABLE = "COMPTABLE", "Comptable"
 
     role = models.CharField(max_length=15, choices=Role.choices, default=Role.PARTICIPANT)
     telephone = models.CharField("téléphone", max_length=20, blank=True)
@@ -79,6 +85,23 @@ class Utilisateur(AbstractUser):
     def est_prestataire(self):
         return self.role == self.Role.PRESTATAIRE
 
+    # Métiers de l'agence (Tâche 16) : rôles distincts et non cumulables.
+    @property
+    def est_agent_accueil(self):
+        return self.role == self.Role.AGENT_ACCUEIL
+
+    @property
+    def est_logistique(self):
+        return self.role == self.Role.LOGISTIQUE
+
+    @property
+    def est_commercial(self):
+        return self.role == self.Role.COMMERCIAL
+
+    @property
+    def est_comptable(self):
+        return self.role == self.Role.COMPTABLE
+
 
 # ---- Fichiers de photo : on supprime l'ancien fichier quand la photo est remplacée, retirée ou le compte supprimé.
 def _supprimer_fichier_apres_commit(fichier):
@@ -122,6 +145,11 @@ class JournalAction(models.Model):
         MOT_DE_PASSE_MODIFIE = "MOT_DE_PASSE_MODIFIE", "Mot de passe modifié"
         CONNEXION_BLOQUEE = "CONNEXION_BLOQUEE", "Connexion bloquée"
         ANONYMISATION = "ANONYMISATION", "Anonymisation"
+        # Clés d'accès WebAuthn (Tâche 16) : details ne contient que le nom de l'appareil.
+        CLE_AJOUTEE = "CLE_AJOUTEE", "Clé d'accès ajoutée"
+        CLE_RETIREE = "CLE_RETIREE", "Clé d'accès retirée"
+        CLES_REVOQUEES = "CLES_REVOQUEES", "Clés d'accès révoquées"
+        CONNEXION_CLE = "CONNEXION_CLE", "Connexion par clé d'accès"
 
     date = models.DateTimeField(auto_now_add=True, db_index=True)
     acteur = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True,
@@ -140,3 +168,27 @@ class JournalAction(models.Model):
 
     def __str__(self):
         return f"{self.get_action_display()} · {self.cible_libelle}"
+
+
+class CleAcces(models.Model):
+    """Clé d'accès WebAuthn (Face ID, Touch ID, empreinte, Windows Hello).
+
+    Aucune donnée biométrique : la vérification biométrique a lieu sur l'appareil, le serveur ne garde que
+    la clé PUBLIQUE et l'identifiant de la clé. ``compteur`` (signCount) sert à détecter une clé clonée.
+    """
+    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name="cles_acces")
+    credential_id = models.BinaryField("identifiant de la clé", unique=True)
+    cle_publique = models.BinaryField("clé publique")
+    compteur = models.PositiveBigIntegerField("compteur de signatures", default=0)
+    nom_appareil = models.CharField("nom de l'appareil", max_length=60)
+    transports = models.JSONField("transports", default=list, blank=True)
+    date_creation = models.DateTimeField("ajoutée le", auto_now_add=True)
+    derniere_utilisation = models.DateTimeField("dernière utilisation", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "clé d'accès"
+        verbose_name_plural = "clés d'accès"
+        ordering = ["-date_creation", "-pk"]
+
+    def __str__(self):
+        return f"{self.nom_appareil} · {self.utilisateur}"
