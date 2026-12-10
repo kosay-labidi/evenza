@@ -3,7 +3,11 @@
    --cs-bronze-fonce : bronze assombri par l'encre (≈ 5:1 sur crème), pour le petit texte bronze, car le bronze
    du site (2,9:1) n'est pas assez contrasté sur fond crème. */
 .cs{--cs-bronze-fonce:color-mix(in srgb,var(--bronze) 62%,var(--ink));--cs-ecart:28px}
-.cs > * + *{margin-top:var(--cs-ecart)}
+/* Espacement régulier entre les blocs (bandeau, tuiles, formulaire ouvert, Vos appareils, Activité de sécurité) :
+   gap d'une colonne flex, indépendant des marges propres à chaque bloc. Un bloc masqué ([hidden]) ou le titre de
+   section masqué visuellement (position absolue, avec JS) ne crée pas d'écart. */
+.cs:not([hidden]){display:flex;flex-direction:column;gap:var(--cs-ecart)}
+.cs > *{margin-top:0;margin-bottom:0}
 .cs ul{margin:0;padding:0;list-style:none}
 .cs-surtitre{margin:0 0 8px;font:600 12px/1.3 var(--font-body);letter-spacing:.22em;text-transform:uppercase;color:var(--cs-bronze-fonce)}
 .cs-aide{margin:0;font-size:14px;color:var(--color-text-muted)}
@@ -67,7 +71,7 @@
 .cs-tuile-sombre .cs-lien:focus-visible{outline-color:var(--gold)}
 
 /* formulaire de mot de passe (ouvert par « Modifier → ») */
-.cs .cs-form-mdp{max-width:none;margin-top:var(--cs-ecart);padding:24px 28px;border:1px solid var(--color-border);border-radius:var(--radius-lg);
+.cs .cs-form-mdp{max-width:none;padding:24px 28px;border:1px solid var(--color-border);border-radius:var(--radius-lg);
   background:var(--color-surface);box-shadow:var(--shadow-sm)}
 .cs-form-mdp > .pf-champ,.cs-form-mdp > .msg{max-width:520px}
 
@@ -140,7 +144,6 @@
 
 /* ---- Mobile ---- */
 @media (max-width:700px){
-  .cs{--cs-ecart:22px}
   .cs-bandeau{flex-direction:column;gap:22px;text-align:center}
   .cs-phrase{margin-inline:auto}
   .cs-tuiles,.cs-grille{grid-template-columns:minmax(0,1fr)}
@@ -154,4 +157,3 @@
   .cs-tuile:hover{transform:none}
   .cs-lien:hover [aria-hidden],.cs-ajout-btn:hover .cs-ajout-plus{transform:none}
 }
-.pf.is-js .cs > .pf-titre-section + *{margin-top:0}                 /* titre de section masqué visuellement */
