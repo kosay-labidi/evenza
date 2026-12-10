@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}{% load static %}{% block title %}Vue d'ensemble{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'css/metiers.css' %}?v=1">{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'css/cles_acces.css' %}?v=2">{% endblock %}
 {% block banner %}
 <section class="page-banner">
   <div><span class="eyebrow">{{ user.get_role_display }}</span><h1>Bonjour {{ user.first_name|default:user.username }}</h1><p>Voici l'essentiel de votre activité Évenza.</p></div>
@@ -7,17 +7,13 @@
     {% if vue_agence %}<a class="btn primary" href="{% url 'evenements:creer' %}">Nouvel événement</a><a class="btn ghost" href="{% url 'evenements:mes_evenements' %}">Mes événements</a>
     {% elif vue_prestataire %}<a class="btn primary" href="{% url 'prestataires:mes_reservations' %}">Mes réservations</a>
     {% elif vue_client %}<a class="btn primary" href="{% url 'evenements:demande_creer' %}">Nouvelle demande</a><a class="btn ghost" href="{% url 'evenements:mes_demandes' %}">Mes demandes</a>
-    {% elif vue_accueil %}<a class="btn primary" href="{% url 'participants:accueil' %}">Contrôle d'entrée</a>
-    {% elif vue_logistique %}<a class="btn primary" href="{% url 'ressources:planning' %}">Planning</a><a class="btn ghost" href="{% url 'ressources:liste' %}">Catalogue</a>
-    {% elif vue_commercial %}<a class="btn primary" href="{% url 'evenements:demandes_agence' %}">Demandes clients</a><a class="btn ghost" href="{% url 'utilisateurs:inviter_client' %}">Inviter un client</a>
-    {% elif vue_comptable %}<a class="btn primary" href="{% url 'core:comptabilite' %}">Comptabilité</a>
     {% elif vue_billets %}<a class="btn primary" href="{% url 'evenements:liste' %}">Réserver un événement</a>{% endif %}
   </div>
 </section>
 {% endblock %}
 {% block content %}
 {% if incitation_cle %}
-{# Tâche 16 : incitation discrète, non bloquante (administrateurs et comptables sans clé d'accès) #}
+{# Tâche 16 : incitation discrète, non bloquante (administrateur sans clé d'accès) #}
 <aside class="m-incitation" aria-labelledby="t-incitation">
   <span class="m-incitation-ico" aria-hidden="true">{% include "partials/icon.html" with nom="empreinte" taille=22 %}</span>
   <div><b id="t-incitation">Protégez votre compte avec Face ID</b>
@@ -100,8 +96,6 @@
   </section>
   {% include "core/_calendrier.html" %}
 </div>
-{% elif vue_metier %}
-{% include "core/_dashboard_metier.html" %}
 {% else %}
 <div class="kpi-grid stagger">
   <div class="kpi"><span class="kpi-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/></svg></span><b data-count="{{ nb_billets }}">{{ nb_billets }}</b><span>Billets confirmés</span></div>
@@ -111,7 +105,7 @@
 {% endif %}
 
 {% if vue_billets %}
-<div class="dash-grid{% if vue_agence or vue_metier %} one{% endif %}">
+<div class="dash-grid{% if vue_agence %} one{% endif %}">
   <section class="panel">
     <div class="panel-head"><h2>Mes inscriptions</h2><a href="{% url 'participants:mes_inscriptions' %}">Tout voir</a></div>
     <div class="table-wrap flat"><table class="table"><thead><tr><th>Événement</th><th>Date</th><th>Statut</th><th><span class="sr-only">Action</span></th></tr></thead><tbody>
@@ -119,7 +113,7 @@
     {% empty %}<tr><td colspan="4" class="muted">Aucune inscription. <a href="{% url 'evenements:liste' %}">Découvrir les événements</a></td></tr>{% endfor %}
     </tbody></table></div>
   </section>
-  {% if not vue_agence and not vue_metier %}{% include "core/_calendrier.html" %}{% endif %}
+  {% if not vue_agence %}{% include "core/_calendrier.html" %}{% endif %}
 </div>
 {% endif %}
 {% endblock %}

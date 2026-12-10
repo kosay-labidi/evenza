@@ -468,7 +468,9 @@ class GabaritsEmailsTests(TestCase):
                    if f.suffix in (".txt", ".html") and not f.name.startswith(("_", "base"))}
         self.assertEqual(modeles, {"invitation", "reinitialisation", "bienvenue", "fiche_approuvee", "fiche_refusee",
                                    "alerte_mot_de_passe", "alerte_blocage", "compte_supprime",
-                                   "nouvel_appareil"})                      # Tâche 16 : clé d'accès ajoutée
+                                   "nouvel_appareil",                       # Tâche 16 : clé d'accès ajoutée
+                                   # Tâche 17 : code à 6 chiffres, lien magique (et son refus sans lien)
+                                   "code_verification", "lien_connexion", "lien_connexion_refuse"})
         for m in modeles:
             self.assertTrue((dossier / f"{m}.txt").exists(), m)
             self.assertTrue((dossier / f"{m}.html").exists(), m)

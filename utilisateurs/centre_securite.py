@@ -18,24 +18,26 @@ from .models import JournalAction
 
 A = JournalAction.Action
 
-# ---------------------------------------------------------------- score (3 protections)
-TOTAL_PROTECTIONS = 3
+# ---------------------------------------------------------------- score (4 protections, Tâche 17)
+TOTAL_PROTECTIONS = 4
 ANNEAU_RAYON = 74                                   # SVG de 168 px, trait de 12 px
 
 
 def score(compte, nb_cles):
-    """Les 3 protections : mot de passe utilisable, au moins une clé d'accès, adresse e-mail renseignée.
-    Renvoie le score, le titre (deux parties : texte puis mots en italique), la phrase et l'anneau SVG."""
+    """Les 4 protections : mot de passe utilisable, au moins une clé d'accès, adresse e-mail renseignée, double
+    authentification. Renvoie le score, le titre (texte puis mots en italique), la phrase et l'anneau SVG."""
     protections = [
         ("mot de passe", compte.has_usable_password()),
         ("Face ID", nb_cles > 0),
         ("alertes e-mail", bool(compte.email)),
+        ("double authentification", bool(compte.double_auth_active)),
     ]
     points = sum(1 for _, actif in protections if actif)
     manquantes = [nom for nom, actif in protections if not actif]
     if points >= TOTAL_PROTECTIONS:
         niveau, titre, accent = "complet", "Votre compte est", "bien protégé"
-        phrase = "Mot de passe, Face ID et alertes e-mail : toutes vos protections sont en place."
+        phrase = ("Mot de passe, Face ID, alertes e-mail et double authentification : toutes vos protections "
+                  "sont en place.")
     elif points == TOTAL_PROTECTIONS - 1:
         niveau, titre, accent = "presque", "Votre compte est", "presque protégé"
         phrase = f"Il vous reste une protection à activer : {manquantes[0]}."
@@ -46,7 +48,7 @@ def score(compte, nb_cles):
     return {
         "points": points, "total": TOTAL_PROTECTIONS, "niveau": niveau,
         "titre": titre, "accent": accent, "phrase": phrase,
-        "proposer_face_id": points <= 1,
+        "proposer_face_id": niveau == "faible" and nb_cles == 0,
         "anneau": {"rayon": ANNEAU_RAYON, "circonference": f"{circonference:.2f}",
                    "decalage": f"{circonference * (1 - points / TOTAL_PROTECTIONS):.2f}"},
     }
@@ -90,7 +92,11 @@ def empreinte_cle(credential_id):
 
 
 # ---------------------------------------------------------------- « Activité de sécurité »
-ACTIONS_SECURITE = (A.CONNEXION_CLE, A.CLE_AJOUTEE, A.CLE_RETIREE, A.MOT_DE_PASSE_MODIFIE, A.CONNEXION_BLOQUEE)
+ACTIONS_SECURITE = (A.CONNEXION_CLE, A.CLE_AJOUTEE, A.CLE_RETIREE, A.MOT_DE_PASSE_MODIFIE, A.CONNEXION_BLOQUEE,
+                    # Tâche 17
+                    A.DOUBLE_AUTH_ACTIVEE, A.DOUBLE_AUTH_DESACTIVEE, A.CODE_ECHOUE, A.SESSION_FERMEE,
+                    A.SESSIONS_FERMEES, A.CONNEXION_LIEN, A.CONNEXION_GOOGLE, A.GOOGLE_ASSOCIE, A.GOOGLE_DISSOCIE,
+                    A.EXPORT_DONNEES)
 NB_ACTIVITES = 5
 
 
@@ -126,10 +132,22 @@ def dernieres_activites(compte, limite=NB_ACTIVITES):
 
 
 # ---------------------------------------------------------------- tout le contexte de l'onglet
-def contexte(compte, cles):
-    """Contexte complet du « Centre de sécurité ». ``cles`` : la liste des clés d'accès du compte."""
+def contexte(compte, cles, request=None):
+    """Contexte complet du « Centre de sécurité ». ``cles`` : la liste des clés d'accès du compte.
+    ``request`` (Tâche 17) : pour la session courante (« Sessions actives »)."""
+    from . import google
+    from .securite import motif_refus_desactivation_double_auth, motif_refus_dissociation_google
+    from .sessions_actives import lignes
+
     cles = list(cles)
+    google_associe = google.est_associe(compte)
     return {
+        "sessions": lignes(request) if request is not None else [],
+        "double_auth_motif_refus": (motif_refus_desactivation_double_auth(compte)
+                                    if compte.double_auth_active else None),
+        "google_active": google.est_active(),
+        "google_associe": google_associe,
+        "google_motif_refus": motif_refus_dissociation_google(compte) if google_associe else None,
         "securite": score(compte, len(cles)),
         "appareils": appareils(cles),
         "nb_cles": len(cles),

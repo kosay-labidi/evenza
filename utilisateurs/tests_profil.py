@@ -56,7 +56,7 @@ class PageTests(Base):
             self.client.force_login(compte)
             r = self.client.get(URL)
             self.assertEqual(r.status_code, 200, role)
-            # libellé échappé : « Agent d'accueil » (Tâche 16) contient une apostrophe
+            # libellé échappé, au cas où il contiendrait une apostrophe
             self.assertContains(r, f'class="u-role u-role-{role.lower()}">{escape(compte.get_role_display())}</span>')
             self.assertContains(r, f"@{compte.username} · Membre depuis ")
             self.assertContains(r, mois)

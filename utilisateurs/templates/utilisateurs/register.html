@@ -1,6 +1,7 @@
 {% extends "auth_base.html" %}{% block title %}Créer un compte{% endblock %}{% block card_class %}wide{% endblock %}
 {% block card %}
 <div class="auth-head"><span class="eyebrow">Bienvenue</span><h1>Créer un compte</h1></div>
+{% if google_connexion_active %}{% include "partials/bouton_google.html" %}<p class="auth-ou" aria-hidden="true">ou</p>{% endif %}
 <ol class="stepper" id="regSteps" aria-label="Étapes de l'inscription"><li class="on" aria-current="step"><b>1</b><span>Profil</span></li><li data-role="{{ role_prestataire }}"><b>2</b><span>Entreprise</span></li><li><b>3</b><span>Coordonnées</span></li><li><b>4</b><span>Sécurité</span></li></ol>
 <p class="sr-only" id="regEtat" aria-live="polite"></p>
 {% comment %}Sans JavaScript, toutes les étapes restent visibles et le formulaire s'envoie normalement ; le serveur

@@ -157,3 +157,26 @@
   .cs-tuile:hover{transform:none}
   .cs-lien:hover [aria-hidden],.cs-ajout-btn:hover .cs-ajout-plus{transform:none}
 }
+
+/* ---- Tâche 17 : « Télécharger mes données » (onglet Mes données) ---- */
+.pf-export{margin-bottom:24px}
+.pf-export-form{max-width:520px;margin-top:20px;padding-top:20px;border-top:1px solid var(--color-border)}
+.pf-export-form .pf-cle-message{margin-top:12px}
+.pf-export-form [hidden]{display:none}
+
+/* ---- Tâche 17 : tuiles « Double authentification » et « Compte Google », « Sessions actives » ---- */
+.cs-tuile-form{margin-top:auto}
+button.cs-lien{padding:0;border:0;background:none;color:var(--ink);cursor:pointer;text-transform:uppercase}
+.cs-tuile-note{margin:auto 0 0;font-size:13.5px;line-height:1.5;color:var(--color-text-muted)}
+.cs-tuile-ico-google{background:var(--color-surface);border:1px solid var(--color-border)}
+.cs-sessions{padding:24px 28px;border-radius:var(--radius-lg);background:var(--color-surface);border:1px solid var(--color-border);box-shadow:var(--shadow-sm)}
+.cs-sessions .cs-entete{align-items:center;margin-bottom:6px}
+.cs-sessions form{margin:0}
+.cs-session-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cs-session-meta{font-size:13.5px;color:var(--color-text-muted);overflow-wrap:anywhere}
+.cs-sessions .cs-courant{flex:none}
+@media (max-width:640px){
+  .cs-sessions{padding:20px 18px}
+  .cs-sessions .cs-liste li>form,.cs-sessions .cs-liste li>.cs-courant{margin-left:50px}
+}
+.cs-sessions .btn.sm{min-height:44px;white-space:normal}   /* cible tactile de 44 px, libellé long sur mobile */

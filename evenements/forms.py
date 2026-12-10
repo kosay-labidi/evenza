@@ -11,10 +11,8 @@ DT = forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%
 class EvenementForm(forms.ModelForm):
     class Meta:
         model = Evenement
-        fields = ("titre", "description", "categorie", "lieu", "date_debut", "date_fin", "capacite", "prix", "affiche",
-                  "agents_accueil")
-        widgets = {"date_debut": DT, "date_fin": DT, "description": forms.Textarea(attrs={"rows": 4}),
-                   "agents_accueil": forms.CheckboxSelectMultiple}
+        fields = ("titre", "description", "categorie", "lieu", "date_debut", "date_fin", "capacite", "prix", "affiche")
+        widgets = {"date_debut": DT, "date_fin": DT, "description": forms.Textarea(attrs={"rows": 4})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -23,9 +21,6 @@ class EvenementForm(forms.ModelForm):
         self.fields["description"].required = True
         self.fields["prix"].required = True
         self.fields["capacite"].required = True
-        # Tâche 16 : agents d'accueil actifs uniquement (limit_choices_to du modèle filtre déjà le rôle)
-        agents = self.fields["agents_accueil"]
-        agents.queryset = agents.queryset.filter(is_active=True).order_by("last_name", "first_name", "username")
 
     def clean_date_debut(self):
         d = self.cleaned_data.get("date_debut")

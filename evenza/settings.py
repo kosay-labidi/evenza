@@ -34,6 +34,11 @@ INSTALLED_APPS = [
     "prestataires",
     "participants",
     "ressources",
+    # --- Tâche 17 : « Continuer avec Google » (django-allauth ; inactif sans GOOGLE_CLIENT_ID / SECRET) ---
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
 ]
 
 MIDDLEWARE = [
@@ -43,6 +48,8 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "utilisateurs.sessions_actives.ComptesMiddleware",      # Tâche 17 : sessions actives, renforcement admin
+    "allauth.account.middleware.AccountMiddleware",           # Tâche 17 : exigé par django-allauth
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -61,6 +68,7 @@ TEMPLATES = [
                 "core.context_processors.evenza",
                 "core.context_processors.navigation",
                 "core.context_processors.bienvenue",
+                "utilisateurs.google.contexte",          # Tâche 17 : bouton « Continuer avec Google »
             ],
         },
     },
@@ -137,3 +145,29 @@ def _webauthn_depuis_url(url):
 WEBAUTHN_RP_ID, WEBAUTHN_ORIGINE = _webauthn_depuis_url(os.environ.get("EVENZA_URL_PUBLIQUE", ""))
 WEBAUTHN_RP_NAME = "Évenza"
 WEBAUTHN_DUREE_DEFI = 5 * 60          # secondes : un défi (challenge) expire au bout de 5 minutes
+
+
+# ---------------------------------------------------------------- Tâche 17 : connexion avec Google (django-allauth)
+# Active seulement si GOOGLE_CLIENT_ID et GOOGLE_CLIENT_SECRET sont définis dans .env (voir README) : sinon aucun
+# bouton, et les adresses /accounts/google/… répondent 404. Les décisions (compte existant, administrateur, blocage,
+# adresse vérifiée) sont dans utilisateurs.google.AdaptateurGoogle ; allauth ne gère que le dialogue OAuth.
+_GOOGLE_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+_GOOGLE_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        "APPS": [{"client_id": _GOOGLE_ID, "secret": _GOOGLE_SECRET, "key": ""}] if _GOOGLE_ID and _GOOGLE_SECRET
+        else [],
+        "SCOPE": ["profile", "email"],
+        "AUTH_PARAMS": {"prompt": "select_account"},
+        "OAUTH_PKCE_ENABLED": True,
+    }
+}
+SOCIALACCOUNT_ADAPTER = "utilisateurs.google.AdaptateurGoogle"
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = False          # jamais de rattachement automatique par adresse e-mail
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = False
+SOCIALACCOUNT_AUTO_SIGNUP = True
+SOCIALACCOUNT_LOGIN_ON_GET = False                  # le bouton envoie un POST (protégé par CSRF)
+SOCIALACCOUNT_STORE_TOKENS = False                  # aucun jeton Google gardé en base
+ACCOUNT_EMAIL_VERIFICATION = "none"                 # seule une adresse vérifiée par Google est acceptée
+ACCOUNT_LOGIN_METHODS = {"username", "email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "username*"]

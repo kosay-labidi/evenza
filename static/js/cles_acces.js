@@ -147,6 +147,38 @@
     });
   }
 
+  /* ---------- Tâche 17 : vérifier son identité avec Face ID (« Télécharger mes données », compte sans mot de passe) */
+  const reverifier = document.querySelector("[data-cle-reverifier]");
+  if (reverifier) {
+    const sansJs = reverifier.querySelector("[data-cle-sans-js]");
+    if (sansJs) sansJs.hidden = true;
+    const bouton = reverifier.querySelector("[data-cle-reverifier-btn]");
+    const zone = reverifier.querySelector("[data-cle-message]");
+    if (!prisEnCharge()) {
+      afficher(zone, "Ce navigateur ne prend pas en charge Face ID. Choisissez un mot de passe avec « Mot de passe oublié ».", "erreur");
+    } else {
+      bouton.hidden = false;
+      bouton.addEventListener("click", async () => {
+        bouton.disabled = true;
+        bouton.setAttribute("aria-busy", "true");
+        afficher(zone, "Suivez les instructions de votre appareil…", "info");
+        try {
+          const { options } = await envoyer(reverifier.dataset.urlOptions);
+          const cred = await navigator.credentials.get({ publicKey: optionsConnexion(options) });
+          if (!cred) throw Object.assign(new Error(), { name: "NotAllowedError" });
+          const resultat = await envoyer(reverifier.dataset.urlVerifier, { credential: serialiser(cred) });
+          afficher(zone, "Identité vérifiée : le téléchargement commence.", "succes");
+          window.location.assign(resultat.url);
+        } catch (e) {
+          afficher(zone, messageErreur(e), "erreur");
+        } finally {
+          bouton.disabled = false;
+          bouton.removeAttribute("aria-busy");
+        }
+      });
+    }
+  }
+
   /* ---------- « Mon profil », onglet Sécurité (Tâche 16 B) ---------- */
   const profil = document.querySelector("[data-cles-profil]");
   if (profil) {

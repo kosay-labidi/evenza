@@ -14,7 +14,7 @@ from django.views.generic import CreateView, DeleteView, DetailView, FormView, L
 from core.mixins import (AdminRequiredMixin, OrganisateurRequiredMixin, PermissionRequiseMixin,
                          PrestataireRequiredMixin, ProprietaireEvenementMixin,
                          SuppressionDiffereeMixin)
-from core.permissions import (acces_catalogue_prestataires, est_administrateur, est_prestataire, evenements_geres, fiche_prestataire,
+from core.permissions import (est_administrateur, est_prestataire, evenements_geres, fiche_prestataire,
                               invitation_en_attente, peut_inviter_prestataire, peut_organiser,
                               peut_renvoyer_invitation, peut_traiter_reservation, reservations_prestataire)
 from evenements.models import Evenement
@@ -538,30 +538,3 @@ class PrestataireValidationView(AdminRequiredMixin, View):
         envoyer_decision_fiche(request, p)                  # avec le motif et le lien pour corriger la fiche
         messages.success(request, f"« {p} » est refusé. L'organisateur verra le motif sur sa fiche.")
         return redirect(retour)
-
-
-# ---- Catalogue en lecture seule (Tâche 16 : chargé de clientèle) ----
-class CatalogueLectureView(PermissionRequiseMixin, ListView):
-    """Prestataires APPROUVÉS, en lecture seule : nom, services et contact professionnel. Aucun montant, aucune
-    action (ni réservation, ni modification). Lien de menu déclaré dans prestataires/navigation.py."""
-    permission = acces_catalogue_prestataires
-    template_name = "prestataires/catalogue_lecture.html"
-    context_object_name = "prestataires"
-    paginate_by = 20
-
-    def get_queryset(self):
-        qs = Prestataire.objects.approuves().prefetch_related("services").order_by("nom")
-        q = self.request.GET.get("q", "").strip()
-        if q:
-            qs = qs.filter(Q(nom__icontains=q) | Q(services__nom__icontains=q)).distinct()
-        service = self.request.GET.get("service", "")
-        if service in Service.Type.values:
-            qs = qs.filter(pk__in=Prestataire.objects.filter(services__type=service).values("pk"))
-        return qs
-
-    def get_context_data(self, **kwargs):
-        service = self.request.GET.get("service", "")
-        return super().get_context_data(q=self.request.GET.get("q", "").strip(), types_service=Service.Type.choices,
-                                        service_actif=service if service in Service.Type.values else "",
-                                        filtres=urlencode({k: v for k, v in self.request.GET.items() if k != "page"}),
-                                        **kwargs)

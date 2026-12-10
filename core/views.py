@@ -96,11 +96,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         # Blocs affichés : décidés ici avec core.permissions (le template ne teste aucun rôle).
         ctx.update(vue_agence=permissions.peut_organiser(u), vue_prestataire=permissions.est_prestataire(u),
                    vue_client=permissions.est_client(u), vue_billets=permissions.peut_reserver_billet(u))
-        # Tâche 16 : métiers de l'agence (indicateurs propres à chaque rôle) et incitation à activer Face ID
-        ctx.update(vue_accueil=permissions.est_agent_accueil(u), vue_logistique=permissions.est_logistique(u),
-                   vue_commercial=permissions.est_commercial(u), vue_comptable=permissions.est_comptable(u),
-                   incitation_cle=permissions.incitation_cle_acces(u))
-        ctx["vue_metier"] = any(ctx[k] for k in ("vue_accueil", "vue_logistique", "vue_commercial", "vue_comptable"))
+        ctx["incitation_cle"] = permissions.incitation_cle_acces(u)        # Tâche 16 : Face ID (administrateur)
         if ctx["vue_agence"]:
             evts = Evenement.objects.filter(organisateur=u) if not u.est_admin else Evenement.objects.all()
             ctx.update(
@@ -118,8 +114,6 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             dates = self._prestataire(u, ctx)
         elif ctx["vue_client"]:
             dates = self._client(u, ctx)
-        elif ctx["vue_metier"]:
-            dates = self._metier(u, ctx)
         else:
             dates = Evenement.objects.filter(inscriptions__participant=u).exclude(
                 inscriptions__statut=Inscription.Statut.ANNULEE)
@@ -146,39 +140,6 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                    nb_presta_a_venir=a_venir.count(),
                    prochaines_prestations=a_venir.order_by("evenement__date_debut")[:5])
         return Evenement.objects.filter(reservations__in=resas.filter(statut=S.CONFIRMEE))
-
-    @staticmethod
-    def _metier(u, ctx):
-        """Tâche 16 : un indicateur clé par métier, et le calendrier des événements qui le concernent."""
-        if ctx["vue_accueil"]:
-            evenements = permissions.evenements_accueil(u)
-            aujourd_hui = [e for e in evenements if timezone.localtime(e.date_debut).date() <= timezone.localdate()
-                           <= timezone.localtime(e.date_fin).date()]
-            ctx.update(evenements_accueil=evenements,
-                       nb_entrees_jour=Inscription.objects.filter(evenement__in=aujourd_hui, present=True).count(),
-                       nb_attendus_jour=Inscription.objects.filter(evenement__in=aujourd_hui,
-                                                                   statut=Inscription.Statut.CONFIRMEE).count())
-            return Evenement.objects.filter(agents_accueil=u).exclude(statut=Evenement.Statut.ANNULE)
-        if ctx["vue_logistique"]:
-            from ressources.services import conflits_a_venir
-            conflits = conflits_a_venir()
-            ctx.update(conflits=conflits[:5], nb_conflits=len(conflits),
-                       nb_affectations_a_venir=Affectation.objects.filter(fin__gte=timezone.now()).count(),
-                       nb_evenements_a_venir=Evenement.objects.filter(date_debut__gte=timezone.now())
-                       .exclude(statut=Evenement.Statut.ANNULE).count())
-            return Evenement.objects.exclude(statut=Evenement.Statut.ANNULE).filter(affectations__isnull=False)
-        if ctx["vue_commercial"]:
-            S = DemandeEvenement.Statut
-            demandes = permissions.demandes_agence_visibles(u)
-            ctx.update(nb_demandes_a_traiter=demandes.filter(statut__in=(S.SOUMISE, S.EN_ETUDE)).count(),
-                       nb_devis_en_attente=demandes.filter(statut=S.DEVIS_PROPOSE).count(),
-                       nb_mes_demandes=demandes.filter(responsable=u).count(),
-                       demandes_recentes=demandes.order_by("-date_maj")[:6])
-            return Evenement.objects.filter(demande__responsable=u)
-        from .comptabilite import debut_du_mois, fin_du_mois, releve
-        totaux = releve(debut_du_mois(), fin_du_mois())["totaux"]
-        ctx.update(chiffre_mois=totaux["recettes"], totaux_mois=totaux, mois=debut_du_mois())
-        return Evenement.objects.none()
 
     @staticmethod
     def _client(u, ctx):

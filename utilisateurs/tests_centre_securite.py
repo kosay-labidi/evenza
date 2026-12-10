@@ -34,39 +34,50 @@ class Base(TestCase):
 
 
 class ScoreTests(Base):
-    def test_trois_sur_trois(self):
+    """Tâche 17 : 4 protections (mot de passe, Face ID, alertes e-mail, double authentification)."""
+    def test_quatre_sur_quatre(self):
         self.cle()
+        Utilisateur.objects.filter(pk=self.sara.pk).update(double_auth_active=True)
         r = self.page()
-        self.assertEqual(r.context["securite"]["points"], 3)
-        self.assertContains(r, 'aria-label="Score de sécurité : 3 sur 3"')
+        self.assertEqual(r.context["securite"]["points"], 4)
+        self.assertContains(r, 'aria-label="Score de sécurité : 4 sur 4"')
         self.assertContains(r, "Votre compte est <em>bien protégé</em>", html=False)
         self.assertNotContains(r, "data-cle-lancer>Activer Face ID</a>")
 
-    def test_deux_sur_trois(self):
-        r = self.page()                                            # mot de passe + e-mail, pas de clé
-        self.assertEqual(r.context["securite"]["points"], 2)
-        self.assertContains(r, 'aria-label="Score de sécurité : 2 sur 3"')
+    def test_trois_sur_quatre(self):
+        self.cle()                                                 # mot de passe + clé + e-mail
+        r = self.page()
+        self.assertEqual(r.context["securite"]["points"], 3)
+        self.assertContains(r, 'aria-label="Score de sécurité : 3 sur 4"')
         self.assertContains(r, "Votre compte est <em>presque protégé</em>", html=False)
-        self.assertContains(r, "Face ID.")                          # la protection qui manque est nommée
+        self.assertContains(r, "double authentification.")         # la protection qui manque est nommée
 
-    def test_un_sur_trois_propose_face_id(self):
+    def test_deux_sur_quatre_propose_face_id(self):
+        r = self.page()                                            # mot de passe + e-mail
+        self.assertEqual(r.context["securite"]["points"], 2)
+        self.assertContains(r, 'aria-label="Score de sécurité : 2 sur 4"')
+        self.assertContains(r, "Renforcez <em>votre compte</em>", html=False)
+        self.assertContains(r, "Face ID, double authentification.")
+        self.assertContains(r, 'class="btn primary cs-bandeau-btn" href="#appareils" data-cle-lancer>Activer Face ID</a>')
+
+    def test_un_sur_quatre(self):
         Utilisateur.objects.filter(pk=self.sara.pk).update(email="")
         r = self.page()
         self.assertEqual(r.context["securite"]["points"], 1)
-        self.assertContains(r, 'aria-label="Score de sécurité : 1 sur 3"')
-        self.assertContains(r, "Renforcez <em>votre compte</em>", html=False)
-        self.assertContains(r, 'class="btn primary cs-bandeau-btn" href="#appareils" data-cle-lancer>Activer Face ID</a>')
+        self.assertContains(r, 'aria-label="Score de sécurité : 1 sur 4"')
 
     def test_mot_de_passe_inutilisable_compte(self):
         self.sara.set_unusable_password()
         self.assertEqual(centre_securite.score(self.sara, 0)["points"], 1)
         self.assertEqual(centre_securite.score(self.sara, 1)["points"], 2)
+        self.sara.double_auth_active = True
+        self.assertEqual(centre_securite.score(self.sara, 1)["points"], 3)
 
 
 class TuilesTests(Base):
     def test_face_id_inactif_sans_cle(self):
         r = self.page()
-        self.assertContains(r, '<span class="cs-statut cs-inactif">Inactif</span>', count=1)
+        self.assertContains(r, '<span class="cs-statut cs-inactif">Inactif</span>', count=2)   # Face ID + double auth
         self.assertContains(r, "Activer Face ID <span")
 
     def test_face_id_deux_appareils(self):

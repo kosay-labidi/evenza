@@ -5,3 +5,6 @@ svglib>=1.5
 fonttools[woff]>=4.0
 python-dotenv>=1.0
 webauthn>=2.0
+
+# Tâche 17 : « Continuer avec Google » (sans GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET dans .env : désactivé)
+django-allauth[socialaccount]>=65,<66

@@ -24,22 +24,22 @@ from django.utils.http import urlsafe_base64_encode
 from django.views.generic import CreateView, DeleteView, DetailView, FormView, ListView, UpdateView, View
 
 from core.mixins import AdminRequiredMixin, PermissionRequiseMixin, SuppressionDiffereeMixin
-from core.permissions import (peut_envoyer_lien_reinitialisation, peut_gerer_compte, peut_inviter_client,
+from core.permissions import (peut_envoyer_lien_reinitialisation, peut_gerer_compte,
                               peut_renvoyer_invitation_compte, peut_revoquer_cles)
 from participants.models import Inscription
 
 from . import filtres, roles
 from .forms import ConfirmationSuppressionCompteForm, PhotoProfilForm
 from .validateurs import PHOTO_TAILLE_MAX_MO, longueur_min_mot_de_passe, regles_mot_de_passe
-from .forms import InvitationClientForm
 from .forms import (MSG_EMAIL_PRIS, ChangementMotDePasseForm, InscriptionCompteForm, NouveauMotDePasseForm,
                     ProfilForm, UtilisateurAdminForm, UtilisateurCreationAdminForm, email_deja_utilise)
 from .emails import envoyer
-from . import anonymisation, centre_securite, journal
+from . import anonymisation, centre_securite, double_auth, journal, sessions_actives
+from .connexion import ATTRIBUT_METHODE
 from core.permissions import est_administrateur
 from .journal import champs_modifies, journaliser
-from .models import JournalAction
-from .invitations import MSG_ENVOI_ECHOUE, envoyer_invitation, invitation_impossible
+from .models import JournalAction, SessionActive
+from .invitations import MSG_ENVOI_ECHOUE, envoyer_invitation
 from .models import Utilisateur
 from .notifications import (envoyer_alerte_blocage, envoyer_alerte_mot_de_passe, envoyer_bienvenue)
 from .securite import (compte_de_l_identifiant, identifiant_bloque, premiere_alerte_de_blocage)
@@ -147,7 +147,15 @@ class ConnexionView(auth_views.LoginView):
         envoyer_alerte_blocage(self.request, compte)
 
     def form_valid(self, form):
+        compte = form.get_user()
+        if compte.double_auth_active:
+            # Tâche 17 : mot de passe correct, mais PAS encore connecté ; un code part par e-mail. Les échecs
+            # restent comptés jusqu'au bon code (utilisateurs.double_auth).
+            double_auth.demarrer_attente(self.request, compte, getattr(compte, "backend", None),
+                                         self.request.POST.get("remember"), self.get_redirect_url())
+            return redirect("utilisateurs:verification_deux_etapes")
         reinitialiser_echecs(self.request, self.request.POST.get("username"))
+        setattr(self.request, ATTRIBUT_METHODE, SessionActive.Methode.MOT_DE_PASSE)    # « Sessions actives »
         if not self.request.POST.get("remember"):
             self.request.session.set_expiry(0)          # session fermée avec le navigateur
         reponse = super().form_valid(form)   # login() a eu lieu : la session appartient maintenant à l'utilisateur
@@ -248,7 +256,7 @@ class ProfilView(LoginRequiredMixin, EnregistrementSurMixin, SuccessMessageMixin
                    .values_list("date", flat=True).first())
         kwargs.setdefault("cles", compte.cles_acces.all())          # Tâche 16 : appareils Face ID
         # Tâche 16 B : « Centre de sécurité » (présentation seulement, calculée hors du gabarit)
-        kwargs.update(centre_securite.contexte(compte, kwargs["cles"]))
+        kwargs.update(centre_securite.contexte(compte, kwargs["cles"], self.request))
         kwargs.setdefault("url_historique", reverse("utilisateurs:utilisateur_historique", args=[compte.pk])
                           if est_administrateur(compte) else None)
         return super().get_context_data(mdp_modifie_le=dernier, regles_mdp=regles_mot_de_passe(),
@@ -344,8 +352,16 @@ class MotDePasseChangeView(SuccessMessageMixin, auth_views.PasswordChangeView):
         return TemplateResponse(self.request, ProfilView.template_name, contexte)
 
     def form_valid(self, form):
-        reponse = super().form_valid(form)
+        ancienne_cle = self.request.session.session_key
+        reponse = super().form_valid(form)          # update_session_auth_hash() : nouvelle clé pour CETTE session
         journaliser(form.user, form.user, JournalAction.Action.MOT_DE_PASSE_MODIFIE, origine="profil")
+        # Tâche 17 : la session courante garde sa ligne (nouvelle clé) ; toutes les autres sont fermées
+        nouvelle_cle = self.request.session.session_key
+        SessionActive.objects.filter(cle_session=ancienne_cle).update(cle_session=nouvelle_cle)
+        nombre = sessions_actives.fermer_autres_sessions(form.user, nouvelle_cle)
+        if nombre:
+            journaliser(form.user, form.user, JournalAction.Action.SESSIONS_FERMEES, nombre=nombre,
+                        origine="mot_de_passe")
         envoyer_alerte_mot_de_passe(self.request, form.user)   # alerte de sécurité, après validation
         return reponse
 
@@ -398,6 +414,11 @@ class NouveauMotDePasseView(auth_views.PasswordResetConfirmView):
         reponse = super().form_valid(form)
         journaliser(form.user, form.user, JournalAction.Action.MOT_DE_PASSE_MODIFIE,
                     origine="activation" if activation else "oubli")
+        # Tâche 17 : nouveau mot de passe choisi hors connexion : toutes les sessions ouvertes sont fermées
+        nombre = sessions_actives.fermer_autres_sessions(form.user)
+        if nombre:
+            journaliser(form.user, form.user, JournalAction.Action.SESSIONS_FERMEES, nombre=nombre,
+                        origine="mot_de_passe")
         if not activation:
             envoyer_alerte_mot_de_passe(self.request, form.user)
         return reponse
@@ -923,40 +944,6 @@ def apercu_photo(request):
     reponse = JsonResponse({"photo": _vignette(u.photo) if u.photo else None, "initiales": _initiales(u)})
     reponse["Cache-Control"] = "no-store"
     return reponse
-
-
-# ======================================================================= invitation d'un client (Tâche 16)
-class InviterClientView(PermissionRequiseMixin, FormView):
-    """Le chargé de clientèle crée le compte CLIENT d'un prospect, sans mot de passe, et lui envoie l'invitation
-    (même flux que la création par l'administrateur). Journal : CREATION puis INVITATION."""
-    permission = peut_inviter_client
-    form_class = InvitationClientForm
-    template_name = "utilisateurs/inviter_client.html"
-
-    def form_valid(self, form):
-        motif = invitation_impossible(self.request)
-        if motif:
-            messages.error(self.request, motif)
-            return self.form_invalid(form)
-        try:
-            with transaction.atomic():
-                compte = form.save(commit=False)
-                compte.role = Utilisateur.Role.CLIENT
-                compte.set_unusable_password()
-                compte.save()
-                journaliser(self.request.user, compte, JournalAction.Action.CREATION, role=compte.role,
-                            origine="invitation_client")
-                envoi = envoyer_invitation(self.request, compte)
-                journaliser(self.request.user, compte, JournalAction.Action.INVITATION)
-        except IntegrityError:                       # e-mail ou identifiant pris au même instant
-            erreur_unicite(form)
-            return self.form_invalid(form)
-        if envoi.echoue:
-            messages.error(self.request, MSG_ENVOI_ECHOUE)
-        else:
-            messages.success(self.request, f"Le compte client « {compte.username} » est créé. Une invitation a été "
-                                           f"envoyée à {compte.email} pour choisir son mot de passe.")
-        return redirect("utilisateurs:inviter_client")
 
 
 # ======================================================================= clés d'accès : administration (Tâche 16)

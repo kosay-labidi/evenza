@@ -76,11 +76,6 @@ class AgenceDemandesMixin(PermissionRequiseMixin):
     permission = permissions.peut_traiter_demandes
 
 
-class DemandesAgenceAccesMixin(PermissionRequiseMixin):
-    """Tâche 16 : liste et actions « agence » sur les demandes : admin, organisateurs, chargé de clientèle."""
-    permission = permissions.acces_demandes_agence
-
-
 class ModuleRequiredMixin(PermissionRequiseMixin):
     """Accès à la page d'entrée d'un module : applique la règle déclarée dans ``<app>/navigation.py``.
 

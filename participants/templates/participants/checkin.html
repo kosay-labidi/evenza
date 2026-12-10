@@ -16,7 +16,7 @@
   </div>
 
   <form method="post" class="form" id="checkin-form">{% csrf_token %}{% include "partials/form_fields.html" %}
-    <div class="actions"><button class="btn primary">Valider l'entrée</button><a class="btn ghost" href="{{ url_liste }}">Liste des participants</a></div>
+    <div class="actions"><button class="btn primary">Valider l'entrée</button><a class="btn ghost" href="{% url 'participants:liste' evenement.pk %}">Liste des participants</a></div>
   </form>
 </section>
 {% endblock %}

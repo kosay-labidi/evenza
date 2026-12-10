@@ -69,44 +69,6 @@ TEXTES = {
                          "Ne réserve pas de billets",
                          "Aucun module de gestion de l'agence"],
     },
-    # ---- Métiers de l'agence (Tâche 16) : textes de présentation uniquement ----
-    R.AGENT_ACCUEIL: {
-        "description": "Accueil du public : contrôle des billets à l'entrée des événements.",
-        "niveau": "Interne · événements affectés",
-        "fonctions": ["Scanne les QR codes et valide les entrées (« Contrôle d'entrée »)",
-                      "Consulte la liste des participants : nom, billet, places et présence",
-                      "Accède aux événements auxquels l'organisateur l'a affecté, de la veille au lendemain"],
-        "restrictions": ["Ne voit ni les montants ni les coordonnées des participants",
-                         "Ne modifie aucun événement et ne gère aucun compte",
-                         "Aucun accès aux événements auxquels il n'est pas affecté"],
-    },
-    R.LOGISTIQUE: {
-        "description": "Gestion du matériel, des salles et des véhicules de l'agence.",
-        "niveau": "Interne · ressources",
-        "fonctions": ["Gère tout le module Ressources : catalogue, affectations, détection des conflits",
-                      "Affecte des ressources à tous les événements",
-                      "Consulte le planning : événements et programmes en lecture seule"],
-        "restrictions": ["Ne modifie ni les événements ni leurs programmes",
-                         "Aucun accès aux billets, aux demandes des clients ni aux comptes"],
-    },
-    R.COMMERCIAL: {
-        "description": "Relation client : traitement des demandes d'organisation et devis.",
-        "niveau": "Interne · demandes clients",
-        "fonctions": ["Prend en charge les demandes des clients, propose les devis et suit leur réponse",
-                      "Consulte le catalogue des prestataires approuvés (lecture seule)",
-                      "Crée le compte d'un client par invitation, sans mot de passe"],
-        "restrictions": ["Ne crée ni ne supprime d'événement : un organisateur crée l'événement d'un devis accepté",
-                         "Ne gère ni les autres rôles ni les ressources",
-                         "Ne voit que les demandes libres et celles qu'il suit"],
-    },
-    R.COMPTABLE: {
-        "description": "Suivi financier : billets vendus, réservations de prestataires et devis acceptés.",
-        "niveau": "Interne · lecture seule",
-        "fonctions": ["Consulte les montants par période et par événement (« Comptabilité »)",
-                      "Exporte les relevés en CSV et en PDF"],
-        "restrictions": ["Lecture seule : aucune modification possible",
-                         "Ne voit, des personnes, que le nom et l'adresse e-mail"],
-    },
 }
 
 def _compte_fictif(role):

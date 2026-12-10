@@ -16,7 +16,7 @@ from django.views import View
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
 from core import permissions
-from core.mixins import (ClientRequiredMixin, DemandesAgenceAccesMixin, OrganisateurRequiredMixin,
+from core.mixins import (AgenceDemandesMixin, ClientRequiredMixin, OrganisateurRequiredMixin,
                          ProprietaireEvenementMixin, SuppressionDiffereeMixin)
 from core.permissions import peut_reserver_billet
 
@@ -328,25 +328,23 @@ class DemandeDetailView(LoginRequiredMixin, UserPassesTestMixin, DetailView):
         return DemandeEvenement.objects.select_related("client", "responsable", "type_evenement", "evenement")
 
     def test_func(self):
-        # Tâche 16 : + chargé de clientèle (ses demandes et les demandes libres)
-        return permissions.peut_consulter_demande(self.request.user, self.get_object())
+        return permissions.peut_voir_demande(self.request.user, self.get_object())
 
     def get_context_data(self, **kwargs):
         d, u, S = self.object, self.request.user, DemandeEvenement.Statut
         client = permissions.est_client_de_demande(u, d)
-        agence = permissions.acces_demandes_agence(u) and permissions.peut_agir_sur_demande(u, d)
+        agence = permissions.peut_traiter_demandes(u) and permissions.peut_gerer_demande(u, d)
         actions = {
             "annuler": client and d.peut_passer_a(S.ANNULEE),
             "repondre_devis": client and d.statut == S.DEVIS_PROPOSE,
             "prendre_en_charge": agence and d.peut_passer_a(S.EN_ETUDE),
             "proposer_devis": agence and d.peut_passer_a(S.DEVIS_PROPOSE),
             "refuser": agence and d.peut_passer_a(S.REFUSEE),
-            # le chargé de clientèle ne crée pas d'événement : un organisateur s'en charge
-            "creer_evenement": d.statut == S.ACCEPTEE and permissions.peut_creer_evenement_depuis_demande(u, d),
+            "creer_evenement": agence and d.statut == S.ACCEPTEE,
         }
         suivi = d.evenement if d.evenement_id and permissions.peut_suivre_evenement(u, d.evenement) else None
         retour = (reverse("evenements:mes_demandes") if client else
-                  reverse("evenements:demandes_agence") if permissions.acces_demandes_agence(u) else None)
+                  reverse("evenements:demandes_agence") if permissions.peut_traiter_demandes(u) else None)
         return super().get_context_data(actions=actions, a_une_action=any(actions.values()), vue_client=client,
                                         devis_form=DevisForm(initial={"montant_devis": d.montant_devis,
                                                                       "message_devis": d.message_devis}),
@@ -378,7 +376,7 @@ class DemandeClientActionView(ClientRequiredMixin, View):
 
 
 # ---- Demandes d'organisation : côté agence (admin + organisateurs) ----
-class DemandesAgenceView(DemandesAgenceAccesMixin, ListView):
+class DemandesAgenceView(AgenceDemandesMixin, ListView):
     """Demandes clients : l'admin voit tout ; un organisateur, les demandes libres et celles qu'il suit.
     Filtres GET : statut, onglet=a_prendre (soumises sans responsable)."""
     template_name = "evenements/demandes_agence.html"
@@ -394,7 +392,7 @@ class DemandesAgenceView(DemandesAgenceAccesMixin, ListView):
         return qs.filter(statut=DemandeEvenement.Statut.SOUMISE, responsable__isnull=True)
 
     def get_queryset(self):
-        qs = permissions.demandes_agence_visibles(self.request.user)
+        qs = permissions.demandes_visibles(self.request.user)
         statut, a_prendre = self.get_filtres()
         if a_prendre:
             qs = self.a_prendre(qs)
@@ -404,7 +402,7 @@ class DemandesAgenceView(DemandesAgenceAccesMixin, ListView):
 
     def get_context_data(self, **kwargs):
         statut, a_prendre = self.get_filtres()
-        visibles = permissions.demandes_agence_visibles(self.request.user)
+        visibles = permissions.demandes_visibles(self.request.user)
         filtres = "&".join(f"{k}={v}" for k, v in (("statut", statut), ("onglet", "a_prendre" if a_prendre else ""))
                            if v)
         return super().get_context_data(statuts=DemandeEvenement.Statut.choices, statut_actif=statut,
@@ -412,7 +410,7 @@ class DemandesAgenceView(DemandesAgenceAccesMixin, ListView):
                                         nb_total=visibles.count(), filtres=filtres, **kwargs)
 
 
-class DemandeAgenceActionView(DemandesAgenceAccesMixin, View):
+class DemandeAgenceActionView(AgenceDemandesMixin, View):
     """POST : prendre en charge, proposer un devis ou refuser (admin, ou organisateur responsable / demande libre)."""
     http_method_names = ["post"]
 
@@ -420,7 +418,7 @@ class DemandeAgenceActionView(DemandesAgenceAccesMixin, View):
         if action not in ("prendre_en_charge", "proposer_devis", "refuser"):
             raise Http404("Action inconnue.")
         demande = get_object_or_404(DemandeEvenement, pk=pk)
-        if not permissions.peut_agir_sur_demande(request.user, demande):
+        if not permissions.peut_gerer_demande(request.user, demande):
             raise PermissionDenied
         try:
             if action == "prendre_en_charge":
@@ -454,8 +452,7 @@ class EvenementDepuisDemandeView(EvenementCreateView):
 
     def test_func(self):
         # le rôle est vérifié avant de charger la demande : un non-organisateur reçoit 403, jamais 404
-        return super().test_func() and permissions.peut_creer_evenement_depuis_demande(self.request.user,
-                                                                                    self.get_demande())
+        return super().test_func() and permissions.peut_gerer_demande(self.request.user, self.get_demande())
 
     def get(self, request, *args, **kwargs):
         return self.refus_statut() or super().get(request, *args, **kwargs)
@@ -482,9 +479,7 @@ class EvenementDepuisDemandeView(EvenementCreateView):
     def form_valid(self, form):
         d, u = self.get_demande(), self.request.user
         form.instance.client = d.client
-        # Tâche 16 : une demande suivie par un chargé de clientèle est organisée par l'organisateur qui crée
-        # l'événement (le chargé de clientèle ne gère pas d'événement).
-        form.instance.organisateur = d.responsable if d.responsable and d.responsable.est_organisateur else u
+        form.instance.organisateur = d.responsable or u
         try:
             with transaction.atomic():
                 self.object = form.save()

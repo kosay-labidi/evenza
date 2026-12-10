@@ -13,12 +13,10 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views import View
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse_lazy
 from django.views.generic import CreateView, DeleteView, DetailView, FormView, ListView, TemplateView, UpdateView
 
-from core import permissions
-from core.mixins import (BilletterieMixin, ModuleRequiredMixin, PermissionRequiseMixin, ProprietaireEvenementMixin,
-                         SuppressionMixin)
+from core.mixins import BilletterieMixin, ModuleRequiredMixin, ProprietaireEvenementMixin, SuppressionMixin
 from core.permissions import evenements_geres
 from evenements.models import Evenement
 
@@ -356,39 +354,17 @@ class InscriptionDetailView(ModuleRequiredMixin, DetailView):
                 .select_related("participant", "evenement", "evenement__lieu", "type_billet"))
 
 
-class ControleEntreeMixin(ProprietaireEvenementMixin):
-    """Tâche 16 : contrôle d'entrée et liste des participants d'un événement. Règle d'origine (organisateur
-    propriétaire, admin), plus l'agent d'accueil AFFECTÉ à l'événement, de la veille au lendemain
-    (core.permissions.peut_controler_entree)."""
-
-    def test_func(self):
-        u = self.request.user
-        # le rôle est vérifié avant de charger l'événement : un rôle sans droit reçoit 403, jamais 404
-        if not (permissions.peut_organiser(u) or permissions.est_agent_accueil(u)):
-            return False
-        return permissions.peut_controler_entree(u, self.get_evenement())
-
-    def url_liste(self, evenement):
-        """La liste complète (montants compris) pour l'agence ; la liste d'accueil, sans montants, pour l'agent."""
-        if permissions.peut_gerer_evenement(self.request.user, evenement):
-            return reverse("participants:liste", args=[evenement.pk])
-        return reverse("participants:accueil_liste", args=[evenement.pk])
-
-
-class CheckinView(ControleEntreeMixin, FormView):
-    """Contrôle d'entrée : l'organisateur (ou l'agent d'accueil affecté) saisit ou scanne le code du billet."""
+class CheckinView(ProprietaireEvenementMixin, FormView):
+    """Contrôle d'entrée : l'organisateur saisit (ou scanne) le code du billet."""
     form_class = CheckinForm
     template_name = "participants/checkin.html"
 
     def get_evenement(self):
-        if not hasattr(self, "_evenement"):
-            self._evenement = get_object_or_404(Evenement, pk=self.kwargs["evenement_pk"])
-        return self._evenement
+        return get_object_or_404(Evenement, pk=self.kwargs["evenement_pk"])
 
     def get_context_data(self, **kwargs):
         e = self.get_evenement()
-        return super().get_context_data(evenement=e, presents=e.inscriptions.filter(present=True).count(),
-                                        url_liste=self.url_liste(e), **kwargs)
+        return super().get_context_data(evenement=e, presents=e.inscriptions.filter(present=True).count(), **kwargs)
 
     def veut_json(self):
         """Le scan par caméra (fetch) demande une réponse JSON ; le formulaire classique garde la redirection."""
@@ -759,50 +735,3 @@ class ModifierInscriptionView(BilletterieMixin, FormView):
             messages.success(self.request, f"Réservation modifiée : {insc.quantite} place(s), "
                                            f"total {insc.montant:.2f} DT.")
         return redirect(insc)
-
-
-# ---- Espace de l'agent d'accueil (Tâche 16) ----
-class AccueilAgentView(PermissionRequiseMixin, ListView):
-    """« Contrôle d'entrée » (lien déclaré dans participants/navigation.py) : événements dont l'agent peut
-    contrôler l'entrée aujourd'hui (affecté, de la veille au lendemain). L'admin y voit tous les événements de
-    la fenêtre (supervision). Aucun montant."""
-    permission = permissions.acces_espace_accueil
-    template_name = "participants/accueil_agent.html"
-    context_object_name = "evenements"
-
-    def get_queryset(self):
-        return permissions.evenements_accueil(self.request.user).annotate(
-            nb_confirmes=Sum("inscriptions__quantite", filter=Q(inscriptions__statut=Inscription.Statut.CONFIRMEE)),
-            nb_presents=Count("inscriptions", filter=Q(inscriptions__present=True)))
-
-
-class AccueilListeView(ControleEntreeMixin, ListView):
-    """Liste des participants pour l'accueil : nom, billet, places et présence. Ni montant, ni e-mail, ni
-    téléphone (l'agent n'a pas besoin des données personnelles)."""
-    template_name = "participants/accueil_liste.html"
-    context_object_name = "inscriptions"
-    paginate_by = 50
-
-    def get_evenement(self):
-        if not hasattr(self, "_evenement"):
-            self._evenement = get_object_or_404(Evenement.objects.select_related("lieu"), pk=self.kwargs["evenement_pk"])
-        return self._evenement
-
-    def get_queryset(self):
-        qs = (self.get_evenement().inscriptions.filter(statut=Inscription.Statut.CONFIRMEE)
-              .select_related("participant", "type_billet").order_by("participant__last_name", "participant__first_name"))
-        q = self.request.GET.get("q", "").strip()
-        if q:
-            qs = qs.filter(Q(participant__first_name__icontains=q) | Q(participant__last_name__icontains=q)
-                           | Q(participant__username__icontains=q))
-        presence = self.request.GET.get("presence", "")
-        if presence in ("present", "absent"):
-            qs = qs.filter(present=presence == "present")
-        return qs
-
-    def get_context_data(self, **kwargs):
-        e = self.get_evenement()
-        return super().get_context_data(evenement=e, q=self.request.GET.get("q", "").strip(),
-                                        presence=self.request.GET.get("presence", ""),
-                                        presents=e.inscriptions.filter(present=True).count(),
-                                        filtres=_filtres(self.request), **kwargs)

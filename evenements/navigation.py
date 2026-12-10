@@ -1,7 +1,7 @@
 """Module « Événements » dans la barre latérale (fichier propre à la gestion des événements),
 et page personnelle du client (« Mes demandes »)."""
 from core.navigation import Lien, Module
-from core.permissions import est_client, est_commercial, peut_organiser
+from core.permissions import est_client, peut_organiser
 
 MODULE = Module(
     cle="evenements",
@@ -24,7 +24,4 @@ MODULE = Module(
 ESPACE = (
     Module("demandes", "Mes demandes", "evenements:mes_demandes", "evenements", est_client, namespace="evenements",
            urls_actives=("mes_demandes", "demande_creer", "demande_detail", "suivi")),
-    # Tâche 16 : le chargé de clientèle traite les demandes sans avoir le module Événements.
-    Module("demandes_clients", "Demandes clients", "evenements:demandes_agence", "demandes", est_commercial,
-           namespace="evenements", urls_actives=("demandes_agence",)),
 )

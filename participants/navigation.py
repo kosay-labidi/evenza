@@ -4,7 +4,7 @@ Les pages personnelles du participant (Mes billets, billet, réservation, avis) 
 l'espace personnel : voir ``core.navigation.ESPACE_PERSONNEL``.
 """
 from core.navigation import Lien, Module
-from core.permissions import est_agent_accueil, peut_organiser
+from core.permissions import peut_organiser
 
 MODULE = Module(
     cle="participants",
@@ -20,11 +20,4 @@ MODULE = Module(
         Lien("Avis", "participants:avis_liste", ("avis_liste", "avis_detail", "avis_supprimer")),
         Lien("Types de billets", "participants:typebillet_liste", ("typebillet_liste", "typebillet_detail", "type_creer", "typebillet_modifier", "typebillet_supprimer")),
     ),
-)
-
-# Tâche 16 : espace de l'agent d'accueil (contrôle d'entrée des événements auxquels il est affecté).
-# Lien affiché à l'agent seulement ; l'admin garde l'accès aux pages pour la supervision.
-ESPACE = (
-    Module("controle_entree", "Contrôle d'entrée", "participants:accueil", "scan", est_agent_accueil,
-           namespace="participants", urls_actives=("accueil", "accueil_liste", "checkin")),
 )

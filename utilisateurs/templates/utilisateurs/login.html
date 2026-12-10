@@ -9,7 +9,7 @@
 {% block body_class %}cx{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'css/connexion.css' %}?v=5">
-<link rel="stylesheet" href="{% static 'css/metiers.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/cles_acces.css' %}?v=2">
 {% endblock %}
 
 {% block body %}
@@ -54,6 +54,8 @@
         <button type="button" class="cx-cle-btn" data-cle-connecter>{% include "partials/icon.html" with nom="empreinte" taille=20 %}Se connecter avec Face ID ou empreinte</button>
         <p class="cx-cle-msg" role="alert" hidden data-cle-message></p>
       </div>
+      {% include "partials/bouton_google.html" %}
+      <p class="cx-lien"><a href="{% url 'utilisateurs:lien_demander' %}">{% include "partials/icon.html" with nom="enveloppe" taille=18 %}Recevoir un lien de connexion par e-mail</a></p>
       <p class="cx-new">Pas encore de compte ? <a href="{% url 'utilisateurs:register' %}">Créer un compte</a></p>
     </main>
 
@@ -74,4 +76,4 @@
 <div class="cx-flash" id="cx-flash" aria-hidden="true"></div>
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'js/connexion.js' %}?v=2"></script><script src="{% static 'js/cles_acces.js' %}?v=3" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/connexion.js' %}?v=2"></script><script src="{% static 'js/cles_acces.js' %}?v=4" defer></script>{% endblock %}

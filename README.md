@@ -107,18 +107,21 @@ qu'un lien masqué correspond toujours à une page refusée (HTTP 403).
 | Participant | Vue d'ensemble, Mes billets, Mon profil |
 | Client | Vue d'ensemble, Mes demandes (demandes d'organisation, devis, suivi de son événement), Mon profil |
 | Prestataire | Vue d'ensemble, Mes réservations (confirmer / refuser), Ma fiche (modifiable), Mon profil |
-| Agent d'accueil | Vue d'ensemble (entrées du jour), Contrôle d'entrée (scan QR, liste des participants sans montants) des seuls événements affectés, de la veille au lendemain, Mes billets, Mon profil |
-| Responsable logistique | Vue d'ensemble (conflits à venir), Ressources (catalogue, affectations sur tous les événements, planning en lecture seule des événements et programmes), Mes billets, Mon profil |
-| Chargé de clientèle | Vue d'ensemble (demandes à traiter), Demandes clients (prise en charge, devis, refus), Catalogue prestataires (lecture seule), Inviter un client, Mes billets, Mon profil |
-| Comptable | Vue d'ensemble (chiffre du mois), Comptabilité (billets vendus, réservations de prestataires, devis acceptés ; exports CSV et PDF ; lecture seule), Mes billets, Mon profil |
-
-Les quatre derniers rôles (métiers de l'agence) sont attribués **uniquement par un administrateur** (invitation sans mot
-de passe) et ne sont jamais proposés à l'inscription publique.
-
 **Connexion par Face ID** : Face ID, Touch ID, l'empreinte Android et Windows Hello passent par la norme WebAuthn
 (bibliothèque `webauthn`). Aucune donnée biométrique n'arrive au serveur : il ne garde qu'une clé publique
 (`utilisateurs.CleAcces`). Activation dans « Mon profil » → Sécurité → Connexion biométrique. WebAuthn exige
 `http://localhost:8000` (pas `127.0.0.1`) ou HTTPS.
+
+**Fonctionnalités de compte (Tâche 17)**, toutes dans « Mon profil » ou sur la page de connexion :
+- **Double authentification** : après le mot de passe, un code à 6 chiffres envoyé par e-mail (10 minutes, usage
+  unique, 5 essais, « Renvoyer le code » une fois par minute). Un administrateur sans double authentification ni
+  Face ID doit activer l'une des deux avant d'entrer dans l'espace professionnel.
+- **Sessions actives** : chaque navigateur connecté (appareil, méthode, début d'adresse IP) ; « Déconnecter » une
+  session ou toutes les autres. Changer de mot de passe ferme les autres sessions.
+- **Lien de connexion par e-mail** (« lien magique ») : valable 15 minutes, une fois ; refusé aux administrateurs et
+  aux comptes avec la double authentification (ils reçoivent un e-mail d'explication, sans lien).
+- **Télécharger mes données** (onglet « Mes données ») : un fichier JSON lisible, après le mot de passe (ou Face ID).
+- **Continuer avec Google** : facultatif, voir « Connexion avec Google » ci-dessous.
 
 ## Stack technique
 
@@ -181,10 +184,6 @@ Créés par `seed_demo` :
 | `participant` | `Demo12345!` | Participant |
 | `prestataire` | `Demo12345!` | Prestataire (rattaché à la fiche « Délices de Carthage ») |
 | `client` | `Demo12345!` | Client (une demande d'organisation de chaque statut) |
-| `accueil` | `Demo12345!` | Agent d'accueil (affecté au festival et au forum) |
-| `logistique` | `Demo12345!` | Responsable logistique |
-| `commercial` | `Demo12345!` | Chargé de clientèle |
-| `comptable` | `Demo12345!` | Comptable (lecture seule) |
 
 > ⚠️ Ces identifiants servent uniquement au développement local. Ne les utilisez pas en production.
 
@@ -202,11 +201,33 @@ Les paramètres sensibles se lisent dans le fichier `.env` à la racine du proje
 | `EMAIL_HOST_USER` | Adresse Gmail d'envoi des e-mails | vide |
 | `EMAIL_HOST_PASSWORD` | Mot de passe d'application Google (16 caractères), **jamais** le mot de passe du compte | vide |
 | `DJANGO_EMAIL_BACKEND` | Force un backend d'envoi précis (prioritaire sur le reste) | non défini |
+| `GOOGLE_CLIENT_ID` | Identifiant client OAuth de Google (« Continuer avec Google ») | vide : bouton masqué |
+| `GOOGLE_CLIENT_SECRET` | Code secret client OAuth de Google | vide : bouton masqué |
 
 **Envoi des e-mails** : si `EMAIL_HOST_USER` et `EMAIL_HOST_PASSWORD` sont tous deux renseignés, les e-mails partent
 par Gmail (SMTP `smtp.gmail.com`, port 587, TLS). Sinon, ils s'affichent dans le terminal de `runserver`.
 Le mot de passe d'application se crée dans le compte Google : Sécurité → Validation en deux étapes (à activer)
 → Mots de passe des applications.
+
+**Connexion avec Google** (facultative) : sans `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` dans `.env`, aucun bouton
+n'apparaît et rien ne change. Pour l'activer en local :
+1. Ouvrez la console Google Cloud (`console.cloud.google.com`) et créez un projet (ou choisissez-en un).
+2. « API et services » → « Écran de consentement OAuth » : type **Externe**, nom de l'application « Évenza », votre
+   adresse d'assistance ; ajoutez les champs d'application `email`, `profile` et `openid`. Tant que l'application est
+   « En test », ajoutez les adresses Gmail autorisées dans « Utilisateurs test ».
+3. « API et services » → « Identifiants » → « Créer des identifiants » → « ID client OAuth » → type
+   **Application Web**.
+   - Origines JavaScript autorisées : `http://localhost:8000`
+   - URI de redirection autorisés (exactement, avec la barre finale) :
+     `http://localhost:8000/accounts/google/login/callback/`
+4. Copiez l'**ID client** dans `GOOGLE_CLIENT_ID` et le **code secret** dans `GOOGLE_CLIENT_SECRET` (fichier `.env`,
+   jamais commité), puis relancez `runserver` et ouvrez le site sur `http://localhost:8000` (pas `127.0.0.1`, que
+   Google traiterait comme une autre adresse).
+
+Règles : seule une adresse Google vérifiée est acceptée ; un compte Évenza existant n'est jamais connecté
+automatiquement (connectez-vous avec votre mot de passe puis « Mon profil » → Sécurité → Compte Google → Associer) ;
+un nouveau compte Google devient Participant, sans mot de passe ; un administrateur ne peut pas utiliser Google ;
+avec la double authentification active, le code à 6 chiffres est demandé après Google (seul Face ID en est dispensé).
 
 Autres réglages :
 - Langue `fr-fr`, fuseau horaire `Africa/Tunis`.

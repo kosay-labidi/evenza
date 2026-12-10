@@ -281,31 +281,3 @@ class ConfirmationSuppressionCompteForm(forms.Form):
         if not self.compte.check_password(mdp):
             raise ValidationError("Mot de passe incorrect.")
         return mdp
-
-
-# ======================================================================= invitation d'un client (Tâche 16)
-class InvitationClientForm(CoordonneesMixin, IdentifiantMixin, forms.ModelForm):
-    """Le chargé de clientèle (ou l'admin) crée un compte CLIENT sans mot de passe : le titulaire reçoit une
-    invitation pour le choisir. Le rôle n'est PAS un champ du formulaire : il est imposé à CLIENT (un champ
-    « role » envoyé de force en POST est ignoré)."""
-    noms_obligatoires = True
-
-    class Meta:
-        model = Utilisateur
-        fields = ("username", "first_name", "last_name", "email", "telephone")
-        labels = {"username": "Identifiant"}
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.preparer_coordonnees()
-        self.instance.role = Utilisateur.Role.CLIENT
-
-    def clean_username(self):
-        username = super().clean_username()
-        if Utilisateur.objects.filter(username__iexact=username).exists():   # même règle que l'inscription
-            raise ValidationError("Ce nom d'utilisateur est déjà pris.")
-        return username
-
-    def save(self, commit=True):
-        self.instance.role = Utilisateur.Role.CLIENT   # jamais un autre rôle, quoi que contienne la requête
-        return super().save(commit)

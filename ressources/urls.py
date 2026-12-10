@@ -13,7 +13,6 @@ urlpatterns = [
     path("<int:pk>/supprimer/", views.RessourceDeleteView.as_view(), name="supprimer"),
     # affectations : liste, modification, suppression
     path("affectations/", views.AffectationListView.as_view(), name="affectations"),
-    path("planning/", views.PlanningView.as_view(), name="planning"),          # Tâche 16 : lecture seule
     path("affectation/<int:pk>/modifier/", views.AffectationUpdateView.as_view(), name="affectation_modifier"),
     path("affectation/<int:pk>/supprimer/", views.AffectationDeleteView.as_view(), name="affectation_supprimer"),
 ]

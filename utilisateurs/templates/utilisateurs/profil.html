@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}{% load static %}{% block title %}Mon profil{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=11"><link rel="stylesheet" href="{% static 'utilisateurs/css/profil.css' %}?v=1"><link rel="stylesheet" href="{% static 'utilisateurs/css/securite.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/metiers.css' %}?v=1">{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=11"><link rel="stylesheet" href="{% static 'utilisateurs/css/profil.css' %}?v=1"><link rel="stylesheet" href="{% static 'utilisateurs/css/securite.css' %}?v=4"><link rel="stylesheet" href="{% static 'css/cles_acces.css' %}?v=2">{% endblock %}
 {% comment %} « Mon profil » (Tâche 15). Sans JavaScript : barre d'onglets masquée, les trois sections l'une sous
    l'autre, champ photo dans le formulaire Informations, formulaire de mot de passe déplié. profil.js active les
    onglets (tablist, flèches, ?onglet= dans l'URL), le menu de la photo et l'aide du mot de passe. {% endcomment %}
@@ -72,7 +72,8 @@
   </section>
 
   {# ---- Sécurité : « Centre de sécurité » (Tâche 16 B) ---- #}
-  {% comment %}Quatre blocs : bandeau avec le score, trois tuiles, « Vos appareils », « Activité de sécurité ».
+  {% comment %}Blocs : bandeau avec le score (4 protections, Tâche 17), tuiles (mot de passe, Face ID, alertes, double
+     authentification, compte Google si configuré), « Vos appareils », « Sessions actives », « Activité de sécurité ».
      Le score, les tuiles et les activités sont calculés par utilisateurs/centre_securite.py, jamais ici.
      Sans JavaScript : « Modifier → » mène à la page du mot de passe, formulaires Renommer / Retirer visibles, pas de bouton
      d'ajout (WebAuthn exige JavaScript). cles_acces.js ajoute le menu « ⋯ », l'ajout d'appareil et « CET APPAREIL ».{% endcomment %}
@@ -98,7 +99,7 @@
       </div>
     </div>
 
-    {# 2. Trois tuiles #}
+    {# 2. Tuiles des protections #}
     <ul class="cs-tuiles" aria-label="Vos protections">
       <li class="cs-tuile">
         <div class="cs-tuile-tete">
@@ -129,6 +130,45 @@
         {% if email_masque %}<p class="cs-email"><span class="sr-only">Adresse : </span>{{ email_masque }}</p>
         {% else %}<a class="cs-lien" href="?onglet=informations#id_email">Ajouter une adresse <span aria-hidden="true">→</span></a>{% endif %}
       </li>
+      {% comment %}Tâche 17 : double authentification (code à 6 chiffres par e-mail après le mot de passe).{% endcomment %}
+      <li class="cs-tuile" id="double-auth">
+        <div class="cs-tuile-tete">
+          <span class="cs-tuile-ico" aria-hidden="true">{% include "partials/icon.html" with nom="bouclier" taille=22 %}</span>
+          {% if user.double_auth_active %}<span class="cs-statut cs-actif">Actif</span>{% else %}<span class="cs-statut cs-inactif">Inactif</span>{% endif %}
+        </div>
+        <h3 class="cs-tuile-titre">Double authentification</h3>
+        <p class="cs-tuile-txt">Après votre mot de passe, un code à 6 chiffres envoyé par e-mail vous est demandé.</p>
+        {% if user.double_auth_active %}
+          {% if double_auth_motif_refus %}<p class="cs-tuile-note">{{ double_auth_motif_refus }}</p>
+          {% elif mdp_utilisable %}<a class="cs-lien" href="{% url 'utilisateurs:double_auth_desactiver' %}">Désactiver <span aria-hidden="true">→</span></a>{% endif %}
+        {% elif email_masque %}
+        <form method="post" action="{% url 'utilisateurs:double_auth_activer' %}" class="cs-tuile-form">{% csrf_token %}
+          <button class="cs-lien" type="submit">Activer<span class="sr-only"> la double authentification</span> <span aria-hidden="true">→</span></button>
+        </form>
+        {% else %}<a class="cs-lien" href="?onglet=informations#id_email">Ajouter une adresse <span aria-hidden="true">→</span></a>{% endif %}
+      </li>
+      {% if google_active or google_associe %}
+      {% comment %}Tâche 17 : compte Google (affiché seulement si Google est configuré dans .env).{% endcomment %}
+      <li class="cs-tuile" id="google">
+        <div class="cs-tuile-tete">
+          <span class="cs-tuile-ico cs-tuile-ico-google" aria-hidden="true">{% include "partials/logo_google.html" with taille=22 %}</span>
+          {% if google_associe %}<span class="cs-statut cs-actif">Associé</span>{% else %}<span class="cs-statut cs-inactif">Non associé</span>{% endif %}
+        </div>
+        <h3 class="cs-tuile-titre">Compte Google</h3>
+        <p class="cs-tuile-txt">{% if user.est_admin %}Un compte administrateur ne peut pas utiliser Google.{% else %}Connectez-vous avec « Continuer avec Google ».{% endif %}</p>
+        {% if google_associe %}
+          {% if google_motif_refus %}<p class="cs-tuile-note">{{ google_motif_refus }}</p>
+          {% else %}<form method="post" action="{% url 'utilisateurs:google_dissocier' %}" class="cs-tuile-form">{% csrf_token %}
+            <button class="cs-lien" type="submit">Dissocier<span class="sr-only"> le compte Google</span> <span aria-hidden="true">→</span></button>
+          </form>{% endif %}
+        {% elif google_active and not user.est_admin %}
+        <form method="post" action="{% url 'google_login' %}" class="cs-tuile-form">{% csrf_token %}
+          <input type="hidden" name="process" value="connect"><input type="hidden" name="next" value="{% url 'utilisateurs:profil' %}?onglet=securite#google">
+          <button class="cs-lien" type="submit">Associer<span class="sr-only"> un compte Google</span> <span aria-hidden="true">→</span></button>
+        </form>
+        {% endif %}
+      </li>
+      {% endif %}
     </ul>
 
     {# Mot de passe : replié ; « Modifier → » l'ouvre (profil.js), ou mène à la page dédiée sans JavaScript #}
@@ -248,6 +288,35 @@
       <p class="cs-aide cs-confidentialite">Votre visage et votre empreinte restent sur votre appareil : Évenza ne reçoit qu'une clé de sécurité.</p>
     </section>
 
+    {% comment %}Tâche 17 : sessions actives (une ligne par navigateur connecté). Fermer une session déconnecte
+       l'appareil concerné ; la session courante se ferme avec « Déconnexion ».{% endcomment %}
+    <article class="cs-sessions" id="sessions" aria-labelledby="cs-t-sessions">
+      <div class="cs-entete">
+        <h3 class="cs-bloc-titre" id="cs-t-sessions">Sessions actives</h3>
+        {% if sessions|length > 1 %}
+        <form method="post" action="{% url 'utilisateurs:sessions_fermer_autres' %}">{% csrf_token %}
+          <button class="btn ghost sm" type="submit">Déconnecter toutes les autres sessions</button>
+        </form>{% endif %}
+      </div>
+      {% if sessions %}
+      <ul class="cs-liste">
+        {% for l in sessions %}{% with s=l.session %}
+        <li>
+          <span class="cs-liste-ico" aria-hidden="true">{% include "partials/icon.html" with nom=l.icone taille=18 %}</span>
+          <span class="cs-session-txt"><b>{{ s.appareil|default:"Appareil inconnu" }}</b>
+            <span class="cs-session-meta">{{ s.get_methode_display }}{% if s.ip_masquee %} · {{ s.ip_masquee }}{% endif %} · actif il y a {{ l.depuis }}</span></span>
+          {% if l.courante %}<span class="cs-courant">Cette session</span>
+          {% else %}<form method="post" action="{% url 'utilisateurs:session_fermer' s.pk %}">{% csrf_token %}
+            <button class="btn ghost sm" type="submit">Déconnecter<span class="sr-only"> « {{ s.appareil }} »</span></button>
+          </form>{% endif %}
+        </li>
+        {% endwith %}{% endfor %}
+      </ul>
+      {% else %}
+      <p class="cs-aide">Aucune session enregistrée.</p>
+      {% endif %}
+    </article>
+
     {# 4. Activité de sécurité #}
     <article class="cs-activites" aria-labelledby="cs-t-activites">
       <div class="cs-entete">
@@ -269,6 +338,36 @@
   {# ---- Mes données ---- #}
   <section class="pf-panneau" id="pf-donnees" role="tabpanel" aria-labelledby="pf-t-donnees" data-panneau="donnees">
     <h2 class="pf-titre-section" id="pf-t-donnees">Mes données</h2>
+    {% comment %}Tâche 17 : export JSON des données du compte, après vérification de l'identité (mot de passe, ou
+       Face ID pour un compte sans mot de passe). Le fichier ne contient ni mot de passe, ni clé, ni jeton.{% endcomment %}
+    <article class="pf-carte pf-export" aria-labelledby="t-export">
+      <div class="pf-carte-tete">
+        <span class="pf-pastille" aria-hidden="true">{% include "partials/icon.html" with nom="document" taille=20 %}</span>
+        <div class="pf-carte-txt">
+          <h3 id="t-export">Télécharger mes données</h3>
+          <p class="pf-muted">Un fichier JSON avec votre profil, vos billets, réservations et demandes, vos appareils Face ID, vos sessions et l'historique de votre compte. Un export toutes les 10 minutes au plus.</p>
+        </div>
+      </div>
+      {% if mdp_utilisable %}
+      <form method="post" action="{% url 'utilisateurs:donnees_telecharger' %}" class="pf-form pf-export-form">{% csrf_token %}
+        <div class="pf-champ">
+          <label class="pf-label" for="export-mdp">Confirmez avec votre mot de passe</label>
+          <input type="password" id="export-mdp" name="mot_de_passe" autocomplete="current-password" required>
+        </div>
+        <div class="pf-actions"><button class="btn primary" type="submit">Télécharger mes données</button></div>
+      </form>
+      {% elif nb_cles %}
+      <div class="pf-export-form" data-cle-reverifier data-url-options="{% url 'utilisateurs:donnees_face_id_options' %}"
+           data-url-verifier="{% url 'utilisateurs:donnees_face_id_verifier' %}">
+        <p class="pf-muted">Votre compte n'a pas de mot de passe : confirmez votre identité avec Face ID.</p>
+        <div class="pf-actions"><button class="btn primary" type="button" hidden data-cle-reverifier-btn>{% include "partials/icon.html" with nom="empreinte" taille=18 %} Vérifier avec Face ID et télécharger</button></div>
+        <p class="pf-cle-message" role="status" aria-live="polite" hidden data-cle-message></p>
+        <p class="pf-muted" data-cle-sans-js>Activez JavaScript, ou choisissez un mot de passe avec « Mot de passe oublié ».</p>
+      </div>
+      {% else %}
+      <p class="pf-muted pf-export-form">Votre compte n'a pas encore de mot de passe. Choisissez-en un avec <a href="{% url 'utilisateurs:password_reset' %}">« Mot de passe oublié »</a>, puis revenez ici.</p>
+      {% endif %}
+    </article>
     <article class="pf-carte pf-carte-danger" aria-labelledby="t-supprimer">
       <div class="pf-carte-tete">
         <span class="pf-pastille pf-pastille-danger" aria-hidden="true">{% include "partials/icon.html" with nom="supprimer" taille=20 %}</span>
@@ -283,5 +382,5 @@
 </div>
 {% endwith %}
 <script src="{% static 'utilisateurs/js/profil.js' %}?v=1" defer></script>
-<script src="{% static 'js/cles_acces.js' %}?v=3" defer></script>
+<script src="{% static 'js/cles_acces.js' %}?v=4" defer></script>
 {% endblock %}

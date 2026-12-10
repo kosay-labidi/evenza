@@ -1,0 +1,13 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Votre code : {{ code }}. Il est valable {{ minutes }} minutes.{% endblock %}
+{% block surtitre %}{% if activation %}Double authentification{% else %}Connexion{% endif %}{% endblock %}
+{% block titre %}Votre code, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 16px 0;">{% if activation %}Saisissez ce code dans Évenza pour activer la double authentification sur votre compte.{% else %}Saisissez ce code dans Évenza pour terminer votre connexion.{% endif %}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px 0;"><tr>
+  <td style="border:1px solid #C5A880;background-color:#E5D5C3;padding:14px 26px;font-family:'Courier New',Courier,monospace;font-size:34px;font-weight:bold;letter-spacing:10px;color:#38302C;">{{ code }}</td>
+</tr></table>
+<p style="margin:0 0 16px 0;">Il est valable <strong>{{ minutes }} minutes</strong> et ne peut servir qu'une fois. Ne le communiquez à personne : l'agence ne vous le demandera jamais.</p>
+<p style="margin:0 0 20px 0;"><strong>Si ce n'est pas vous, changez votre mot de passe.</strong></p>
+{% endblock %}
+{% block raison %}Vous recevez cet e-mail car un code a été demandé pour votre compte Évenza.{% endblock %}

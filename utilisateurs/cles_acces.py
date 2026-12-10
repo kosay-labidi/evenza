@@ -259,6 +259,7 @@ def verifier_connexion(request):
             return _erreur(MSG_CLE_CLONEE, status=403)
         journaliser(compte, compte, A.CONNEXION_CLE, appareil=cle.nom_appareil)
     reinitialiser_echecs(request, compte.username)
+    request.methode_connexion = "FACE_ID"           # Tâche 17 : « Sessions actives » (SessionActive.Methode)
     login(request, compte, backend=BACKEND_CONNEXION)
     request.session.set_expiry(0)                                   # comme sans « Se souvenir de moi »
     request.session["bienvenue"] = True

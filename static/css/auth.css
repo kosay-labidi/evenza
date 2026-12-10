@@ -78,3 +78,11 @@ fieldset.step legend{font-family:var(--font-display);font-size:28px;font-weight:
 /* inscription d'un prestataire : cases des services (étape « Mon entreprise ») */
 .afield .label{font-size:13px;font-weight:600;color:var(--color-primary-dark)}
 .services-choix{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 16px}
+
+/* Tâche 17 : saisie du code à 6 chiffres, « Renvoyer le code », lien magique */
+.code-saisie{font-family:var(--font-body);font-size:26px;font-weight:600;letter-spacing:.5em;text-align:center;font-variant-numeric:tabular-nums}
+.code-renvoi{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.code-renvoi-aide{margin:0;font-size:13.5px;text-align:center}
+.code-renvoi button[disabled]{cursor:not-allowed;opacity:.6}
+.auth-card .btn.full + .muted,.auth-card form + .muted{margin:8px 0 0;font-size:13.5px;text-align:center}
+.auth-card form + form{margin-top:14px}

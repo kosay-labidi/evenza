@@ -277,13 +277,12 @@ class ClesAccesTests(TestCase):
         self.assertContains(r, "iPhone de Sara")
         self.assertNotContains(r, b64url(CRED_ID))
 
-    def test_incitation_admin_et_comptable(self):
-        compta = Utilisateur.objects.create_user("compta", "compta@ex.tn", MDP, role="COMPTABLE")
-        for compte in (self.admin, compta):
+    def test_incitation_reservee_a_l_administrateur(self):
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse("core:dashboard")), "Protégez votre compte avec Face ID")
+        for compte in (self.u, self.orga):
             self.client.force_login(compte)
-            self.assertContains(self.client.get(reverse("core:dashboard")), "Protégez votre compte avec Face ID")
-        self.client.force_login(self.u)
-        self.assertNotContains(self.client.get(reverse("core:dashboard")), "Protégez votre compte avec Face ID")
+            self.assertNotContains(self.client.get(reverse("core:dashboard")), "Protégez votre compte avec Face ID")
         self.cle(compte=self.admin)
         self.client.force_login(self.admin)
         self.assertNotContains(self.client.get(reverse("core:dashboard")), "Protégez votre compte avec Face ID")

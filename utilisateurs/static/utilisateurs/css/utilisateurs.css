@@ -121,11 +121,6 @@
 .u-role-client{background:var(--warn-bg);color:var(--warn)}
 .u-role-prestataire{background:var(--sand);color:var(--ink)}
 .u-role-participant{background:transparent;border-color:var(--sand);color:color-mix(in srgb,var(--ink) 80%,transparent)}
-/* Tâche 16 : métiers de l'agence. Couleurs prises dans les jetons (aucun vert), toujours avec le libellé texte. */
-.u-role-agent_accueil{background:var(--err-bg);color:var(--err)}
-.u-role-logistique{background:color-mix(in srgb,var(--bronze) 35%,var(--cream));color:var(--ink)}
-.u-role-commercial{background:var(--cream);border-color:var(--gold);color:var(--ink)}
-.u-role-comptable{background:transparent;border-color:var(--ink);color:var(--ink)}
 .u-revoquer{margin-top:12px}
 .u-statut{display:inline-flex;align-items:center;gap:6px;font-weight:600}
 .u-statut::before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:currentColor}
