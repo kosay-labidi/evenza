@@ -1,1 +1,11 @@
-{% if messages %}<div class="messages">{% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}</div>{% endif %}
+{% comment %} Messages de l'application : cartes encre (static/css/notifications.css). Sans JavaScript, elles restent
+   dans le flux de la page ; static/js/notifications.js les empile en bas au centre. Erreurs : role="alert",
+   pas de fermeture automatique. {% endcomment %}
+{% if messages %}<div class="messages toasts" data-toasts>{% for m in messages %}
+  <div class="toast toast-{{ m.level_tag }}" role="{% if m.level_tag == 'error' %}alert{% else %}status{% endif %}" data-toast{% if m.level_tag == 'error' %} data-toast-persistant{% endif %}>
+    <span class="toast-ico" aria-hidden="true">{% if m.level_tag == "success" %}{% include "partials/icon.html" with nom="coche" taille=16 %}{% elif m.level_tag == "warning" %}{% include "partials/icon.html" with nom="alerte" taille=16 %}{% elif m.level_tag == "error" %}{% include "partials/icon.html" with nom="fermer" taille=16 %}{% else %}{% include "partials/icon.html" with nom="info" taille=16 %}{% endif %}</span>
+    <p class="toast-texte">{{ m }}</p>
+    <button type="button" class="toast-x" aria-label="Fermer le message" data-toast-fermer>{% include "partials/icon.html" with nom="fermer" taille=14 %}</button>
+    {% if m.level_tag != "error" %}<span class="toast-barre" aria-hidden="true"><i></i></span>{% endif %}
+  </div>{% endfor %}
+</div>{% endif %}

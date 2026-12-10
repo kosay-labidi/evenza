@@ -12,8 +12,9 @@ from django.views import View
 from django.views.generic import CreateView, DeleteView, DetailView, FormView, ListView, TemplateView, UpdateView
 
 from core.mixins import (AdminRequiredMixin, OrganisateurRequiredMixin, PermissionRequiseMixin,
-                         PrestataireRequiredMixin, ProprietaireEvenementMixin, SuppressionMixin)
-from core.permissions import (est_administrateur, est_prestataire, evenements_geres, fiche_prestataire,
+                         PrestataireRequiredMixin, ProprietaireEvenementMixin,
+                         SuppressionDiffereeMixin)
+from core.permissions import (acces_catalogue_prestataires, est_administrateur, est_prestataire, evenements_geres, fiche_prestataire,
                               invitation_en_attente, peut_inviter_prestataire, peut_organiser,
                               peut_renvoyer_invitation, peut_traiter_reservation, reservations_prestataire)
 from evenements.models import Evenement
@@ -190,11 +191,11 @@ class SuppressionAvecCompteMixin:
 
     def form_valid(self, form):
         with transaction.atomic():
-            desactiver_comptes([self.object])
+            desactiver_comptes([self.object], self.request.user)
             return super().form_valid(form)
 
 
-class PrestataireDeleteView(AdminRequiredMixin, SuppressionMixin, SuppressionAvecCompteMixin, DeleteView):
+class PrestataireDeleteView(AdminRequiredMixin, SuppressionDiffereeMixin, SuppressionAvecCompteMixin, DeleteView):
     """Suppression avec page de confirmation ; refusée avec un message clair si des réservations existent.
     Une fiche rattachée à un compte : le compte est désactivé (aucun compte prestataire sans fiche)."""
     model = Prestataire
@@ -205,6 +206,10 @@ class PrestataireDeleteView(AdminRequiredMixin, SuppressionMixin, SuppressionAve
 
     def get_url_si_protege(self):
         return self.object.get_absolute_url()
+
+    def motif_confirmation(self):
+        # La page de confirmation annonce la désactivation du compte rattaché : elle reste obligatoire.
+        return "compte rattaché" if self.object.compte_id else None
 
     def get_context_data(self, **kwargs):
         liees = self.object.reservations.select_related("evenement", "service").order_by("-date_demande")
@@ -228,7 +233,8 @@ class InvitationMixin(AdminRequiredMixin):
 
 class InviterPrestataireView(InvitationMixin, FormView):
     """« Inviter le prestataire » : crée le compte PRESTATAIRE (sans mot de passe utilisable), le rattache à la fiche
-    et envoie le lien d'activation, en une seule transaction (si l'e-mail ne part pas, rien n'est créé)."""
+    et envoie le lien d'activation après la validation de la transaction. Sans adresse publique de confiance, rien
+    n'est créé ; si l'envoi échoue, le compte reste créé et l'admin utilise « Renvoyer l'invitation »."""
     template_name = "prestataires/inviter_prestataire.html"
     form_class = InvitationPrestataireForm
     regle = staticmethod(peut_inviter_prestataire)
@@ -241,10 +247,16 @@ class InviterPrestataireView(InvitationMixin, FormView):
         return super().get_context_data(fiche=self.fiche, **kwargs)
 
     def form_valid(self, form):
-        from utilisateurs.invitations import envoyer_invitation, identifiant_unique
+        from utilisateurs.invitations import (MSG_ENVOI_ECHOUE, envoyer_invitation, identifiant_unique,
+                                              invitation_impossible)
+        from utilisateurs.journal import journaliser
         from utilisateurs.models import Utilisateur
 
         d = form.cleaned_data
+        impossible = invitation_impossible(self.request)
+        if impossible:                                  # aucun lien possible : rien n'est créé
+            form.add_error(None, impossible)
+            return self.form_invalid(form)
         try:
             with transaction.atomic():
                 fiche = Prestataire.objects.select_for_update().get(pk=self.fiche.pk)   # relue : déjà invitée ?
@@ -256,23 +268,19 @@ class InviterPrestataireView(InvitationMixin, FormView):
                     first_name=d["first_name"], last_name=d["last_name"])
                 fiche.compte = compte
                 fiche.save(update_fields=["compte"])
-                erreur = envoyer_invitation(self.request, compte, fiche)
-                if erreur:
-                    raise _InvitationAnnulee(erreur)
-        except _InvitationAnnulee as e:
-            form.add_error(None, str(e))
-            return self.form_invalid(form)
+                journaliser(self.request.user, compte, "CREATION", role=compte.role, fiche=fiche.nom)
+                envoi = envoyer_invitation(self.request, compte, fiche)
+                journaliser(self.request.user, compte, "INVITATION")
         except IntegrityError:                          # e-mail pris au même instant
             from utilisateurs.forms import MSG_EMAIL_PRIS
             form.add_error("email", MSG_EMAIL_PRIS)
             return self.form_invalid(form)
-        messages.success(self.request, f"Invitation envoyée à {compte.email} : le compte « {compte.username} » "
-                                       "sera actif dès que le prestataire aura choisi son mot de passe.")
+        if envoi.echoue:
+            messages.error(self.request, MSG_ENVOI_ECHOUE)
+        else:
+            messages.success(self.request, f"Invitation envoyée à {compte.email} : le compte « {compte.username} » "
+                                           "sera actif dès que le prestataire aura choisi son mot de passe.")
         return redirect(fiche.get_absolute_url())
-
-
-class _InvitationAnnulee(Exception):
-    """Annule la transaction de l'invitation (e-mail impossible à envoyer)."""
 
 
 class RenvoyerInvitationView(InvitationMixin, View):
@@ -282,11 +290,15 @@ class RenvoyerInvitationView(InvitationMixin, View):
     refus = "Aucune invitation en attente pour « {fiche} » : le compte est déjà activé ou n'existe pas."
 
     def post(self, request, pk):
-        from utilisateurs.invitations import envoyer_invitation
+        from utilisateurs.invitations import envoyer_invitation, invitation_impossible
 
-        erreur = envoyer_invitation(request, self.fiche.compte, self.fiche)
-        if erreur:
-            messages.error(request, erreur)
+        erreur = invitation_impossible(request)
+        envoi = None if erreur else envoyer_invitation(request, self.fiche.compte, self.fiche)
+        if envoi is not None and not envoi.echoue:
+            from utilisateurs.journal import journaliser
+            journaliser(request.user, self.fiche.compte, "INVITATION_RENVOYEE")
+        if erreur or envoi.echoue:
+            messages.error(request, erreur or "L'invitation n'a pas pu être envoyée. Réessayez dans un instant.")
         else:
             messages.success(request, f"Invitation renvoyée à {self.fiche.compte.email}.")
         return redirect(self.fiche.get_absolute_url())
@@ -512,8 +524,10 @@ class PrestataireValidationView(AdminRequiredMixin, View):
         if not p.est_en_attente:
             messages.error(request, f"« {p} » a déjà été traité ({p.get_statut_validation_display().lower()}).")
             return redirect(retour)
+        from utilisateurs.notifications import envoyer_decision_fiche   # import tardif
         if self.decision == "approuver":
             p.approuver(request.user)
+            envoyer_decision_fiche(request, p)              # fiche rattachée à un compte : e-mail au prestataire
             messages.success(request, f"« {p} » est approuvé : il apparaît maintenant dans le catalogue.")
             return redirect(retour)
         form = RefusPrestataireForm(request.POST)
@@ -521,5 +535,33 @@ class PrestataireValidationView(AdminRequiredMixin, View):
             messages.error(request, f"Refus de « {p} » non enregistré : le motif est obligatoire.")
             return redirect(retour)
         p.refuser(request.user, form.cleaned_data["motif"])
+        envoyer_decision_fiche(request, p)                  # avec le motif et le lien pour corriger la fiche
         messages.success(request, f"« {p} » est refusé. L'organisateur verra le motif sur sa fiche.")
         return redirect(retour)
+
+
+# ---- Catalogue en lecture seule (Tâche 16 : chargé de clientèle) ----
+class CatalogueLectureView(PermissionRequiseMixin, ListView):
+    """Prestataires APPROUVÉS, en lecture seule : nom, services et contact professionnel. Aucun montant, aucune
+    action (ni réservation, ni modification). Lien de menu déclaré dans prestataires/navigation.py."""
+    permission = acces_catalogue_prestataires
+    template_name = "prestataires/catalogue_lecture.html"
+    context_object_name = "prestataires"
+    paginate_by = 20
+
+    def get_queryset(self):
+        qs = Prestataire.objects.approuves().prefetch_related("services").order_by("nom")
+        q = self.request.GET.get("q", "").strip()
+        if q:
+            qs = qs.filter(Q(nom__icontains=q) | Q(services__nom__icontains=q)).distinct()
+        service = self.request.GET.get("service", "")
+        if service in Service.Type.values:
+            qs = qs.filter(pk__in=Prestataire.objects.filter(services__type=service).values("pk"))
+        return qs
+
+    def get_context_data(self, **kwargs):
+        service = self.request.GET.get("service", "")
+        return super().get_context_data(q=self.request.GET.get("q", "").strip(), types_service=Service.Type.choices,
+                                        service_actif=service if service in Service.Type.values else "",
+                                        filtres=urlencode({k: v for k, v in self.request.GET.items() if k != "page"}),
+                                        **kwargs)

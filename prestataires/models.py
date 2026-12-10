@@ -56,15 +56,19 @@ class Service(models.Model):
         return image_prestataires(f"services/{self.type.lower()}")
 
 
-def desactiver_comptes(fiches):
+def desactiver_comptes(fiches, acteur=None):
     """Désactive les comptes rattachés à ces fiches, avant leur suppression (sinon : comptes prestataires sans
     fiche). À appeler dans la même transaction que la suppression : si elle est refusée (réservations
-    protégées), rien ne change."""
+    protégées), rien ne change (journal compris)."""
     from django.contrib.auth import get_user_model
+    from utilisateurs.journal import journaliser   # import tardif
 
     ids = [f.compte_id for f in fiches if f.compte_id]
     if ids:
+        comptes = list(get_user_model().objects.filter(pk__in=ids, is_active=True))
         get_user_model().objects.filter(pk__in=ids).update(is_active=False)
+        for compte in comptes:
+            journaliser(acteur, compte, "DESACTIVATION", motif="fiche prestataire supprimée")
 
 
 class PrestataireQuerySet(models.QuerySet):

@@ -4,7 +4,7 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
@@ -14,17 +14,35 @@ from django.core.cache import cache
 from django.http import HttpResponseRedirect, JsonResponse
 from django.views.decorators.http import require_POST
 from django.shortcuts import redirect
-from django.urls import reverse_lazy
+from django.template.response import TemplateResponse
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
-from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
+from django.utils.timesince import timesince
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
+from django.views.generic import CreateView, DeleteView, DetailView, FormView, ListView, UpdateView, View
 
-from core.mixins import AdminRequiredMixin, SuppressionMixin
-from core.permissions import peut_gerer_compte
+from core.mixins import AdminRequiredMixin, PermissionRequiseMixin, SuppressionDiffereeMixin
+from core.permissions import (peut_envoyer_lien_reinitialisation, peut_gerer_compte, peut_inviter_client,
+                              peut_renvoyer_invitation_compte, peut_revoquer_cles)
+from participants.models import Inscription
 
 from . import filtres, roles
+from .forms import ConfirmationSuppressionCompteForm, PhotoProfilForm
+from .validateurs import PHOTO_TAILLE_MAX_MO, longueur_min_mot_de_passe, regles_mot_de_passe
+from .forms import InvitationClientForm
 from .forms import (MSG_EMAIL_PRIS, ChangementMotDePasseForm, InscriptionCompteForm, NouveauMotDePasseForm,
                     ProfilForm, UtilisateurAdminForm, UtilisateurCreationAdminForm, email_deja_utilise)
+from .emails import envoyer
+from . import anonymisation, centre_securite, journal
+from core.permissions import est_administrateur
+from .journal import champs_modifies, journaliser
+from .models import JournalAction
+from .invitations import MSG_ENVOI_ECHOUE, envoyer_invitation, invitation_impossible
 from .models import Utilisateur
+from .notifications import (envoyer_alerte_blocage, envoyer_alerte_mot_de_passe, envoyer_bienvenue)
+from .securite import (compte_de_l_identifiant, identifiant_bloque, premiere_alerte_de_blocage)
 from .securite import (DUREE_BLOCAGE, VARIABLE_URL_PUBLIQUE, admins_actifs, compter_tentative, connexion_bloquee,
                        detacher_fiche_si_plus_prestataire, donnees_d_autrui, enregistrer_echec, limite_atteinte,
                        motif_refus_changement,
@@ -113,8 +131,20 @@ class ConnexionView(auth_views.LoginView):
         return super().get_context_data(**kwargs)
 
     def form_invalid(self, form):
-        enregistrer_echec(self.request, self.request.POST.get("username"))
-        return super().form_invalid(form)
+        identifiant = self.request.POST.get("username")
+        enregistrer_echec(self.request, identifiant)
+        if identifiant_bloque(self.request, identifiant):
+            self.alerter_blocage(identifiant)
+        return super().form_invalid(form)   # même réponse, que le compte existe ou non
+
+    def alerter_blocage(self, identifiant):
+        """Un e-mail au titulaire, une seule fois par période de blocage, seulement si le compte existe.
+        Rien ne change dans la réponse : elle ne révèle pas l'existence du compte."""
+        compte = compte_de_l_identifiant(identifiant)
+        if compte is None or not compte.email or not premiere_alerte_de_blocage(compte):
+            return
+        journaliser(None, compte, JournalAction.Action.CONNEXION_BLOQUEE)    # acteur : le système, sans IP
+        envoyer_alerte_blocage(self.request, compte)
 
     def form_valid(self, form):
         reinitialiser_echecs(self.request, self.request.POST.get("username"))
@@ -176,6 +206,8 @@ class InscriptionCompteView(CreateView):
                     fiche.statut_validation = Prestataire.Validation.EN_ATTENTE
                     fiche.save()
                     fiche_form.save_m2m()
+                journaliser(self.object, self.object, JournalAction.Action.CREATION, origine="inscription")
+                envoyer_bienvenue(self.request, self.object)   # part après la validation de la transaction
         except IntegrityError:                       # e-mail ou identifiant pris au même instant
             self.object = None                       # transaction annulée : ni compte ni fiche
             erreur_unicite(form)
@@ -186,7 +218,17 @@ class InscriptionCompteView(CreateView):
         return redirect(self.get_success_url())
 
 
+ONGLETS_PROFIL = {"informations": "Informations", "securite": "Sécurité", "donnees": "Mes données"}
+
+
+def onglet_profil(valeur):
+    """Onglet demandé par ?onglet= ; une valeur inconnue ouvre « Informations »."""
+    return valeur if valeur in ONGLETS_PROFIL else "informations"
+
+
 class ProfilView(LoginRequiredMixin, EnregistrementSurMixin, SuccessMessageMixin, UpdateView):
+    """« Mon profil » : bandeau d'identité (photo modifiable), puis trois onglets : Informations (ProfilForm),
+    Sécurité (formulaire de changement de mot de passe, envoyé à MotDePasseChangeView) et Mes données."""
     form_class = ProfilForm
     template_name = "utilisateurs/profil.html"
     success_url = reverse_lazy("utilisateurs:profil")
@@ -194,6 +236,91 @@ class ProfilView(LoginRequiredMixin, EnregistrementSurMixin, SuccessMessageMixin
 
     def get_object(self, queryset=None):
         return self.request.user
+
+    def get_context_data(self, **kwargs):
+        compte = self.request.user
+        kwargs.setdefault("onglet", "informations" if self.request.method == "POST"
+                          else onglet_profil(self.request.GET.get("onglet")))
+        kwargs.setdefault("form_mdp", ChangementMotDePasseForm(compte))
+        # formulaire replié par défaut (Tâche 16 B) : pas d'autofocus sur « Mot de passe actuel »
+        kwargs["form_mdp"].fields["old_password"].widget.attrs.pop("autofocus", None)
+        dernier = (JournalAction.objects.filter(cible=compte, action=JournalAction.Action.MOT_DE_PASSE_MODIFIE)
+                   .values_list("date", flat=True).first())
+        kwargs.setdefault("cles", compte.cles_acces.all())          # Tâche 16 : appareils Face ID
+        # Tâche 16 B : « Centre de sécurité » (présentation seulement, calculée hors du gabarit)
+        kwargs.update(centre_securite.contexte(compte, kwargs["cles"]))
+        kwargs.setdefault("url_historique", reverse("utilisateurs:utilisateur_historique", args=[compte.pk])
+                          if est_administrateur(compte) else None)
+        return super().get_context_data(mdp_modifie_le=dernier, regles_mdp=regles_mot_de_passe(),
+                                        mdp_modifie_depuis=timesince(dernier, depth=1) if dernier else "",
+                                        onglets=ONGLETS_PROFIL.items(), photo_mo=PHOTO_TAILLE_MAX_MO,
+                                        photo_formats="JPG, PNG ou WebP",
+                                        mdp_longueur_min=longueur_min_mot_de_passe(), **kwargs)
+
+    def form_valid(self, form):
+        reponse = super().form_valid(form)            # dans la transaction d'EnregistrementSurMixin
+        if form.changed_data:
+            journaliser(self.request.user, self.object, JournalAction.Action.MODIFICATION,
+                        champs=champs_modifies(form))
+        return reponse
+
+
+class ProfilPhotoView(LoginRequiredMixin, View):
+    """Bouton appareil photo de « Mon profil » (POST seulement) : remplace ou retire la photo du compte CONNECTÉ,
+    et rien d'autre. Validation : PhotoProfilForm (valider_photo). L'ancien fichier est effacé après validation."""
+    http_method_names = ["post"]
+
+    def post(self, request):
+        compte = request.user
+        if request.POST.get("action") == "retirer":
+            if compte.photo:
+                with transaction.atomic():
+                    compte.photo = ""
+                    compte.save(update_fields=["photo"])
+                    journaliser(compte, compte, JournalAction.Action.MODIFICATION, champs=["photo"])
+                messages.success(request, "Photo de profil retirée.")
+            return redirect("utilisateurs:profil")
+        form = PhotoProfilForm(request.POST, request.FILES, instance=compte)
+        if form.is_valid():
+            with transaction.atomic():
+                form.save()
+                journaliser(compte, compte, JournalAction.Action.MODIFICATION, champs=["photo"])
+            messages.success(request, "Photo de profil mise à jour.")
+        else:
+            compte.refresh_from_db(fields=["photo"])      # l'instance a reçu le fichier refusé : on la rétablit
+            messages.error(request, " ".join(form.errors["photo"]))
+        return redirect("utilisateurs:profil")
+
+
+class SupprimerMonCompteView(LoginRequiredMixin, FormView):
+    """« Supprimer mon compte » : page de confirmation (ce qui est supprimé, conservé, annulé), mot de passe exigé,
+    puis anonymisation dans une seule transaction (utilisateurs.anonymisation), déconnexion et retour à l'accueil."""
+    form_class = ConfirmationSuppressionCompteForm
+    template_name = "utilisateurs/supprimer_mon_compte.html"
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), "compte": self.request.user}
+
+    def get_context_data(self, **kwargs):
+        compte = self.request.user
+        return super().get_context_data(refus=anonymisation.motif_refus_anonymisation(compte),
+                                        consequences=anonymisation.consequences(compte), **kwargs)
+
+    def form_valid(self, form):
+        try:
+            with transaction.atomic():
+                verrouiller_admins()                            # « dernier administrateur » contrôlé sous verrou
+                compte = Utilisateur.objects.get(pk=self.request.user.pk)
+                refus = anonymisation.anonymiser(compte)
+        except OperationalError:
+            refus = MSG_OPERATION_CONCURRENTE
+        if refus:
+            messages.error(self.request, refus)
+            return redirect("utilisateurs:supprimer_mon_compte")
+        logout(self.request)
+        messages.success(self.request, "Votre compte a été supprimé. Un e-mail de confirmation vous a été envoyé. "
+                                       "Merci d'avoir fait confiance à Évenza.")
+        return redirect("core:home")
 
 
 class MotDePasseChangeView(SuccessMessageMixin, auth_views.PasswordChangeView):
@@ -205,11 +332,29 @@ class MotDePasseChangeView(SuccessMessageMixin, auth_views.PasswordChangeView):
     success_url = reverse_lazy("utilisateurs:profil")
     success_message = "Votre mot de passe a été modifié. Vos autres sessions ouvertes ont été déconnectées."
 
+    def form_invalid(self, form):
+        """Envoyé depuis l'onglet Sécurité de « Mon profil » : on y revient, formulaire déplié, erreurs affichées."""
+        if self.request.POST.get("depuis") != "profil":
+            return super().form_invalid(form)
+        vue = ProfilView()
+        vue.setup(self.request)
+        vue.object = self.request.user
+        contexte = vue.get_context_data(form=ProfilForm(instance=self.request.user), form_mdp=form,
+                                        onglet="securite")
+        return TemplateResponse(self.request, ProfilView.template_name, contexte)
+
+    def form_valid(self, form):
+        reponse = super().form_valid(form)
+        journaliser(form.user, form.user, JournalAction.Action.MOT_DE_PASSE_MODIFIE, origine="profil")
+        envoyer_alerte_mot_de_passe(self.request, form.user)   # alerte de sécurité, après validation
+        return reponse
+
 
 # ---- mot de passe oublié : les 4 vues de Django avec nos templates ----
 class MotDePasseOublieView(auth_views.PasswordResetView):
     template_name = "utilisateurs/password_reset_form.html"
-    email_template_name = "utilisateurs/password_reset_email.html"
+    email_template_name = "emails/reinitialisation.txt"           # version texte
+    html_email_template_name = "emails/reinitialisation.html"     # version HTML (gabarit commun des e-mails)
     subject_template_name = "utilisateurs/password_reset_subject.txt"
     success_url = reverse_lazy("utilisateurs:password_reset_done")
 
@@ -242,9 +387,20 @@ class MotDePasseEnvoyeView(auth_views.PasswordResetDoneView):
 
 
 class NouveauMotDePasseView(auth_views.PasswordResetConfirmView):
+    """Choix d'un nouveau mot de passe par lien e-mail : « Mot de passe oublié », lien envoyé par l'admin, ou
+    première activation d'une invitation (le compte n'avait encore aucun mot de passe : pas d'alerte)."""
     form_class = NouveauMotDePasseForm
     template_name = "utilisateurs/password_reset_confirm.html"
     success_url = reverse_lazy("utilisateurs:password_reset_complete")
+
+    def form_valid(self, form):
+        activation = not form.user.has_usable_password()     # lu AVANT l'enregistrement du nouveau mot de passe
+        reponse = super().form_valid(form)
+        journaliser(form.user, form.user, JournalAction.Action.MOT_DE_PASSE_MODIFIE,
+                    origine="activation" if activation else "oubli")
+        if not activation:
+            envoyer_alerte_mot_de_passe(self.request, form.user)
+        return reponse
 
 
 class MotDePasseModifieView(auth_views.PasswordResetCompleteView):
@@ -272,9 +428,65 @@ def connexion_relative(derniere, maintenant):
     return f"Il y a {ecart.days} j"
 
 
+def _compte(n, singulier, pluriel, aucun):
+    return aucun if not n else f"{n} {singulier if n == 1 else pluriel}"
+
+
+def activite(compte):
+    """(icône, texte) de la colonne « Activité », selon le rôle. Utilise uniquement les annotations de la liste
+    et la fiche prestataire chargée par select_related : aucune requête par ligne."""
+    R = Utilisateur.Role
+    evenements = _compte(compte.nb_evenements, "événement", "événements", "Aucun événement")
+    if compte.role == R.ADMIN:
+        return "bouclier", "Superutilisateur" if compte.is_superuser else evenements
+    if compte.role == R.ORGANISATEUR:
+        return "evenements", evenements
+    if compte.role == R.PARTICIPANT:
+        return "billet", _compte(compte.nb_billets, "billet", "billets", "Aucun billet")
+    if compte.role == R.CLIENT:
+        return "document", _compte(compte.nb_demandes, "demande", "demandes", "Aucune demande")
+    fiche = getattr(compte, "prestataire", None)
+    if fiche is None:
+        return "fiche", "Sans fiche"
+    if fiche.est_en_attente:
+        return "fiche", "Fiche en attente"
+    if fiche.est_refuse:
+        return "fiche", "Fiche refusée"
+    reservations = _compte(compte.nb_reservations, "réservation", "réservations", "Aucune réservation")
+    return "fiche", f"{fiche.nom} · {reservations}"
+
+
+def annoter_activite(qs):
+    """Comptages de la colonne « Activité » (distinct=True : plusieurs jointures se multiplient) et fiche
+    prestataire jointe : la liste et le panneau n'ont besoin d'aucune requête par compte."""
+    return qs.select_related("prestataire").annotate(
+        nb_evenements=Count("evenements_organises", distinct=True),
+        nb_billets=Count("inscriptions", filter=~Q(inscriptions__statut=Inscription.Statut.ANNULEE), distinct=True),
+        nb_demandes=Count("demandes_evenement", distinct=True),
+        nb_reservations=Count("prestataire__reservations", distinct=True),
+    )
+
+
+def preparer_compte(compte, acteur, maintenant):
+    """Valeurs d'affichage d'un compte annoté (liste et panneau)."""
+    compte.connexion = connexion_relative(compte.last_login, maintenant)
+    compte.activite_icone, compte.activite = activite(compte)
+    compte.gerable = peut_gerer_compte(acteur, compte)
+    compte.invitation_a_renvoyer = peut_renvoyer_invitation_compte(acteur, compte)
+    compte.reinitialisable = peut_envoyer_lien_reinitialisation(acteur, compte)
+    return compte
+
+
+# Chiffres clés : (clé, libellé, filtre appliqué par la carte).
+CARTES_KPI = (("total", "Comptes", {}), ("actifs", "Actifs", {"statut": "actif"}),
+              ("desactives", "Désactivés", {"statut": "inactif"}),
+              ("jamais_connectes", "Jamais connectés", {"connexion": "jamais"}))
+
+
 class UtilisateurListView(AdminRequiredMixin, ListView):
-    """Liste des comptes : trouver quelqu'un (recherche « q », onglet « role », pagination). Les actions
-    sont sur la fiche. Les deux filtres sont validés par filtres.FiltresForm."""
+    """Liste des comptes (chiffres clés, recherche « q », statut, onglet « role », pagination) et panneau de
+    détail du compte ``selection`` (validé : un compte de la page, sinon le premier). Les actions du panneau
+    sont limitées par peut_gerer_compte. Les filtres sont validés par filtres.FiltresForm."""
     model = Utilisateur
     template_name = "utilisateurs/utilisateur_list.html"
     paginate_by = filtres.PAR_PAGE
@@ -285,7 +497,8 @@ class UtilisateurListView(AdminRequiredMixin, ListView):
         return self._filtres
 
     def get_queryset(self):
-        return filtres.trier_par_nom(filtres.filtrer(Utilisateur.objects.all(), self.get_filtres()))
+        qs = filtres.filtrer(Utilisateur.objects.all(), self.get_filtres())
+        return filtres.trier_par_nom(annoter_activite(qs))
 
     def paginate_queryset(self, queryset, page_size):
         """Numéro de page hors limites ou invalide : dernière / première page au lieu d'une erreur 404."""
@@ -294,25 +507,76 @@ class UtilisateurListView(AdminRequiredMixin, ListView):
         page = paginator.get_page(self.request.GET.get(self.page_kwarg))
         return paginator, page, page.object_list, page.has_other_pages()
 
+    def contexte_kpi(self, v, garder):
+        valeurs = filtres.indicateurs()
+        actif = "jamais_connectes" if v.get("connexion") else {"actif": "actifs", "inactif": "desactives"}.get(
+            v.get("statut"), "total")
+        return [{"cle": cle, "libelle": libelle, "valeur": valeurs[cle], "actif": cle == actif,
+                 "url": "?" + urlencode({**garder, **params})}
+                for cle, libelle, params in CARTES_KPI]
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        maintenant = timezone.now()
-        for compte in ctx["object_list"]:
-            compte.connexion = connexion_relative(compte.last_login, maintenant)
+        user, maintenant = self.request.user, timezone.now()
+        comptes = [preparer_compte(c, user, maintenant) for c in ctx["object_list"]]
+        demande = self.request.GET.get("selection", "")
+        selection = next((c for c in comptes if str(c.pk) == demande), comptes[0] if comptes else None)
+        if selection is not None:
+            selection.historique = journal.historique(selection, limite=3)   # panneau : 3 dernières actions
         v = self.get_filtres()
-        q, role = (v.get("q") or "").strip(), v.get("role", "")
-        # Onglets de rôle avec effectifs (selon la recherche en cours).
-        effectifs = dict(filtres.filtrer(Utilisateur.objects.all(), {"q": q}).order_by()
+        q = (v.get("q") or "").strip()
+        role, statut, connexion = v.get("role", ""), v.get("statut", ""), v.get("connexion", "")
+        # Paramètres validés uniquement, dans un ordre stable.
+        valides = {k: val for k, val in (("q", q), ("role", role), ("statut", statut), ("connexion", connexion))
+                   if val}
+        sans_role = {k: val for k, val in valides.items() if k != "role"}
+        # Onglets de rôle avec effectifs (selon la recherche et le statut en cours).
+        effectifs = dict(filtres.filtrer(Utilisateur.objects.all(), sans_role).order_by()
                          .values_list("role").annotate(n=Count("pk")))
         ctx.update(
-            q=q, role_actif=role,
+            q=q, role_actif=role, statut=statut, connexion=connexion, statuts=filtres.STATUTS,
+            kpis=self.contexte_kpi(v, {k: val for k, val in valides.items() if k in ("q", "role")}),
             onglets_roles=[(val, nom, effectifs.get(val, 0)) for val, nom in Utilisateur.Role.choices],
             total_tous_roles=sum(effectifs.values()),
-            # paramètres validés uniquement, réutilisés par les onglets et la pagination
-            filtres=urlencode({k: val for k, val in (("q", q), ("role", role)) if val}),
-            filtres_sans_role=urlencode({"q": q} if q else {}),
-            url_sans_recherche="?" + urlencode({"role": role} if role else {}),
+            filtres=urlencode(valides),
+            filtres_sans_role=urlencode(sans_role),
+            url_sans_recherche="?" + urlencode({k: val for k, val in valides.items() if k != "q"}),
+            compte=selection,
+            # liens de la liste : mêmes filtres et même page, plus « selection=<pk> » (sans JavaScript)
+            prefixe_selection="?" + urlencode({**valides, **({"page": ctx["page_obj"].number}
+                                                              if ctx["page_obj"].number > 1 else {})}),
         )
+        return ctx
+
+
+class UtilisateurPanneauView(AdminRequiredMixin, DetailView):
+    """Fragment HTML du panneau de détail (chargé par la liste sans recharger la page)."""
+    template_name = "utilisateurs/_panneau.html"
+    context_object_name = "compte"
+
+    def get_queryset(self):
+        return annoter_activite(Utilisateur.objects.all())
+
+    def get_context_data(self, **kwargs):
+        preparer_compte(self.object, self.request.user, timezone.now())
+        self.object.historique = journal.historique(self.object, limite=3)
+        return super().get_context_data(**kwargs)
+
+
+class UtilisateurHistoriqueView(AdminRequiredMixin, ListView):
+    """« Voir tout » : historique complet d'un compte, paginé (lecture seule)."""
+    template_name = "utilisateurs/utilisateur_historique.html"
+    context_object_name = "entrees"
+    paginate_by = 20
+
+    def get_queryset(self):
+        from django.shortcuts import get_object_or_404
+        self.compte = get_object_or_404(Utilisateur, pk=self.kwargs["pk"])
+        return JournalAction.objects.filter(cible=self.compte)
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(compte=self.compte, **kwargs)
+        ctx["entrees"] = journal.preparer(list(ctx["entrees"]))
         return ctx
 
 
@@ -327,9 +591,15 @@ class UtilisateurDetailView(AdminRequiredMixin, DetailView):
         ctx["evenements"] = c.evenements_organises.select_related("lieu")[:10]
         ctx["inscriptions"] = c.inscriptions.select_related("evenement")[:10]
         ctx["peut_gerer"] = peut_gerer_compte(self.request.user, c)
+        ctx["peut_renvoyer"] = peut_renvoyer_invitation_compte(self.request.user, c)
+        ctx["peut_reinitialiser"] = peut_envoyer_lien_reinitialisation(self.request.user, c)
         ctx["protege"] = not ctx["peut_gerer"]
         ctx["fiche_role"] = roles.fiche_role(c.role)
+        entrees = journal.historique(c, limite=21)        # une requête ; la 21e dit s'il y a une suite
+        ctx["historique"], ctx["historique_suite"] = entrees[:20], len(entrees) > 20
         ctx["acces_admin_django"] = c.is_staff and c.is_active
+        ctx["nb_cles"] = c.cles_acces.count()                              # Tâche 16 : appareils Face ID
+        ctx["peut_revoquer_cles"] = peut_revoquer_cles(self.request.user, c) and ctx["nb_cles"] > 0
         # Activité métier : uniquement ce qui existe réellement dans les modèles (lecture seule, comptages).
         activite = {"nb_evenements": c.evenements_organises.count(), "nb_demandes": c.demandes_evenement.count(),
                     "nb_evenements_commandes": c.evenements_commandes.count()}
@@ -345,17 +615,105 @@ class UtilisateurDetailView(AdminRequiredMixin, DetailView):
         return ctx
 
 
-class UtilisateurCreateView(AdminRequiredMixin, EnregistrementSurMixin, SuccessMessageMixin, CreateView):
+class UtilisateurCreateView(AdminRequiredMixin, CreateView):
+    """Création d'un compte sans mot de passe : mot de passe inutilisable, puis invitation par e-mail (envoyée
+    après la validation de la transaction). Si l'envoi échoue, le compte reste créé et l'admin est prévenu."""
     model = Utilisateur
     form_class = UtilisateurCreationAdminForm
     template_name = "utilisateurs/utilisateur_form.html"
-    success_message = "Le compte « %(username)s » a été créé."
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(catalogue_roles=roles.catalogue(), **kwargs)
 
+    def form_valid(self, form):
+        try:
+            with transaction.atomic():
+                self.object = form.save(commit=False)
+                self.object.set_unusable_password()
+                self.object.save()
+                form.save_m2m()
+                journaliser(self.request.user, self.object, JournalAction.Action.CREATION, role=self.object.role)
+                envoi = envoyer_invitation(self.request, self.object)
+                journaliser(self.request.user, self.object, JournalAction.Action.INVITATION)
+        except IntegrityError:                       # e-mail ou identifiant pris au même instant
+            erreur_unicite(form)
+            return self.form_invalid(form)
+        if envoi.echoue:
+            messages.error(self.request, MSG_ENVOI_ECHOUE)
+        else:
+            messages.success(self.request, f"Le compte « {self.object.username} » a été créé. Une invitation a été "
+                                           f"envoyée à {self.object.email} pour choisir le mot de passe.")
+        return redirect(self.get_success_url())
+
     def get_success_url(self):
         return reverse_lazy("utilisateurs:utilisateur_detail", args=[self.object.pk])
+
+
+class ActionCompteMixin(AdminRequiredMixin, View):
+    """Action POST sur un compte (renvoi d'invitation, lien de réinitialisation) : 403 si la règle ``regle``
+    (core.permissions) la refuse, y compris pour un non-administrateur. Retour à la page d'origine."""
+    http_method_names = ["post"]
+    regle = None
+
+    def get_compte(self):
+        if not hasattr(self, "_compte"):
+            from django.shortcuts import get_object_or_404
+            self._compte = get_object_or_404(Utilisateur, pk=self.kwargs["pk"])
+        return self._compte
+
+    def test_func(self):
+        return super().test_func() and type(self).regle(self.request.user, self.get_compte())
+
+    def retour(self):
+        suivant = self.request.POST.get("next", "")
+        from django.utils.http import url_has_allowed_host_and_scheme
+        if suivant and url_has_allowed_host_and_scheme(suivant, {self.request.get_host()},
+                                                         self.request.is_secure()):
+            return redirect(suivant)
+        return redirect("utilisateurs:utilisateur_detail", pk=self.get_compte().pk)
+
+
+class RenvoyerInvitationCompteView(ActionCompteMixin):
+    """« Renvoyer l'invitation » : compte pas encore activé (core.permissions.peut_renvoyer_invitation_compte)."""
+    regle = staticmethod(peut_renvoyer_invitation_compte)
+
+    def post(self, request, pk):
+        compte = self.get_compte()
+        fiche = getattr(compte, "prestataire", None) if compte.role == Utilisateur.Role.PRESTATAIRE else None
+        envoi = envoyer_invitation(request, compte, fiche)
+        if not envoi.echoue:
+            journaliser(request.user, compte, JournalAction.Action.INVITATION_RENVOYEE)
+        if envoi.echoue:
+            messages.error(request, "L'invitation n'a pas pu être envoyée. Réessayez dans un instant.")
+        else:
+            messages.success(request, f"Invitation renvoyée à {compte.email}.")
+        return self.retour()
+
+
+SUJET_REINITIALISATION = "Réinitialisation de votre mot de passe Évenza"
+
+
+class LienReinitialisationView(ActionCompteMixin):
+    """« Envoyer un lien de réinitialisation » : même e-mail et même jeton que « Mot de passe oublié ».
+    Le lien part au titulaire du compte ; l'admin ne le voit jamais."""
+    regle = staticmethod(peut_envoyer_lien_reinitialisation)
+
+    def post(self, request, pk):
+        compte = self.get_compte()
+        origine = origine_de_confiance(request)
+        envoi = None
+        if origine is not None:
+            protocole, hote = origine
+            contexte = {"user": compte, "protocol": protocole, "domain": hote, "par_agence": True,
+                        "uid": urlsafe_base64_encode(force_bytes(compte.pk)),
+                        "token": default_token_generator.make_token(compte)}
+            envoi = envoyer("reinitialisation", compte.email, contexte, SUJET_REINITIALISATION)
+            journaliser(request.user, compte, JournalAction.Action.LIEN_REINITIALISATION)   # jamais le lien
+        if envoi is None or envoi.echoue:
+            messages.error(request, "Le lien de réinitialisation n'a pas pu être envoyé. Réessayez dans un instant.")
+        else:
+            messages.success(request, f"Un lien pour choisir un nouveau mot de passe a été envoyé à {compte.email}.")
+        return self.retour()
 
 
 class UtilisateurUpdateView(GestionCompteMixin, SuccessMessageMixin, UpdateView):
@@ -404,6 +762,12 @@ class UtilisateurUpdateView(GestionCompteMixin, SuccessMessageMixin, UpdateView)
                     return self.render_to_response(self.contexte_confirmation(form, avant, nouveau))
                 reponse = super().form_valid(form)
                 detacher_fiche_si_plus_prestataire(self.object)   # même transaction que le changement de rôle
+                if nouveau != avant.role:
+                    journaliser(self.request.user, self.object, JournalAction.Action.CHANGEMENT_ROLE,
+                                ancien=avant.role, nouveau=nouveau)
+                champs = champs_modifies(form)
+                if champs:
+                    journaliser(self.request.user, self.object, JournalAction.Action.MODIFICATION, champs=champs)
                 return reponse
         except OperationalError:
             form.add_error(None, MSG_OPERATION_CONCURRENTE)
@@ -448,6 +812,8 @@ class UtilisateurStatutView(GestionCompteMixin, DetailView):
                 if not refus:
                     self.object.is_active = self.activer
                     self.object.save(update_fields=["is_active"])
+                    journaliser(request.user, self.object, JournalAction.Action.REACTIVATION if self.activer
+                                else JournalAction.Action.DESACTIVATION)
         except OperationalError:                     # verrou toujours occupé après le délai d'attente
             messages.error(request, MSG_OPERATION_CONCURRENTE)
             return redirect("utilisateurs:utilisateur_detail", pk=self.kwargs["pk"])
@@ -460,7 +826,7 @@ class UtilisateurStatutView(GestionCompteMixin, DetailView):
         return redirect("utilisateurs:utilisateur_detail", pk=self.object.pk)
 
 
-class UtilisateurDeleteView(GestionCompteMixin, SuppressionMixin, DeleteView):
+class UtilisateurDeleteView(GestionCompteMixin, SuppressionDiffereeMixin, DeleteView):
     """Suppression physique, seulement si elle n'efface aucune donnée appartenant à d'autres utilisateurs."""
     model = Utilisateur
     template_name = "utilisateurs/utilisateur_confirm_delete.html"
@@ -468,6 +834,11 @@ class UtilisateurDeleteView(GestionCompteMixin, SuppressionMixin, DeleteView):
 
     def get_url_si_protege(self):
         return reverse_lazy("utilisateurs:utilisateur_detail", args=[self.object.pk])
+
+    def motif_confirmation(self):
+        # Son propre compte, dernier administrateur, ou données d'autres utilisateurs (donnees_d_autrui) :
+        # la page de confirmation explique le refus.
+        return motif_refus_suppression(self.object, self.request.user)
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -485,6 +856,9 @@ class UtilisateurDeleteView(GestionCompteMixin, SuppressionMixin, DeleteView):
                 if refus:
                     messages.error(self.request, refus)
                     return redirect("utilisateurs:utilisateur_detail", pk=self.object.pk)
+                # avant la suppression : la cible passe ensuite à NULL, son libellé reste dans le journal
+                journaliser(self.request.user, self.object, JournalAction.Action.SUPPRESSION,
+                            role=self.object.role)
                 return super().form_valid(form)
         except OperationalError:
             messages.error(self.request, MSG_OPERATION_CONCURRENTE)
@@ -549,3 +923,54 @@ def apercu_photo(request):
     reponse = JsonResponse({"photo": _vignette(u.photo) if u.photo else None, "initiales": _initiales(u)})
     reponse["Cache-Control"] = "no-store"
     return reponse
+
+
+# ======================================================================= invitation d'un client (Tâche 16)
+class InviterClientView(PermissionRequiseMixin, FormView):
+    """Le chargé de clientèle crée le compte CLIENT d'un prospect, sans mot de passe, et lui envoie l'invitation
+    (même flux que la création par l'administrateur). Journal : CREATION puis INVITATION."""
+    permission = peut_inviter_client
+    form_class = InvitationClientForm
+    template_name = "utilisateurs/inviter_client.html"
+
+    def form_valid(self, form):
+        motif = invitation_impossible(self.request)
+        if motif:
+            messages.error(self.request, motif)
+            return self.form_invalid(form)
+        try:
+            with transaction.atomic():
+                compte = form.save(commit=False)
+                compte.role = Utilisateur.Role.CLIENT
+                compte.set_unusable_password()
+                compte.save()
+                journaliser(self.request.user, compte, JournalAction.Action.CREATION, role=compte.role,
+                            origine="invitation_client")
+                envoi = envoyer_invitation(self.request, compte)
+                journaliser(self.request.user, compte, JournalAction.Action.INVITATION)
+        except IntegrityError:                       # e-mail ou identifiant pris au même instant
+            erreur_unicite(form)
+            return self.form_invalid(form)
+        if envoi.echoue:
+            messages.error(self.request, MSG_ENVOI_ECHOUE)
+        else:
+            messages.success(self.request, f"Le compte client « {compte.username} » est créé. Une invitation a été "
+                                           f"envoyée à {compte.email} pour choisir son mot de passe.")
+        return redirect("utilisateurs:inviter_client")
+
+
+# ======================================================================= clés d'accès : administration (Tâche 16)
+class RevoquerClesView(ActionCompteMixin):
+    """Fiche utilisateur : « Révoquer tous les appareils » (protégé par peut_gerer_compte)."""
+    regle = staticmethod(peut_revoquer_cles)
+
+    def post(self, request, pk):
+        from .cles_acces import revoquer_toutes
+        compte = self.get_compte()
+        nb = revoquer_toutes(request.user, compte)
+        if nb:
+            messages.success(request, f"{nb} appareil(s) révoqué(s) : « {compte.username} » devra se connecter avec "
+                                      "son mot de passe.")
+        else:
+            messages.info(request, f"« {compte.username} » n'avait aucun appareil enregistré.")
+        return redirect("utilisateurs:utilisateur_detail", pk=compte.pk)

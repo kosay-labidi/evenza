@@ -1,0 +1,34 @@
+{% extends "list_base.html" %}{% block title %}Participants · {{ evenement.titre }}{% endblock %}
+{% comment %} Tâche 16 : liste d'accueil (agent d'accueil). Nom, billet, places et présence : ni montant ni
+   coordonnées. {% endcomment %}
+{% block eyebrow %}Contrôle d'entrée · {{ evenement.titre }}{% endblock %}
+{% block heading %}Liste des <em>participants</em>{% endblock %}
+{% block intro %}{{ presents }} entrée(s) validée(s) · {{ evenement.date_debut|date:"l d F Y, H:i" }} · {{ evenement.lieu }}{% endblock %}
+{% block page_actions %}<a class="btn primary" href="{% url 'participants:checkin' evenement.pk %}">Scanner les billets</a>{% endblock %}
+{% block filters %}
+<form class="filters app-filters" method="get" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Rechercher un nom…" aria-label="Rechercher un participant">
+  <select name="presence" aria-label="Présence">
+    <option value="">Tous</option>
+    <option value="present"{% if presence == "present" %} selected{% endif %}>Entrés</option>
+    <option value="absent"{% if presence == "absent" %} selected{% endif %}>Pas encore entrés</option>
+  </select>
+  <button class="btn primary sm" type="submit">Filtrer</button>
+  {% if q or presence %}<a class="btn ghost sm" href="{{ request.path }}">Effacer</a>{% endif %}
+</form>
+{% endblock %}
+{% block list %}
+{% if inscriptions %}
+<div class="table-wrap"><table class="table"><thead><tr><th>Participant</th><th>Billet</th><th>Places</th><th>Code</th><th>Présence</th></tr></thead><tbody>
+{% for i in inscriptions %}<tr>
+  <td>{{ i.participant.get_full_name|default:i.participant.username }}</td>
+  <td>{{ i.type_billet.nom|default:"Entrée" }}</td>
+  <td>× {{ i.quantite }}</td>
+  <td><code>{{ i.code_court }}</code></td>
+  <td>{% if i.present %}<span class="badge termine">Entré</span>{% else %}<span class="badge attente">Attendu</span>{% endif %}</td>
+</tr>{% endfor %}
+</tbody></table></div>
+{% else %}
+{% include "partials/empty_state.html" with icone="participants" titre="Aucun participant à afficher" texte="Aucune inscription confirmée ne correspond à ces critères." %}
+{% endif %}
+{% endblock %}

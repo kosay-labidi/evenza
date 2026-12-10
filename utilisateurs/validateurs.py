@@ -74,6 +74,39 @@ def valider_mdp_infos_personnelles(mot_de_passe, user):
                                       "adresse e-mail.", code="mdp_infos_personnelles")
 
 
+class MajusculeEtChiffreValidator:
+    """Validateur de mot de passe (AUTH_PASSWORD_VALIDATORS) : au moins une majuscule et un chiffre.
+    La longueur minimale reste vérifiée par MinimumLengthValidator de Django."""
+
+    def validate(self, password, user=None):
+        manque = []
+        if not any(c.isupper() for c in password):
+            manque.append("une majuscule")
+        if not any(c.isdigit() for c in password):
+            manque.append("un chiffre")
+        if manque:
+            raise ValidationError(f"Le mot de passe doit contenir au moins {' et '.join(manque)}.",
+                                  code="mdp_majuscule_chiffre")
+
+    def get_help_text(self):
+        return "Votre mot de passe doit contenir au moins une majuscule et un chiffre."
+
+
+def longueur_min_mot_de_passe():
+    """Longueur minimale réellement exigée (MinimumLengthValidator de AUTH_PASSWORD_VALIDATORS)."""
+    from django.contrib.auth.password_validation import MinimumLengthValidator, get_default_password_validators
+    return next((v.min_length for v in get_default_password_validators() if isinstance(v, MinimumLengthValidator)), 0)
+
+
+def regles_mot_de_passe():
+    """Règles affichées sous « Nouveau mot de passe » : (code vérifié dans le navigateur, texte). Elles reprennent
+    exactement les validateurs du serveur ; les deux dernières ne sont vérifiées qu'à l'envoi."""
+    return [("longueur", f"Au moins {longueur_min_mot_de_passe()} caractères"),
+            ("majuscule", "Au moins une majuscule"), ("chiffre", "Au moins un chiffre"),
+            ("", "Ni votre identifiant, ni votre nom, ni votre adresse e-mail"),
+            ("", "Pas un mot de passe trop courant")]
+
+
 # ---------------------------------------------------------------- photo de profil
 PHOTO_TAILLE_MAX_MO = 2
 PHOTO_EXTENSIONS = ("jpg", "jpeg", "png", "webp")

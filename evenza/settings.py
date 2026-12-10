@@ -1,8 +1,19 @@
 """Configuration du projet Évenza (architecture MVT de Django)."""
 from pathlib import Path
 import os
+import sys
+
+from dotenv import load_dotenv
+
+from .config_email import reglages_email
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Variables locales lues dans .env (ignoré par Git ; modèle : .env.example). Une variable déjà définie dans
+# l'environnement du serveur garde sa valeur (override=False). Pas pendant « manage.py test » : les tests ne
+# dépendent pas du poste (adresse publique, identifiants Gmail…).
+if sys.argv[1:2] != ["test"]:
+    load_dotenv(BASE_DIR / ".env", override=False)
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-evenza-cle-a-changer-en-production")
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
@@ -67,15 +78,16 @@ DATABASES = {
 AUTH_USER_MODEL = "utilisateurs.Utilisateur"
 AUTHENTICATION_BACKENDS = ["utilisateurs.backends.EmailOuUsernameBackend"]   # nom d'utilisateur ou e-mail
 
-# E-mails (mot de passe oublié) : en développement, ils s'affichent dans le terminal de runserver.
-EMAIL_BACKEND = os.environ.get("DJANGO_EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
-DEFAULT_FROM_EMAIL = "Évenza <no-reply@evenza.tn>"
+# E-mails : SMTP Gmail si EMAIL_HOST_USER et EMAIL_HOST_PASSWORD sont définis dans .env, sinon la console
+# (terminal de runserver). DJANGO_EMAIL_BACKEND reste prioritaire. Détail : evenza/config_email.py.
+globals().update(reglages_email(os.environ))
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    {"NAME": "utilisateurs.validateurs.MajusculeEtChiffreValidator"},   # au moins une majuscule et un chiffre
 ]
 
 LANGUAGE_CODE = "fr-fr"
@@ -106,3 +118,22 @@ EVENZA_CONTACT = {
     "horaires": "Lundi – vendredi · 9 h – 18 h",
     "reseaux": [],
 }
+
+# ---- Clés d'accès WebAuthn : Face ID, Touch ID, empreinte, Windows Hello (Tâche 16) ----
+# Aucune donnée biométrique n'arrive au serveur : il ne stocke qu'une clé publique (utilisateurs.CleAcces).
+# L'identifiant du site (RP ID) et l'origine attendue sont déduits de EVENZA_URL_PUBLIQUE. WebAuthn refuse une
+# adresse IP comme identifiant de site : en local, ouvrez http://localhost:8000 (pas 127.0.0.1) ou un tunnel HTTPS.
+def _webauthn_depuis_url(url):
+    from urllib.parse import urlsplit
+    morceaux = urlsplit(url or "http://localhost:8000")
+    hote = morceaux.hostname or "localhost"
+    if hote.replace(".", "").isdigit() or hote.startswith("["):     # adresse IP : non admise par WebAuthn
+        hote, netloc = "localhost", f"localhost:{morceaux.port}" if morceaux.port else "localhost"
+    else:
+        netloc = morceaux.netloc
+    return hote, f"{morceaux.scheme or 'http'}://{netloc}"
+
+
+WEBAUTHN_RP_ID, WEBAUTHN_ORIGINE = _webauthn_depuis_url(os.environ.get("EVENZA_URL_PUBLIQUE", ""))
+WEBAUTHN_RP_NAME = "Évenza"
+WEBAUTHN_DUREE_DEFI = 5 * 60          # secondes : un défi (challenge) expire au bout de 5 minutes

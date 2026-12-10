@@ -1,0 +1,15 @@
+{% comment %} Frise de l'historique d'un compte (journal des actions). Contexte : entrees (préparées par
+   utilisateurs.journal.preparer), compact (panneau : petit format). Points or, date atténuée, aucune couleur verte. {% endcomment %}
+<ol class="u-frise{% if compact %} is-compact{% endif %}">
+  {% for e in entrees %}
+  <li class="u-frise-item">
+    <span class="u-frise-point" aria-hidden="true">{% if not compact %}{% include "partials/icon.html" with nom=e.icone taille=14 %}{% endif %}</span>
+    <div class="u-frise-texte">
+      <p class="u-frise-phrase">{{ e.phrase }}</p>
+      <p class="u-frise-meta"><time datetime="{{ e.date|date:'c' }}" title="{{ e.date|date:'j F Y à H:i' }}">{{ e.quand }}</time> · {{ e.auteur }}</p>
+    </div>
+  </li>
+  {% empty %}
+  <li class="u-frise-vide">Aucune action enregistrée pour ce compte.</li>
+  {% endfor %}
+</ol>

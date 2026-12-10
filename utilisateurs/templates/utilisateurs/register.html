@@ -3,8 +3,8 @@
 <div class="auth-head"><span class="eyebrow">Bienvenue</span><h1>Créer un compte</h1></div>
 <ol class="stepper" id="regSteps" aria-label="Étapes de l'inscription"><li class="on" aria-current="step"><b>1</b><span>Profil</span></li><li data-role="{{ role_prestataire }}"><b>2</b><span>Entreprise</span></li><li><b>3</b><span>Coordonnées</span></li><li><b>4</b><span>Sécurité</span></li></ol>
 <p class="sr-only" id="regEtat" aria-live="polite"></p>
-{# Sans JavaScript, toutes les étapes restent visibles et le formulaire s'envoie normalement ; le serveur
-   ignore l'étape « Mon entreprise » si le rôle choisi n'est pas Prestataire. #}
+{% comment %}Sans JavaScript, toutes les étapes restent visibles et le formulaire s'envoie normalement ; le serveur
+   ignore l'étape « Mon entreprise » si le rôle choisi n'est pas Prestataire.{% endcomment %}
 <form method="post" enctype="multipart/form-data" class="aform" id="regForm" novalidate>{% csrf_token %}
   {% if form.non_field_errors %}<div class="msg error" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
   {% if form.errors %}<div class="msg error" role="alert">Certains champs sont à corriger : ils sont signalés ci-dessous.</div>{% endif %}

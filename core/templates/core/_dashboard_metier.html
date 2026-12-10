@@ -1,0 +1,82 @@
+{% comment %} Tâche 16 : vue d'ensemble des métiers de l'agence (agent d'accueil, logistique, chargé de clientèle,
+   comptable). Les blocs affichés sont décidés par DashboardView (vue_accueil…) : aucune règle de rôle ici.
+   Les raccourcis viennent du menu calculé (nav_espace), donc seulement les pages autorisées. {% endcomment %}
+{% if vue_accueil %}
+<div class="kpi-grid stagger">
+  <a class="kpi" href="{% url 'participants:accueil' %}"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="scan" taille=22 %}</span><b data-count="{{ nb_entrees_jour }}">{{ nb_entrees_jour }}</b><span>Entrées du jour</span></a>
+  <div class="kpi"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="participants" taille=22 %}</span><b data-count="{{ nb_attendus_jour }}">{{ nb_attendus_jour }}</b><span>Billets attendus aujourd'hui</span></div>
+  <div class="kpi"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="evenements" taille=22 %}</span><b data-count="{{ evenements_accueil|length }}">{{ evenements_accueil|length }}</b><span>Événements à contrôler</span></div>
+</div>
+{% elif vue_logistique %}
+<div class="kpi-grid stagger">
+  <a class="kpi" href="{% url 'ressources:planning' %}"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="alerte" taille=22 %}</span><b data-count="{{ nb_conflits }}">{{ nb_conflits }}</b><span>Conflits à venir</span></a>
+  <a class="kpi" href="{% url 'ressources:affectations' %}"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="ressources" taille=22 %}</span><b data-count="{{ nb_affectations_a_venir }}">{{ nb_affectations_a_venir }}</b><span>Affectations à venir</span></a>
+  <div class="kpi"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="evenements" taille=22 %}</span><b data-count="{{ nb_evenements_a_venir }}">{{ nb_evenements_a_venir }}</b><span>Événements à venir</span></div>
+</div>
+{% elif vue_commercial %}
+<div class="kpi-grid stagger">
+  <a class="kpi" href="{% url 'evenements:demandes_agence' %}"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="demandes" taille=22 %}</span><b data-count="{{ nb_demandes_a_traiter }}">{{ nb_demandes_a_traiter }}</b><span>Demandes à traiter</span></a>
+  <a class="kpi" href="{% url 'evenements:demandes_agence' %}?statut=DEVIS_PROPOSE"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="document" taille=22 %}</span><b data-count="{{ nb_devis_en_attente }}">{{ nb_devis_en_attente }}</b><span>Devis en attente du client</span></a>
+  <div class="kpi"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="profil" taille=22 %}</span><b data-count="{{ nb_mes_demandes }}">{{ nb_mes_demandes }}</b><span>Demandes que je suis</span></div>
+</div>
+{% elif vue_comptable %}
+<div class="kpi-grid stagger">
+  <a class="kpi" href="{% url 'core:comptabilite' %}"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="comptabilite" taille=22 %}</span><b>{{ chiffre_mois|floatformat:2 }}</b><span>Chiffre du mois (DT) · {{ mois|date:"F Y" }}</span></a>
+  <div class="kpi"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="billet" taille=22 %}</span><b>{{ totaux_mois.billets|floatformat:2 }}</b><span>Billets vendus (DT)</span></div>
+  <div class="kpi"><span class="kpi-ico" aria-hidden="true">{% include "partials/icon.html" with nom="demandes" taille=22 %}</span><b>{{ totaux_mois.devis|floatformat:2 }}</b><span>Devis acceptés (DT)</span></div>
+</div>
+{% endif %}
+
+{# Raccourcis : modules et pages du rôle, tels que calculés pour le menu #}
+<section class="module-grid stagger" aria-label="Vos espaces de travail">
+  {% for m in nav_espace.principale %}{% if m.cle != "apercu" %}
+  <a class="module-card" href="{% url m.url_name %}" data-module="{{ m.cle }}">
+    <span class="module-ico">{% include "partials/icon.html" with nom=m.icone taille=22 %}</span>
+    <span class="module-txt"><b>{{ m.label }}</b><small>{{ m.description }}</small></span>
+    <span class="module-go">{% include "partials/icon.html" with nom="fleche" taille=16 %}</span>
+  </a>
+  {% endif %}{% endfor %}
+  {% for m in nav_espace.personnelle %}{% if m.cle != "profil" and m.cle != "billets" %}
+  <a class="module-card" href="{% url m.url_name %}" data-module="{{ m.cle }}">
+    <span class="module-ico">{% include "partials/icon.html" with nom=m.icone taille=22 %}</span>
+    <span class="module-txt"><b>{{ m.label }}</b></span>
+    <span class="module-go">{% include "partials/icon.html" with nom="fleche" taille=16 %}</span>
+  </a>
+  {% endif %}{% endfor %}
+</section>
+
+<div class="dash-grid">
+  {% if vue_accueil %}
+  <section class="panel">
+    <div class="panel-head"><h2>À contrôler</h2><a href="{% url 'participants:accueil' %}">Tout voir</a></div>
+    <div class="table-wrap flat"><table class="table"><thead><tr><th>Événement</th><th>Date</th><th>Lieu</th><th><span class="sr-only">Action</span></th></tr></thead><tbody>
+    {% for e in evenements_accueil %}<tr><td>{{ e.titre }}</td><td>{{ e.date_debut|date:"d/m/Y H:i" }}</td><td>{{ e.lieu.ville }}</td><td><a href="{% url 'participants:checkin' e.pk %}">Scanner →</a></td></tr>
+    {% empty %}<tr><td colspan="4" class="muted">Aucun contrôle d'entrée prévu d'ici demain.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  {% elif vue_logistique %}
+  <section class="panel">
+    <div class="panel-head"><h2>Conflits à venir</h2><a href="{% url 'ressources:planning' %}">Planning</a></div>
+    {% if conflits %}<ul class="planning-conflits">{% for c in conflits %}<li class="msg {% if c.type == 'indisponible' %}warning{% else %}error{% endif %}">{{ c.message }}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">Aucun conflit : toutes les ressources affectées sont disponibles.</p>{% endif %}
+  </section>
+  {% elif vue_commercial %}
+  <section class="panel">
+    <div class="panel-head"><h2>Demandes récentes</h2><a href="{% url 'evenements:demandes_agence' %}">Tout voir</a></div>
+    <div class="table-wrap flat"><table class="table"><thead><tr><th>Demande</th><th>Client</th><th>Statut</th><th><span class="sr-only">Action</span></th></tr></thead><tbody>
+    {% for d in demandes_recentes %}<tr><td>{{ d.titre }}</td><td>{{ d.client }}</td><td><span class="badge termine">{{ d.get_statut_display }}</span></td><td><a href="{{ d.get_absolute_url }}">Ouvrir →</a></td></tr>
+    {% empty %}<tr><td colspan="4" class="muted">Aucune demande pour l'instant.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  {% elif vue_comptable %}
+  <section class="panel">
+    <div class="panel-head"><h2>Ce mois-ci</h2><a href="{% url 'core:comptabilite' %}">Détail</a></div>
+    <ul class="m-liste">
+      <li><span class="muted">Billets vendus</span><b>{{ totaux_mois.billets|floatformat:2 }} DT · {{ totaux_mois.places }} place(s)</b></li>
+      <li><span class="muted">Devis acceptés</span><b>{{ totaux_mois.devis|floatformat:2 }} DT</b></li>
+      <li><span class="muted">Réservations prestataires</span><b>{{ totaux_mois.reservations|floatformat:2 }} DT</b></li>
+    </ul>
+  </section>
+  {% endif %}
+  {% include "core/_calendrier.html" %}
+</div>

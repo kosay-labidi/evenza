@@ -9,8 +9,8 @@
   </div>
 </header>
 
-{# K1 · Kanban par statut. Sans JavaScript, chaque bouton envoie son formulaire normalement.
-   Avec prestataires.js : glisser-déposer + envoi sans rechargement, et la carte « atterrit » dans sa colonne. #}
+{% comment %}K1 · Kanban par statut. Sans JavaScript, chaque bouton envoie son formulaire normalement.
+   Avec prestataires.js : glisser-déposer + envoi sans rechargement, et la carte « atterrit » dans sa colonne.{% endcomment %}
 <section class="pr-kanban" aria-labelledby="pr-kanban-titre" data-pr-kanban>
   <div class="pr-kanban-head">
     <h2 id="pr-kanban-titre">Tableau des réservations <span class="pr-kanban-nb">({{ object_list|length }})</span></h2>

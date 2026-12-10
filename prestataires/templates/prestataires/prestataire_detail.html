@@ -9,7 +9,7 @@
   <div class="pr-actions">
     {% if object.est_approuve and not user.est_admin %}<a class="btn primary" href="{% url 'prestataires:reserver_prestataire' object.pk %}">Réserver</a>{% endif %}
     {% if user.est_admin %}<a class="btn ghost" href="{% url 'prestataires:modifier' object.pk %}">Modifier</a>
-    <a class="btn ghost danger-text" href="{% url 'prestataires:supprimer' object.pk %}">Supprimer</a>{% endif %}
+    {% url 'prestataires:supprimer' object.pk as url_supprimer %}<a class="btn ghost danger-text" href="{{ url_supprimer }}" data-suppression-url="{{ url_supprimer }}">Supprimer</a>{% endif %}
   </div>
 </header>
 

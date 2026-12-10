@@ -8,6 +8,11 @@ from .forms import PrestataireAdminForm, RefusPrestataireForm
 from .models import Prestataire, Reservation, Service, desactiver_comptes
 
 
+def _prevenir(request, fiche):
+    from utilisateurs.notifications import envoyer_decision_fiche   # import tardif
+    envoyer_decision_fiche(request, fiche)                          # fiche sans compte : rien n'est envoyé
+
+
 @admin.register(Service)
 class ServiceAdmin(admin.ModelAdmin):
     """Catalogue des services (US 4.5) : traiteur, son, lumière, décoration, photo, sécurité."""
@@ -58,12 +63,12 @@ class PrestataireAdmin(admin.ModelAdmin):
     def delete_model(self, request, obj):
         """Suppression d'une fiche rattachée à un compte : le compte est désactivé dans la même transaction."""
         with transaction.atomic():
-            desactiver_comptes([obj])
+            desactiver_comptes([obj], request.user)
             super().delete_model(request, obj)
 
     def delete_queryset(self, request, queryset):
         with transaction.atomic():
-            desactiver_comptes(queryset)
+            desactiver_comptes(queryset, request.user)
             super().delete_queryset(request, queryset)
 
     def _en_attente(self, request, queryset):
@@ -78,6 +83,7 @@ class PrestataireAdmin(admin.ModelAdmin):
         attente = list(self._en_attente(request, queryset))
         for p in attente:
             p.approuver(request.user)
+            _prevenir(request, p)
         if attente:
             self.message_user(request, f"{len(attente)} prestataire(s) approuvé(s).", messages.SUCCESS)
 
@@ -89,6 +95,7 @@ class PrestataireAdmin(admin.ModelAdmin):
                 attente = list(self._en_attente(request, queryset))
                 for p in attente:
                     p.refuser(request.user, form.cleaned_data["motif"])
+                    _prevenir(request, p)
                 if attente:
                     self.message_user(request, f"{len(attente)} prestataire(s) refusé(s).", messages.SUCCESS)
                 return None

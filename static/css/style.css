@@ -127,6 +127,8 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:var(
 .btn.ghost{border-color:var(--color-border-strong);color:var(--color-text);background:transparent}
 .btn.light,.btn.outline-light{border-color:rgba(247,242,234,.7);color:var(--color-on-dark);background:rgba(56,48,44,.08);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .btn.danger{background:var(--err);border-color:var(--err);color:#fff}
+.btn.danger-outline{background:transparent;border-color:var(--err);color:var(--err)}
+.btn.danger-outline:hover{background:var(--err-bg)}
 .danger-text{color:var(--err)!important}
 .btn.sm{min-height:38px;padding:8px 18px;font-size:12px}
 .btn.full{width:100%;margin-top:10px}
@@ -318,8 +320,8 @@ input[type=file]::file-selector-button{font:inherit;font-size:13px;font-weight:6
 .nav-compte{display:inline-flex;align-items:center;margin-left:auto;margin-right:-14px;padding:10px 22px;border:1px solid var(--ink);border-radius:30px;background:transparent;color:var(--ink);font-family:var(--font-body);font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;line-height:1.2;white-space:nowrap;transition:background .3s,color .3s}
 .nav-actions .nav-avatar{order:1}   /* avatar à droite de « Contact » : « Mon espace » reste collé à « Contact » */
 /* photo de profil ronde (barre du site, barre de l'espace pro) — partials/avatar_profil.html */
-.avatar-profil{width:40px;height:40px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:50%;border:1.5px solid var(--gold);background:var(--sand);color:var(--ink);font-family:var(--font-display);font-size:15px;font-weight:500;letter-spacing:.02em;line-height:1}
-.avatar-profil img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar-profil{width:40px;height:40px;aspect-ratio:1;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:50%;border:1.5px solid var(--gold);background:var(--sand);color:var(--ink);font-family:var(--font-display);font-size:15px;font-weight:500;letter-spacing:.02em;line-height:1}
+.avatar-profil img{width:100%;height:100%;max-width:none;object-fit:cover;display:block}
 .nav-avatar{display:inline-flex;border-radius:50%;transition:transform .3s}
 .nav-avatar:hover{transform:scale(1.05)}
 body.has-hero .nav:not(.scrolled) .nav-compte{border-color:var(--cream);color:var(--cream)}
@@ -675,3 +677,8 @@ html.film-on,html.film-on body{overflow:hidden}
 .role-pill.role-participant{background:var(--ok-bg);color:var(--ok)}
 .role-pill.role-prestataire{background:var(--color-soft-pink);color:var(--color-primary)}
 .role-pill.role-client{background:var(--info-bg);color:var(--info)}
+/* Tâche 16 : métiers de l'agence (mêmes teintes que .u-role-*, aucun vert) */
+.role-pill.role-agent_accueil{background:var(--err-bg);color:var(--err)}
+.role-pill.role-logistique{background:color-mix(in srgb,var(--bronze) 35%,var(--cream));color:var(--ink)}
+.role-pill.role-commercial{background:var(--cream);color:var(--ink);box-shadow:inset 0 0 0 1px var(--gold)}
+.role-pill.role-comptable{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}

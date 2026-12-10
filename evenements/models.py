@@ -85,6 +85,13 @@ class Evenement(models.Model):
     prix = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)])
     statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.BROUILLON)
     affiche = models.ImageField(upload_to="evenements/", blank=True)
+    # Tâche 16 : agents d'accueil affectés au contrôle d'entrée de cet événement (édités par l'organisateur
+    # ou l'administrateur dans le formulaire de l'événement). Règle d'accès : core.permissions.peut_controler_entree.
+    agents_accueil = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="evenements_accueil",
+                                            limit_choices_to={"role": "AGENT_ACCUEIL"},
+                                            verbose_name="agents d'accueil",
+                                            help_text="Agents autorisés à contrôler les entrées, de la veille au "
+                                                      "lendemain de l'événement.")
     date_creation = models.DateTimeField(auto_now_add=True)
 
     objects = EvenementQuerySet.as_manager()

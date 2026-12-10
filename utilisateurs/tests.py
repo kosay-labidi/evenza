@@ -68,8 +68,9 @@ class CrudUtilisateursTests(BaseUtilisateursTests):
             "role": "CLIENT", "is_active": "on", "password1": "Tres-Secret-42", "password2": "Tres-Secret-42"})
         u = Utilisateur.objects.get(username="nouveau")
         self.assertRedirects(r, reverse("utilisateurs:utilisateur_detail", args=[u.pk]))
-        self.assertEqual(u.role, "CLIENT"); self.assertTrue(u.check_password("Tres-Secret-42"))
-        self.assertIn("Le compte « nouveau » a été créé.", self.msgs(r))
+        # Tâche 14 : plus de mot de passe saisi par l'admin (champs envoyés de force ignorés), invitation envoyée
+        self.assertEqual(u.role, "CLIENT"); self.assertFalse(u.has_usable_password())
+        self.assertTrue(any(m.startswith("Le compte « nouveau » a été créé.") for m in self.msgs(r)))
 
     def test_email_unique(self):
         self.client.force_login(self.admin)
