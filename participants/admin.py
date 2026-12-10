@@ -17,3 +17,16 @@ admin.site.register(Avis)
 class TypeBilletAdmin(admin.ModelAdmin):
     list_display = ("nom", "evenement", "prix", "quota")
     list_filter = ("evenement",)
+
+
+from .models import Document, Favori, Invitation, Reclamation  # noqa: E402
+
+admin.site.register(Invitation)
+admin.site.register(Favori)
+admin.site.register(Reclamation)
+
+
+@admin.register(Document)
+class DocumentAdmin(admin.ModelAdmin):
+    list_display = ("inscription", "type_document", "statut", "date_depot")
+    list_filter = ("statut", "type_document")

@@ -3,6 +3,7 @@
 <section class="card narrow" style="margin-top:28px">
   <span class="eyebrow">{{ evenement }}</span><h1>Contrôle d'entrée</h1>
   <p class="muted"><span id="nb-presents">{{ presents }}</span> personne(s) entrée(s) sur {{ evenement.nb_inscrits }} inscrite(s).</p>
+  {% if not commence %}<p class="muted"><b>L'événement commence le {{ evenement.date_debut|date:"d/m/Y à H:i" }} :</b> le check-in sera possible à partir de cette heure.</p>{% endif %}
 
   {# Scan par caméra : le code lu est envoyé à cette même vue (POST + jeton CSRF), qui répond en JSON. #}
   <div class="scan-qr" style="margin:18px 0 22px">

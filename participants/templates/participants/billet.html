@@ -1,8 +1,99 @@
-{% extends "base.html" %}{% block title %}Billet{% endblock %}
+{% extends "base.html" %}{% load static %}{% block title %}Billet{% endblock %}
+{% block extra_head %}<style>
+/* Billet « version n°18 » du Motion Lab : stepper, fente d'impression et billet ivoire horizontal.
+   Les règles d'affichage sont limitées à l'écran : l'impression garde le style d'impression existant. */
+@media screen{
+.resa{--bc-w:min(100%,460px);--bc-tw:min(100%,600px)}
+/* ---- stepper ---- */
+.bc-stepper{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:0;width:var(--bc-w);margin:0 auto 6px;padding:0;list-style:none;--p:1}
+.bc-stepper::before,.bc-stepper::after{content:"";position:absolute;left:16.666%;right:16.666%;top:14px;height:2px}
+.bc-stepper::before{background:#E5D5C3}
+.bc-stepper::after{background:#A58A68;transform-origin:left;transform:scaleX(var(--p))}
+.bc-stepper li{position:relative;z-index:1;flex:none;display:grid;justify-items:center;align-content:start;gap:6px;color:#7A6C62;font-size:11px;letter-spacing:.08em;text-align:center}
+.bc-stepper li::after{display:none}
+.bc-stepper li span{display:inline}
+.bc-stepper b{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#F7F2EA;border:2px solid #E5D5C3;font-size:12px;font-weight:700;color:inherit;box-shadow:none;transition:background .3s,color .3s,border-color .3s}
+.bc-stepper li.bc-on b{background:#38302C;border-color:#38302C;color:#C5A880}
+/* ---- fente + billet ---- */
+.bc-print{position:relative;width:var(--bc-tw);margin:0 auto}
+.bc-slot{display:block;position:relative;z-index:3;height:10px;border-radius:99px;background:#38302C;box-shadow:0 6px 0 rgba(0,0,0,.08)}
+.bc-pt{display:flow-root;position:relative;z-index:1;margin-top:-6px}
+.ticket.bc-tk{display:flex;flex-direction:row;max-width:none;width:100%;margin:0;border-radius:16px;overflow:hidden;background:#FFFDF9;border:1px solid #efe6d8;box-shadow:0 24px 50px -24px rgba(36,30,27,.55);color:#38302C;position:relative}
+.bc-tk .t-main{flex:1;min-width:0;padding:26px 20px 18px;background:none}
+.bc-tk .t-main .eyebrow{display:block;font-size:9.5px;letter-spacing:.3em;text-transform:uppercase;color:#A58A68;font-weight:600}
+.bc-tk .t-main h1{font-family:var(--font-display,"Bodoni Moda",Georgia,serif);font-size:clamp(1.15rem,4.4vw,1.5rem);font-weight:600;line-height:1.1;letter-spacing:0;text-transform:none;margin:4px 0 10px}
+.bc-tk .t-info{display:grid;grid-template-columns:repeat(6,1fr);gap:8px 12px;margin:0;font-size:9.5px;letter-spacing:.14em;color:#7A6C62;text-transform:uppercase}
+.bc-tk .t-info>div{grid-column:span 2;min-width:0;overflow-wrap:anywhere}
+.bc-tk .t-info>div:nth-child(-n+2){grid-column:span 3}
+.bc-tk .t-info b{display:block;font-size:12px;letter-spacing:0;color:#38302C;font-weight:700;margin-top:1px;text-transform:none}
+.bc-tk .badge,.bc-tk .muted{margin-top:10px}
+.bc-tk .t-stub{width:112px;flex:none;background:none;color:#38302C;border-left:2px dashed #E5D5C3;padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;position:relative}
+.bc-tk .t-stub::before,.bc-tk .t-stub::after{content:"";display:block;position:absolute;left:-9px;width:16px;height:16px;border:0;border-radius:50%;background:#2f2824}
+.bc-tk .t-stub::before{top:-8px;bottom:auto}
+.bc-tk .t-stub::after{bottom:-8px;top:auto}
+.bc-tk .t-stub code{background:none;padding:0;color:#38302C;font-size:9.5px;letter-spacing:.12em}
+.bc-tk #qr{width:84px;height:84px;min-width:0;min-height:0;padding:0;background:none;display:block}
+.bc-tk #qr canvas,.bc-tk #qr img{width:84px!important;height:84px!important;display:block}
+@media (max-width:640px){.bc-tk .t-info{grid-template-columns:1fr 1fr}.bc-tk .t-info>div,.bc-tk .t-info>div:nth-child(-n+2){grid-column:auto}.ticket.bc-tk{flex-direction:row}.bc-tk .t-stub{width:96px;padding:10px}.bc-tk .t-stub::before{display:block}.bc-tk #qr,.bc-tk #qr canvas,.bc-tk #qr img{width:70px!important;height:70px!important}}
+/* ---- desktop : billet agrandi (~x1.3), mobile inchangé ---- */
+@media (min-width:641px){
+.bc-slot{height:13px}
+.ticket.bc-tk{border-radius:20px}
+.bc-tk .t-main{padding:34px 28px 24px}
+.bc-tk .t-main .eyebrow{font-size:12.5px}
+.bc-tk .t-main h1{font-size:clamp(1.5rem,3vw,1.95rem);margin:6px 0 14px}
+.bc-tk .t-info{gap:11px 16px;font-size:12.5px}
+.bc-tk .t-info b{font-size:15.5px;margin-top:2px}
+.bc-tk .badge,.bc-tk .muted{margin-top:14px}
+.bc-tk .t-stub{width:146px;padding:18px;gap:11px}
+.bc-tk .t-stub::before,.bc-tk .t-stub::after{left:-12px;width:21px;height:21px}
+.bc-tk .t-stub::before{top:-10px}
+.bc-tk .t-stub::after{bottom:-10px}
+.bc-tk .t-stub code{font-size:12.5px}
+.bc-tk #qr,.bc-tk #qr canvas,.bc-tk #qr img{width:110px!important;height:110px!important}
+}
+/* ---- confirmation sous le billet ---- */
+.bc-cfm{display:none;align-items:center;justify-content:center;gap:10px;color:var(--ok);font-weight:600;font-size:15px;letter-spacing:.02em}
+@media (min-width:641px){.bc-cfm{font-size:17px}.bc-cfm svg{width:26px;height:26px}}
+.bc-cfm svg{flex:none}
+}
+.bc-cfm{display:none}
+@media screen{.bc-cfm{display:flex}}
+
+/* ---- animation de confirmation : état de départ (<html class="bc-arm"> posé juste après une réservation confirmée) ---- */
+@media screen{
+html.bc-arm .bc-pt{clip-path:inset(0 -48px -90px -48px)}
+html.bc-arm .bc-pt .ticket{transform:translateY(-105%);animation:bc-failsafe 0s linear 9s forwards}
+html.bc-arm .bc-cfm{opacity:0;animation:bc-show 0s linear 9s forwards}
+html.bc-arm .bc-stepper{--p:0}
+html.bc-arm .bc-stepper li.bc-on:not(:first-child):not(.bc-lit) b{background:#F7F2EA;border-color:#E5D5C3;color:inherit}
+}
+@keyframes bc-failsafe{to{transform:none}}
+@keyframes bc-show{to{position:static;opacity:1;pointer-events:auto}}
+/* message de succès redondant : masqué pendant l'animation seulement (réapparaît si elle échoue) */
+.msg.bc-dup{position:absolute;opacity:0;pointer-events:none}
+html.bc-arm .msg.bc-dup{animation:bc-show 0s linear 9s forwards}
+@media print{.bc-slot,.bc-cfm{display:none!important}html.bc-arm .bc-pt{clip-path:none}html.bc-arm .bc-pt .ticket{transform:none;animation:none}}
+</style>{% endblock %}
 {% block content %}
-<section class="resa">
-  <ol class="stepper no-print"><li class="done"><b>✓</b><span>Billets</span></li><li class="done"><b>✓</b><span>Récapitulatif</span></li><li class="on"><b>3</b><span>Votre billet</span></li></ol>
-  <div class="ticket" id="ticket">
+<section class="resa" data-evenement="{{ object.evenement_id }}" data-statut="{{ object.statut }}" data-cree="{{ object.date_inscription|date:'U' }}" data-now="{% now 'U' %}">
+  {# Animation de confirmation : armée seulement juste après une réservation confirmée (voir reservation_recap.html). Sans effet sinon. #}
+  <script>
+  (function () { try {
+    var s = document.currentScript.parentNode, raw = sessionStorage.getItem("ez-resa-confirm");
+    if (!raw) return; sessionStorage.removeItem("ez-resa-confirm");                  // un témoin ne sert qu'une fois : l'actualisation ne rejoue pas
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var f = JSON.parse(raw), d = s.dataset, age = Number(d.now) - Number(d.cree);
+    if (String(f.e) !== d.evenement || d.statut !== "CONFIRMEE" || !(Date.now() - f.t < 90000) || !(age >= 0 && age < 45)) return;
+    window.__bcArm = true; document.documentElement.classList.add("bc-arm");
+    [].forEach.call(document.querySelectorAll(".messages .msg.success"), function (m) { if (/Réservation confirmée/i.test(m.textContent)) m.classList.add("bc-dup"); });
+  } catch (e) {} })();
+  </script>
+  <ol class="bc-stepper no-print"><li class="bc-on"><b>✓</b><span>Billets</span></li><li class="bc-on"><b>✓</b><span>Récapitulatif</span></li><li class="bc-on"><b>3</b><span>Votre billet</span></li></ol>
+  <div class="bc-print">
+  <div class="bc-slot" aria-hidden="true"></div>
+  <div class="bc-pt">
+  <div class="ticket bc-tk" id="ticket">
     <div class="t-main">
       <span class="eyebrow">Évenza · billet</span>
       <h1>{{ object.evenement.titre }}</h1>
@@ -13,11 +104,15 @@
         <div>PARTICIPANT<b>{{ object.participant }}</b></div>
         <div>TOTAL<b>{% if object.montant %}{{ object.montant|floatformat:2 }} DT{% else %}Gratuit{% endif %}</b></div>
       </div>
-      <span class="badge {{ object.statut|lower }}">{{ object.get_statut_display }}</span>{% if object.present %} <span class="badge confirmee">Entrée validée</span>{% endif %}
+      {% if object.statut != "CONFIRMEE" %}<span class="badge {{ object.statut|lower }}">{{ object.get_statut_display }}</span>{% endif %}{% if object.assiste %} <span class="badge confirmee">Entrée validée</span>{% endif %}
       {% with p=object.position_attente %}{% if p %}<p class="muted">{% if object.participant == user %}Vous êtes{% else %}Position :{% endif %} {{ p }}{% if p == 1 %}er{% else %}e{% endif %} sur la liste d'attente</p>{% endif %}{% endwith %}
     </div>
     <div class="t-stub"><div id="qr" data-code="{{ object.code_billet }}"></div><code>{{ object.code_court }}</code></div>
   </div>
+  </div>
+  </div>
+  {% if object.statut == "CONFIRMEE" %}<div class="bc-cfm no-print" id="bc-cfm" role="status"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="bc-cc" cx="12" cy="12" r="10"/><path class="bc-ck" d="M7.5 12.5l3 3 6-6.5"/></svg><span>Réservation confirmée</span></div>{% endif %}
+  {% if object.participant == user and object.piece_identite_manquante %}<div class="no-print" role="alert" style="max-width:600px;margin:18px auto 0;padding:14px 18px;border:1px solid #C5A880;border-left:4px solid #A58A68;border-radius:12px;background:#FFFDF9;color:#38302C;font-size:14px"><b>Document obligatoire</b> — déposez votre pièce d'identité pour compléter votre dossier et débloquer votre badge. <a class="btn primary sm" style="margin-left:8px" href="{% url 'participants:documents' object.pk %}">Déposer le document</a></div>{% endif %}
   <div class="actions center-actions no-print">
     <button class="btn primary" type="button" id="dl">Télécharger le billet (PNG)</button>
     <button class="btn ghost" type="button" onclick="window.print()">Imprimer</button>
@@ -56,6 +151,51 @@
     g.fillStyle = "#fff"; g.font = "700 30px monospace"; g.textAlign = "center"; g.fillText(B.code, 1370, 530);
     const a = document.createElement("a"); a.download = `billet-evenza-${B.code}.png`; a.href = c.toDataURL("image/png"); a.click();
   };
+})();
+</script>
+<script src="{% static 'vendor/gsap.min.js' %}"></script>
+<script>
+/* Animation de confirmation du billet (impression). Ne s'exécute que si le script en ligne de ce gabarit a
+   « armé » la page (réservation tout juste confirmée). En cas de problème, retour à l'affichage normal. */
+(function () {
+  "use strict";
+  var html = document.documentElement;
+  if (!window.__bcArm) return;
+
+  function abandon() {
+    html.classList.remove("bc-arm");
+    [].forEach.call(document.querySelectorAll(".bc-dup"), function (m) { m.classList.remove("bc-dup"); });
+    var t = document.getElementById("ticket"), o = document.querySelector(".bc-stepper");
+    if (window.gsap) { if (t) window.gsap.set(t, { clearProps: "all" }); if (o) window.gsap.set(o, { clearProps: "--p" }); }
+  }
+
+  try {
+    var g = window.gsap;
+    var ticket = document.getElementById("ticket"), cfm = document.getElementById("bc-cfm"), ol = document.querySelector(".bc-stepper");
+    if (!g || !ticket || !cfm || !ol || ol.children.length < 3) throw new Error("éléments manquants");
+    var steps = ol.children, cc = cfm.querySelector(".bc-cc"), ck = cfm.querySelector(".bc-ck"), txt = cfm.querySelector("span");
+
+    g.set(cc, { strokeDasharray: 63, strokeDashoffset: 63 }); g.set(ck, { strokeDasharray: 16, strokeDashoffset: 16 }); g.set(txt, { opacity: 0, y: 6 });
+    g.set(ticket, { y: "-105%" }); g.set(ol, { "--p": 0 });
+
+    var tl = g.timeline({
+      delay: .35,
+      onComplete: function () { g.delayedCall(.2, function () { html.classList.remove("bc-arm"); g.set([ticket, cfm, cc, ck, txt], { clearProps: "all" }); g.set(ol, { clearProps: "--p" }); }); },
+      onInterrupt: abandon
+    });
+    tl.to(ol, { "--p": .5, duration: .5, ease: "power2.inOut" })
+      .add(function () { steps[1].classList.add("bc-lit"); })
+      .to(ol, { "--p": 1, duration: .5, ease: "power2.inOut" })
+      .add(function () { steps[2].classList.add("bc-lit"); })
+      .to(ticket, { y: 0, duration: 1.6, ease: "steps(14)" }, "-=.2")
+      .to(ticket, { y: 3, duration: .22, ease: "sine.out" }).to(ticket, { y: 0, duration: .6, ease: "sine.inOut" })
+      .set(cfm, { opacity: 1 })
+      .to(cc, { strokeDashoffset: 0, duration: .8, ease: "power2.inOut" })
+      .to(ck, { strokeDashoffset: 0, duration: .5, ease: "power2.out" }, "-=.35")
+      .to(txt, { opacity: 1, y: 0, duration: .8, ease: "power2.out" }, "-=.6");
+  } catch (e) {
+    abandon();
+  }
 })();
 </script>
 {% endblock %}

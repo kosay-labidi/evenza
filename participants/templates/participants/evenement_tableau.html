@@ -1,4 +1,4 @@
-{% extends "app_base.html" %}{% block title %}Tableau de bord · {{ evenement.titre }}{% endblock %}
+{% extends "app_base.html" %}{% load participants_badges %}{% block title %}Tableau de bord · {{ evenement.titre }}{% endblock %}
 {% block banner %}
 <section class="page-banner">
   <div><span class="eyebrow">Tableau de bord · {{ evenement.date_debut|date:"d/m/Y H:i" }} · {{ evenement.lieu.nom }}</span><h1>{{ evenement.titre }}</h1></div>
@@ -15,7 +15,7 @@
   <div class="kpi"><b>{{ k.confirmes }}</b><span>réservation{{ k.confirmes|pluralize }} confirmée{{ k.confirmes|pluralize }} ({{ k.places_confirmees }} place{{ k.places_confirmees|pluralize }})</span></div>
   <div class="kpi"><b>{{ k.attente }}</b><span>en liste d'attente</span></div>
   <div class="kpi"><b>{{ k.annules }}</b><span>annulée{{ k.annules|pluralize }}</span></div>
-  <div class="kpi"><b>{{ k.taux_remplissage }} %</b><span>de remplissage ({{ k.places_confirmees }} / {{ evenement.capacite }})</span></div>
+  {% if not evenement|evenement_termine %}<div class="kpi"><b>{{ k.taux_remplissage }} %</b><span>de remplissage ({{ k.places_confirmees }} / {{ evenement.capacite }})</span></div>{% endif %}
   <div class="kpi"><b>{{ k.chiffre_affaires|floatformat:"2g" }}</b><span>DT de chiffre d'affaires (réservations confirmées)</span></div>
   <div class="kpi"><b>{{ k.taux_presence }} %</b><span>de présence ({{ k.presents }} entrée{{ k.presents|pluralize }})</span></div>
   <div class="kpi"><b>{% if k.note_moyenne is not None %}{{ k.note_moyenne }} / 5{% else %}—{% endif %}</b><span>note moyenne ({{ k.nb_avis }} avis)</span></div>

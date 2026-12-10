@@ -1,0 +1,67 @@
+{% extends "list_base.html" %}{% block title %}Badges{% endblock %}
+{% block eyebrow %}{{ evenement }}{% endblock %}{% block heading %}Badges{% endblock %}
+{% block intro %}{{ badges|length }} badge{{ badges|length|pluralize }} — participants confirmés{% if categorie %}, catégorie filtrée{% endif %}. Sélectionnez les badges à imprimer, ou imprimez-les tous.{% endblock %}
+{% block page_actions %}<a class="btn ghost" href="{% url 'participants:liste' evenement.pk %}">← Participants</a>{% endblock %}
+{% block filters %}<form class="filters no-print" method="get" style="grid-template-columns:1fr auto auto"><select name="categorie" aria-label="Catégorie"><option value="">Toutes les catégories</option>{% for val, nom in categories %}<option value="{{ val }}" {% if categorie == val %}selected{% endif %}>{{ nom }}</option>{% endfor %}</select><button class="btn primary sm" type="submit">Filtrer</button>{% if categorie %}<a class="btn ghost sm" href="{{ request.path }}">Effacer</a>{% endif %}</form>{% endblock %}
+{% block list %}
+{% include "participants/_badge_style.html" %}
+<style>
+.bgm-bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin:0 0 20px;padding:12px 16px;border:1px solid #E5D5C3;border-radius:14px;background:rgba(255,253,249,.96);backdrop-filter:blur(6px)}
+.bgm-count{margin-right:auto;font-size:14px;color:#7A6C62}.bgm-count b{font-size:20px;color:#38302C;font-family:var(--font-display,Georgia,serif);display:inline-block;min-width:1.4em}
+.bgm-bar .btn[disabled]{opacity:.45;cursor:not-allowed}
+.bg-sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(100mm,1fr));gap:26px 20px;justify-items:center}
+.bg-item{position:relative;display:flex;flex-direction:column;gap:10px;padding:8px;border-radius:calc(6mm + 8px);border:2px solid transparent;transition:border-color .25s,background .25s}
+.bg-item.is-sel{border-color:#C5A880;background:rgba(197,168,128,.12)}
+.bg-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.bg-pick{display:flex;align-items:center;gap:8px;padding:5px 11px 5px 8px;border-radius:99px;background:rgba(255,253,249,.96);border:1px solid #E5D5C3;font-size:12.5px;font-weight:600;color:#38302C;cursor:pointer}
+.bg-pick input{width:18px;height:18px;accent-color:#38302C;cursor:pointer}
+.bg-flag{padding:3px 10px;border-radius:99px;background:#FBEFD9;border:1px solid #E5C99A;color:#7A5A1E;font-size:11.5px;font-weight:600}
+@media (max-width:480px){.bg-card{zoom:.85}.bg-sheet{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.bg-item{transition:none}}
+/* ---- impression A4 : uniquement les badges sélectionnés, 2 × 2 par page, jamais coupés ---- */
+@media print{
+  @page{size:A4;margin:10mm}
+  .app-shell{display:block!important;min-height:0!important}.app-main{display:block!important;margin:0!important;padding:0!important}.app-content{padding:0!important;margin:0!important}
+  .bgm-bar,.bg-tools,.filters,.pagination,.app-foot{display:none!important}
+  .bg-item:not(.is-sel){display:none!important}
+  .bg-sheet{display:flex!important;flex-wrap:wrap;justify-content:center;gap:6mm;margin:0;padding:0}
+  .bg-item{box-shadow:none!important;border:0;background:none!important;padding:0;gap:0;border-radius:0;width:90mm;height:126mm;overflow:hidden;break-inside:avoid;page-break-inside:avoid}
+  .bg-card{zoom:.9;box-shadow:none;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .bg-card .bg-photo,.bg-card .bg-prenom,.bg-card .bg-nom{transition:none}
+}
+</style>
+
+{% if badges %}
+<div class="bgm-bar no-print" role="toolbar" aria-label="Sélection des badges">
+  <span class="bgm-count" aria-live="polite"><b id="bgm-n">0</b> badge<span id="bgm-s"></span> sélectionné<span id="bgm-s2"></span> sur {{ badges|length }}</span>
+  <button class="btn ghost sm" type="button" id="bgm-all">Sélectionner tous</button>
+  <button class="btn ghost sm" type="button" id="bgm-none">Tout désélectionner</button>
+  <button class="btn primary sm" type="button" id="bgm-sel" disabled>Imprimer la sélection</button>
+  <button class="btn primary sm" type="button" id="bgm-print-all">Imprimer tous les badges</button>
+</div>
+<div class="bg-sheet" id="bg-sheet">{% for i in badges %}<div class="bg-item" data-id="{{ i.pk }}">
+  {% include "participants/_badge_carte.html" %}
+  <div class="bg-tools no-print"><label class="bg-pick"><input type="checkbox" class="bgm-cb" value="{{ i.pk }}" aria-label="Sélectionner le badge de {{ i.participant }}"> Sélectionner</label>
+  {% if i.piece_identite_manquante %}<span class="bg-flag" title="Pièce d'identité obligatoire non déposée">Pièce d'identité manquante</span>{% endif %}</div></div>{% endfor %}</div>
+{% else %}{% include "partials/empty_state.html" with icone="participants" titre="Aucun badge" texte="Aucune réservation confirmée ne correspond." %}{% endif %}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+document.querySelectorAll(".bg-qr").forEach(el => { if (window.QRCode) new QRCode(el, {text: el.dataset.code, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M}); });
+(function () {
+  var cbs = [].slice.call(document.querySelectorAll(".bgm-cb")); if (!cbs.length) return;
+  var n = document.getElementById("bgm-n"), s = document.getElementById("bgm-s"), s2 = document.getElementById("bgm-s2"), btn = document.getElementById("bgm-sel");
+  function maj() {
+    var k = 0; cbs.forEach(function (c) { c.closest(".bg-item").classList.toggle("is-sel", c.checked); if (c.checked) k++; });
+    n.textContent = k; s.textContent = k > 1 ? "s" : ""; s2.textContent = k > 1 ? "s" : ""; btn.disabled = k === 0;
+  }
+  function tout(v) { cbs.forEach(function (c) { c.checked = v; }); maj(); }
+  cbs.forEach(function (c) { c.addEventListener("change", maj); });
+  document.getElementById("bgm-all").onclick = function () { tout(true); };
+  document.getElementById("bgm-none").onclick = function () { tout(false); };
+  btn.onclick = function () { if (!btn.disabled) window.print(); };
+  document.getElementById("bgm-print-all").onclick = function () { tout(true); window.print(); };
+  maj();
+})();
+</script>
+{% endblock %}
