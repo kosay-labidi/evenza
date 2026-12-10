@@ -106,7 +106,7 @@ et le centre de sécurité (Tâche 16 B) est gardé.
 - `manage.py check` : aucun problème.
 - `manage.py migrate` : toutes les migrations sont appliquées (dont allauth, `utilisateurs.0008` et `0009`).
 
-**Suite complète : 824 tests.** Seuls les **7 échecs connus** restent, aucune régression :
+**Suite complète : 828 tests** (après le passage de Google au code à 6 chiffres). Seuls les **7 échecs connus** restent, aucune régression :
 `evenements.tests` (×3 : menu d'accueil, maison éditoriale), `utilisateurs.tests` (modification, dernier admin,
 e-mail obligatoire) et `utilisateurs.tests_corrections.P01…admin_metier…`.
 

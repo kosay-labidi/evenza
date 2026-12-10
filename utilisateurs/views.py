@@ -126,6 +126,13 @@ class ConnexionView(auth_views.LoginView):
             return self.render_to_response(self.get_context_data(form=form, bloque=True), status=429)
         return super().post(request, *args, **kwargs)
 
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        # Tâche 19 A : textes d'exemple discrets (présentation seulement)
+        form.fields["username"].widget.attrs.setdefault("placeholder", "nom ou adresse e-mail")
+        form.fields["password"].widget.attrs.setdefault("placeholder", "votre mot de passe")
+        return form
+
     def get_context_data(self, **kwargs):
         kwargs.setdefault("duree_blocage", DUREE_BLOCAGE // 60)
         return super().get_context_data(**kwargs)

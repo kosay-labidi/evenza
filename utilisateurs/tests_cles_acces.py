@@ -264,7 +264,7 @@ class ClesAccesTests(TestCase):
     # ---------------------------------------------------------------- interface
     def test_bouton_de_connexion_masque_par_defaut(self):
         r = self.client.get(reverse("utilisateurs:login"))
-        self.assertContains(r, "Se connecter avec Face ID ou empreinte")
+        self.assertContains(r, "Se connecter avec Face ID ou une empreinte")
         self.assertContains(r, 'class="cx-cle" hidden data-cle-connexion')
         self.assertContains(r, 'name="password"')                     # le mot de passe reste disponible
 

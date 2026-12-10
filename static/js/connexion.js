@@ -55,6 +55,7 @@
   const developper = () => {
     const p = mdp ? mdp.value.length : 0;
     pol.style.setProperty("--b", (1 - Math.min(p, 10) / 10 * .85).toFixed(3));
+    page.classList.toggle("cx-saisie", p > 0);            // « Votre souvenir se révèle… » s'efface dès la 1re lettre
   };
   form.addEventListener("input", () => {
     if (page.classList.contains("cx-erreur")) page.classList.remove("cx-erreur");   // on retape : le voile se lève
