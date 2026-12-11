@@ -1,40 +1,34 @@
-{% load static %}<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>{% block title %}Évenza{% endblock %}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'css/evenza.css' %}">
-  <link rel="stylesheet" href="{% static 'css/ressources.css' %}">
-</head>
-<body>
-<aside>
-  <a class="logo" href="#">évenza<span>L’ATELIER ÉVÉNEMENTIEL</span></a>
-  <p class="eyebrow">ESPACE DE GESTION</p>
-  <nav id="navigation">
-    {# Remplacer les "#" par les {% url %} des autres modules quand ils existeront #}
-    <a href="#"><span>▦</span>Tableau de bord</a>
-    <a href="#"><span>◇</span>Événements</a>
-    <a href="#"><span>✧</span>Prestataires</a>
-    <a href="#"><span>♙</span>Utilisateurs</a>
-    <a href="#"><span>◷</span>Programmes</a>
-    <a href="#"><span>♧</span>Participants</a>
-    <a href="{% url 'ressources:liste' %}" class="active"><span>▧</span>Ressources</a>
-  </nav>
-</aside>
-<main class="workspace">
-  <header class="topbar">
-    <span>Évenza / Espace de travail</span>
-    <span class="avatar">EE</span>
-  </header>
-  <div class="content">
-    {% if messages %}
-    <ul class="messages">{% for m in messages %}<li class="msg {{ m.tags }}">{{ m }}</li>{% endfor %}</ul>
-    {% endif %}
-    {% block content %}{% endblock %}
-  </div>
-</main>
-</body>
-</html>
+{% extends "app_base.html" %}
+{% comment %} Adaptateur : les pages Ressources utilisent le cadre commun du site (barre latérale, en-tête). {% endcomment %}
+{% block app_head %}
+<style>
+  .page-banner{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between}
+  .page-banner .actions{margin-top:0}
+  .res-card{margin-bottom:22px}
+  .res-card h3{margin-top:0}
+  .table-wrap{margin-bottom:22px}
+  .toolbar,.buttonrow,.pagination{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
+  .toolbar input,.toolbar select{width:auto;flex:1 1 200px}
+  .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;align-items:end}
+  .formgrid .full{grid-column:1/-1}
+  .formgrid>.btn{justify-self:start}
+  .detailgrid{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:28px}
+  .infogrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .infogrid small{text-transform:uppercase;letter-spacing:.1em;color:var(--color-text-muted)}
+  @media (max-width:700px){.detailgrid{grid-template-columns:1fr}}
+  .thumb{width:52px;height:52px;object-fit:cover;border-radius:10px;display:inline-grid;place-items:center;background:var(--cream)}
+  .photo-large{width:100%;max-width:280px;max-height:320px;object-fit:cover;border-radius:14px}
+  .photo-large.placeholder{display:grid;place-items:center;min-height:180px;background:var(--cream)}
+  .photo-large[hidden]{display:none}
+  .helptext{font-size:12.5px;color:var(--color-text-muted)}
+  .empty{text-align:center;color:var(--color-text-muted)}
+  .inlineform{display:inline}
+  .alert{padding:13px 18px;border-radius:12px;background:var(--info-bg);color:var(--info)}
+  .alert.warn{background:var(--warn-bg);color:var(--warn)}
+  .alert.error{background:var(--err-bg);color:var(--err)}
+  .badge.good{background:var(--ok-bg);color:var(--ok)}
+  .badge.warn{background:var(--warn-bg);color:var(--warn)}
+  .badge.bad{background:var(--err-bg);color:var(--err)}
+  .occ-nav .btn.actif{background:var(--color-primary);color:var(--color-on-dark)}
+</style>
+{% endblock %}

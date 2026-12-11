@@ -1,15 +1,17 @@
 {% extends "ressources/base.html" %}
-{% block title %}Inventaire physique · Évenza{% endblock %}
-{% block content %}
-<div class="sectionhead">
+{% block title %}Inventaire physique{% endblock %}
+{% block banner %}
+<section class="page-banner">
   <div>
-    <p class="eyebrow">RESSOURCES / MÉTIER AVANCÉ</p>
+    <span class="eyebrow">RESSOURCES / MÉTIER AVANCÉ</span>
     <h1>Inventaire physique</h1>
     <p>Comptez le stock réel du dépôt et expliquez les écarts.</p>
   </div>
-</div>
-<div class="tablewrap">
-  <table>
+</section>
+{% endblock %}
+{% block content %}
+<div class="table-wrap">
+  <table class="table">
     <thead><tr><th>RESSOURCE</th><th>TOTAL</th><th>SORTI</th><th>ATTENDU AU DÉPÔT</th><th>DERNIER COMPTAGE</th><th>ACTION</th></tr></thead>
     <tbody>
     {% for r in ressources %}
@@ -19,7 +21,7 @@
         <td>{{ r.quantite_en_sortie }}</td>
         <td>{{ r.stock_theorique }}</td>
         <td>{% with d=r.inventaires.all.0 %}{% if d %}{{ d.compte_le|date:"d/m/Y" }}{% else %}Jamais{% endif %}{% endwith %}</td>
-        <td><a class="lightbutton" href="{% url 'ressources:inventaire_compter' r.pk %}">Compter</a></td>
+        <td><a class="btn ghost sm" href="{% url 'ressources:inventaire_compter' r.pk %}">Compter</a></td>
       </tr>
     {% empty %}
       <tr><td colspan="6" class="empty">Aucune ressource.</td></tr>
@@ -27,11 +29,11 @@
     </tbody>
   </table>
 </div>
-<div class="panel">
+<div class="card res-card">
   <h3>Historique des comptages</h3>
   {% if historique %}
-  <div class="tablewrap">
-    <table>
+  <div class="table-wrap">
+    <table class="table">
       <thead><tr><th>RESSOURCE</th><th>DATE</th><th>ATTENDU</th><th>COMPTÉ</th><th>ÉCART</th><th>MOTIF / JUSTIFICATION</th><th>PAR</th></tr></thead>
       <tbody>
       {% for i in historique %}

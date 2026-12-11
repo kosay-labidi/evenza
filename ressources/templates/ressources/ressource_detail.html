@@ -1,22 +1,24 @@
 {% extends "ressources/base.html" %}
 {% block title %}{{ ressource.nom }} · Ressources{% endblock %}
-{% block content %}
-<div class="sectionhead">
+{% block banner %}
+<section class="page-banner">
   <div>
-    <p class="eyebrow">FICHE / RESSOURCES</p>
+    <span class="eyebrow">FICHE / RESSOURCES</span>
     <h1>{{ ressource.nom }}</h1>
     <p>{{ ressource.get_categorie_display }} ·
       <span class="badge {% if ressource.statut == 'Disponible' %}good{% elif ressource.statut == 'Maintenance' %}warn{% endif %}">{{ ressource.statut }}</span></p>
   </div>
-  <div class="buttonrow">
-    <a class="lightbutton" href="{% url 'ressources:liste' %}">← Retour</a>
-    <a class="lightbutton" href="{% url 'ressources:inventaire_compter' ressource.pk %}">Compter le stock</a>
-    <a class="lightbutton" href="{% url 'ressources:modifier' ressource.pk %}">Modifier</a>
-    <a class="lightbutton danger" href="{% url 'ressources:supprimer' ressource.pk %}">Supprimer</a>
+  <div class="actions">
+    <a class="btn ghost sm" href="{% url 'ressources:liste' %}">← Retour</a>
+    <a class="btn ghost sm" href="{% url 'ressources:inventaire_compter' ressource.pk %}">Compter le stock</a>
+    <a class="btn ghost sm" href="{% url 'ressources:modifier' ressource.pk %}">Modifier</a>
+    <a class="btn danger-outline sm" href="{% url 'ressources:supprimer' ressource.pk %}">Supprimer</a>
   </div>
-</div>
+</section>
+{% endblock %}
+{% block content %}
 
-<div class="panel">
+<div class="card res-card">
   <div class="detailgrid">
   <div>
     {% if ressource.photo %}<img class="photo-large" src="{{ ressource.photo.url }}" alt="{{ ressource.nom }}">
@@ -36,11 +38,11 @@
 
 {% include "ressources/_revision.html" %}
 
-<div class="panel">
+<div class="card res-card">
   <h3>Affectations aux événements</h3>
   {% if affectations %}
-  <div class="tablewrap">
-    <table>
+  <div class="table-wrap">
+    <table class="table">
       <thead><tr><th>ÉVÉNEMENT</th><th>DÉBUT</th><th>FIN</th><th>QUANTITÉ</th><th>LOT</th><th>ACTION</th></tr></thead>
       <tbody>
       {% for a in affectations %}
@@ -54,12 +56,12 @@
             {% if a.manquants %}<small>{{ a.manquants }} manquant(s)</small>{% endif %}
           </td>
           <td>
-            <a class="lightbutton" href="{% url 'ressources:lot_etiquette' a.code_qr %}">QR code</a>
+            <a class="btn ghost sm" href="{% url 'ressources:lot_etiquette' a.code_qr %}">QR code</a>
             {% if not a.sorti_le %}
             <form class="inlineform" method="post" action="{% url 'ressources:annuler_affectation' a.pk %}"
                   onsubmit="return confirm('Annuler cette affectation ?');">
               {% csrf_token %}
-              <button class="lightbutton danger" type="submit">Annuler</button>
+              <button class="btn danger-outline sm" type="submit">Annuler</button>
             </form>
             {% endif %}
           </td>
@@ -73,7 +75,7 @@
   {% endif %}
 </div>
 
-<div class="panel formpanel">
+<div class="card res-card">
   <h3>Affecter à un événement</h3>
   {% if ressource.etat != 'bon' %}
     <p class="alert warn">Cette ressource n’est pas en bon état : elle ne peut pas être affectée.</p>
@@ -93,7 +95,7 @@
         {{ field.errors }}
       </div>
     {% endfor %}
-    <button class="button" type="submit">Affecter</button>
+    <button class="btn primary" type="submit">Affecter</button>
   </form>
   {% endif %}
 </div>

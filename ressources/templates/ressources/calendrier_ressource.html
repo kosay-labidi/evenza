@@ -1,18 +1,20 @@
 {% extends "ressources/base.html" %}
 {% block title %}Calendrier · {{ ressource.nom }}{% endblock %}
-{% block content %}
-{% include "ressources/_calendrier_style.html" %}
-<div class="sectionhead">
+{% block banner %}
+<section class="page-banner">
   <div>
-    <p class="eyebrow">RESSOURCES / CALENDRIER D’OCCUPATION</p>
+    <span class="eyebrow">RESSOURCES / CALENDRIER D’OCCUPATION</span>
     <h1>{{ ressource.nom }}</h1>
     <p>Du {{ debut|date:"d/m/Y" }} au {{ fin|date:"d/m/Y" }} · le chiffre de chaque jour = unités encore disponibles.</p>
   </div>
-  <div class="buttonrow">
-    <a class="lightbutton" href="{% url 'ressources:detail' ressource.pk %}">← Fiche</a>
-    <a class="lightbutton" href="{% url 'ressources:calendrier' %}">Vue d’ensemble</a>
+  <div class="actions">
+    <a class="btn ghost sm" href="{% url 'ressources:detail' ressource.pk %}">← Fiche</a>
+    <a class="btn ghost sm" href="{% url 'ressources:calendrier' %}">Vue d’ensemble</a>
   </div>
-</div>
+</section>
+{% endblock %}
+{% block content %}
+{% include "ressources/_calendrier_style.html" %}
 
 <div class="occ-kpis">
   <div class="occ-kpi {% if synthese.rupture %}alerte{% endif %}">
@@ -39,14 +41,14 @@
 </div>
 
 <div class="occ-nav">
-  <a class="lightbutton" href="?debut={{ precedent|date:"Y-m-d" }}&jours={{ nb }}">← Précédent</a>
-  <a class="lightbutton" href="?jours={{ nb }}">Aujourd’hui</a>
-  <a class="lightbutton" href="?debut={{ suivant|date:"Y-m-d" }}&jours={{ nb }}">Suivant →</a>
+  <a class="btn ghost sm" href="?debut={{ precedent|date:"Y-m-d" }}&jours={{ nb }}">← Précédent</a>
+  <a class="btn ghost sm" href="?jours={{ nb }}">Aujourd’hui</a>
+  <a class="btn ghost sm" href="?debut={{ suivant|date:"Y-m-d" }}&jours={{ nb }}">Suivant →</a>
   <span style="margin-left:14px">Afficher :</span>
-  {% for n in choix_jours %}<a class="lightbutton {% if n == nb %}actif{% endif %}" href="?debut={{ debut|date:"Y-m-d" }}&jours={{ n }}">{{ n }} jours</a>{% endfor %}
+  {% for n in choix_jours %}<a class="btn ghost sm {% if n == nb %}actif{% endif %}" href="?debut={{ debut|date:"Y-m-d" }}&jours={{ n }}">{{ n }} jours</a>{% endfor %}
 </div>
 
-<div class="panel">
+<div class="card res-card">
   <div class="occ-scroll">
   <table class="occ-grid">
     <thead><tr><th>Lun</th><th>Mar</th><th>Mer</th><th>Jeu</th><th>Ven</th><th>Sam</th><th>Dim</th></tr></thead>
@@ -75,11 +77,11 @@
 </div>
 </div>
 
-<div class="panel">
+<div class="card res-card">
   <h3>Événements qui utilisent cette ressource sur la période</h3>
   {% if affectations %}
-  <div class="tablewrap">
-    <table>
+  <div class="table-wrap">
+    <table class="table">
       <thead><tr><th>ÉVÉNEMENT</th><th>DÉBUT</th><th>FIN</th><th>QUANTITÉ</th></tr></thead>
       <tbody>
       {% for a in affectations %}

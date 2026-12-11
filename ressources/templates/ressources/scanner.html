@@ -1,14 +1,16 @@
 {% extends "ressources/base.html" %}
-{% block title %}Scanner un lot · Évenza{% endblock %}
-{% block content %}
-<div class="sectionhead">
+{% block title %}Scanner un lot{% endblock %}
+{% block banner %}
+<section class="page-banner">
   <div>
-    <p class="eyebrow">RESSOURCES / QR CODE</p>
+    <span class="eyebrow">RESSOURCES / QR CODE</span>
     <h1>Scanner un lot</h1>
     <p>Présentez l’étiquette à la caméra, ou saisissez le code imprimé dessous.</p>
   </div>
-</div>
-<div class="panel formpanel">
+</section>
+{% endblock %}
+{% block content %}
+<div class="card res-card">
   <div id="lecteur"></div>
   <form class="formgrid" id="saisie">
     <div class="field full">
@@ -16,7 +18,7 @@
       <input id="code" type="text" autocomplete="off" required>
     </div>
     <p class="alert error full" id="erreur" hidden>Ce code n’est pas un lot de matériel.</p>
-    <button class="button" type="submit">Ouvrir</button>
+    <button class="btn primary" type="submit">Ouvrir</button>
   </form>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>

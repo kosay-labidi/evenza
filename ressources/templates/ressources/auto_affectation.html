@@ -1,16 +1,20 @@
 {% extends "ressources/base.html" %}
-{% block title %}Affectation automatique · Évenza{% endblock %}
-{% block content %}
-<div class="sectionhead">
+{% block title %}Affectation automatique{% endblock %}
+{% block banner %}
+<section class="page-banner">
   <div>
-    <p class="eyebrow">RESSOURCES / MÉTIER AVANCÉ</p>
+    <span class="eyebrow">RESSOURCES / MÉTIER AVANCÉ</span>
     <h1>Affectation automatique</h1>
     <p>Indiquez le besoin de l’événement : le système propose quelles ressources affecter.</p>
   </div>
-  <a class="lightbutton" href="{% url 'ressources:liste' %}">← Retour</a>
-</div>
+  <div class="actions">
+  <a class="btn ghost sm" href="{% url 'ressources:liste' %}">← Retour</a>
+  </div>
+</section>
+{% endblock %}
+{% block content %}
 
-<div class="panel formpanel">
+<div class="card res-card">
   <form class="formgrid" method="post">
     {% csrf_token %}
     {{ form.non_field_errors }}
@@ -21,16 +25,16 @@
         {{ field.errors }}
       </div>
     {% endfor %}
-    <button class="button" type="submit" name="action" value="proposer">Proposer un plan</button>
+    <button class="btn primary" type="submit" name="action" value="proposer">Proposer un plan</button>
   </form>
 </div>
 
 {% if propose %}
-<div class="panel formpanel">
+<div class="card res-card">
   <h3>Plan proposé</h3>
   {% if lignes %}
-  <div class="tablewrap">
-    <table>
+  <div class="table-wrap">
+    <table class="table">
       <thead><tr><th>PHOTO</th><th>RESSOURCE</th><th>À AFFECTER</th><th>DISPONIBLE SUR LA PÉRIODE</th></tr></thead>
       <tbody>
       {% for l in lignes %}
@@ -58,7 +62,7 @@
     <input type="hidden" name="evenement" value="{{ form.evenement.value }}">
     <input type="hidden" name="categorie" value="{{ form.categorie.value }}">
     <input type="hidden" name="quantite" value="{{ form.quantite.value }}">
-    <button class="button" type="submit" name="action" value="confirmer">
+    <button class="btn primary" type="submit" name="action" value="confirmer">
       {% if manque %}Confirmer la partie disponible{% else %}Confirmer ce plan{% endif %}
     </button>
   </form>

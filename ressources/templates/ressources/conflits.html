@@ -1,20 +1,24 @@
 {% extends "ressources/base.html" %}
-{% block title %}Conflits · Évenza{% endblock %}
-{% block content %}
-<div class="sectionhead">
+{% block title %}Conflits{% endblock %}
+{% block banner %}
+<section class="page-banner">
   <div>
-    <p class="eyebrow">RESSOURCES / MÉTIER AVANCÉ</p>
+    <span class="eyebrow">RESSOURCES / MÉTIER AVANCÉ</span>
     <h1>Conflits de ressources</h1>
     <p>Affectations en cours ou à venir qui ne sont plus réalisables.</p>
   </div>
-  <a class="lightbutton" href="{% url 'ressources:liste' %}">← Retour</a>
-</div>
+  <div class="actions">
+  <a class="btn ghost sm" href="{% url 'ressources:liste' %}">← Retour</a>
+  </div>
+</section>
+{% endblock %}
+{% block content %}
 
 {% for c in conflits %}
-<div class="panel">
+<div class="card res-card">
   <p class="alert error"><strong>{{ c.titre }}</strong></p>
-  <div class="tablewrap" style="margin:16px 0">
-    <table>
+  <div class="table-wrap" style="margin:16px 0">
+    <table class="table">
       <thead><tr><th>ÉVÉNEMENT</th><th>DÉBUT</th><th>FIN</th><th>QUANTITÉ</th></tr></thead>
       <tbody>
       {% for a in c.affectations %}
@@ -31,9 +35,9 @@
   <div class="alert info"><strong>Solutions possibles</strong>
     <ul>{% for s in c.solutions %}<li>{{ s }}</li>{% endfor %}</ul>
   </div>
-  <p style="margin-top:16px"><a class="lightbutton" href="{% url 'ressources:detail' c.ressource.pk %}">Ouvrir la ressource</a></p>
+  <p style="margin-top:16px"><a class="btn ghost sm" href="{% url 'ressources:detail' c.ressource.pk %}">Ouvrir la ressource</a></p>
 </div>
 {% empty %}
-<div class="panel"><p class="msg">Aucun conflit détecté : toutes les affectations sont réalisables.</p></div>
+<div class="card res-card"><p class="msg">Aucun conflit détecté : toutes les affectations sont réalisables.</p></div>
 {% endfor %}
 {% endblock %}

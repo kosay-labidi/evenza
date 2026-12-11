@@ -1,14 +1,18 @@
 {% extends "ressources/base.html" %}
-{% block title %}Compter {{ ressource.nom }} · Évenza{% endblock %}
-{% block content %}
-<div class="sectionhead">
+{% block title %}Compter {{ ressource.nom }}{% endblock %}
+{% block banner %}
+<section class="page-banner">
   <div>
-    <p class="eyebrow">INVENTAIRE PHYSIQUE</p>
+    <span class="eyebrow">INVENTAIRE PHYSIQUE</span>
     <h1>{{ ressource.nom }}</h1>
   </div>
-  <a class="lightbutton" href="{% url 'ressources:inventaire' %}">← Retour</a>
-</div>
-<div class="panel formpanel">
+  <div class="actions">
+  <a class="btn ghost sm" href="{% url 'ressources:inventaire' %}">← Retour</a>
+  </div>
+</section>
+{% endblock %}
+{% block content %}
+<div class="card res-card">
   <form class="formgrid" method="post">
     {% csrf_token %}
     {% if ecart %}
@@ -24,7 +28,7 @@
       <div class="field full"><label for="{{ form.motif.id_for_label }}">{{ form.motif.label }}</label>{{ form.motif }}{{ form.motif.errors }}</div>
       <div class="field full"><label for="{{ form.justification.id_for_label }}">{{ form.justification.label }}</label>{{ form.justification }}{{ form.justification.errors }}</div>
     {% endif %}
-    <button class="button" type="submit">{% if ecart %}Justifier et corriger{% else %}Valider le comptage{% endif %}</button>
+    <button class="btn primary" type="submit">{% if ecart %}Justifier et corriger{% else %}Valider le comptage{% endif %}</button>
   </form>
 </div>
 {% endblock %}

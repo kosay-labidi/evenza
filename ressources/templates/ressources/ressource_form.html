@@ -1,14 +1,16 @@
 {% extends "ressources/base.html" %}
-{% block title %}{% if object %}Modifier{% else %}Ajouter{% endif %} une ressource · Évenza{% endblock %}
-{% block content %}
-<div class="sectionhead">
+{% block title %}{% if object %}Modifier{% else %}Ajouter{% endif %} une ressource{% endblock %}
+{% block banner %}
+<section class="page-banner">
   <div>
-    <p class="eyebrow">RESSOURCES</p>
+    <span class="eyebrow">RESSOURCES</span>
     <h1>{% if object %}Modifier · {{ object.nom }}{% else %}Ajouter une ressource{% endif %}</h1>
   </div>
-</div>
+</section>
+{% endblock %}
+{% block content %}
 
-<div class="panel formpanel">
+<div class="card res-card">
   <form class="formgrid" method="post" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
     {{ form.non_field_errors }}
@@ -22,8 +24,8 @@
       </div>
     {% endfor %}
     <div class="buttonrow full">
-      <button class="button" type="submit">Enregistrer</button>
-      <a class="lightbutton" href="{% if object %}{% url 'ressources:detail' object.pk %}{% else %}{% url 'ressources:liste' %}{% endif %}">Annuler</a>
+      <button class="btn primary" type="submit">Enregistrer</button>
+      <a class="btn ghost sm" href="{% if object %}{% url 'ressources:detail' object.pk %}{% else %}{% url 'ressources:liste' %}{% endif %}">Annuler</a>
     </div>
   </form>
 </div>

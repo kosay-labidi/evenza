@@ -1,22 +1,24 @@
 {% extends "ressources/base.html" %}
-{% block title %}Ressources · Évenza{% endblock %}
-{% block content %}
-<div class="sectionhead">
+{% block title %}Ressources{% endblock %}
+{% block banner %}
+<section class="page-banner">
   <div>
-    <p class="eyebrow">VOTRE ATELIER / ÉVENZA</p>
+    <span class="eyebrow">VOTRE ATELIER / ÉVENZA</span>
     <h1>Ressources</h1>
     <p>Anticipez vos besoins en matériel et affectez chaque ressource.</p>
   </div>
-  <div class="buttonrow">
-    <a class="lightbutton" href="{% url 'ressources:disponibilites' %}">Disponibilités</a>
-    <a class="lightbutton" href="{% url 'ressources:conflits' %}">Conflits</a>
-    <a class="lightbutton" href="{% url 'ressources:auto_affectation' %}">Affectation automatique</a>
-    <a class="lightbutton" href="{% url 'ressources:inventaire' %}">Inventaire physique</a>
-    <a class="lightbutton" href="{% url 'ressources:scanner' %}">Scanner un lot</a>
-    <a class="button" href="{% url 'ressources:creer' %}">+ Ajouter une ressource</a>
-    <a class="lightbutton" href="{% url 'ressources:calendrier' %}">Calendrier d'occupation</a>
+  <div class="actions">
+    <a class="btn ghost sm" href="{% url 'ressources:disponibilites' %}">Disponibilités</a>
+    <a class="btn ghost sm" href="{% url 'ressources:conflits' %}">Conflits</a>
+    <a class="btn ghost sm" href="{% url 'ressources:auto_affectation' %}">Affectation automatique</a>
+    <a class="btn ghost sm" href="{% url 'ressources:inventaire' %}">Inventaire physique</a>
+    <a class="btn ghost sm" href="{% url 'ressources:scanner' %}">Scanner un lot</a>
+    <a class="btn primary" href="{% url 'ressources:creer' %}">+ Ajouter une ressource</a>
+    <a class="btn ghost sm" href="{% url 'ressources:calendrier' %}">Calendrier d'occupation</a>
   </div>
-</div>
+</section>
+{% endblock %}
+{% block content %}
 
 <form class="toolbar" method="get">
   <input type="search" name="q" placeholder="Rechercher une ressource…" value="{{ q }}" aria-label="Rechercher">
@@ -32,13 +34,13 @@
       <option value="{{ valeur }}" {% if valeur == statut %}selected{% endif %}>{{ libelle }}</option>
     {% endfor %}
   </select>
-  <button class="button" type="submit">Filtrer</button>
-  {% if q or categorie or statut %}<a class="lightbutton" href="{% url 'ressources:liste' %}">Réinitialiser</a>{% endif %}
+  <button class="btn primary" type="submit">Filtrer</button>
+  {% if q or categorie or statut %}<a class="btn ghost sm" href="{% url 'ressources:liste' %}">Réinitialiser</a>{% endif %}
 </form>
 
 {% if ressources %}
-<div class="tablewrap">
-  <table>
+<div class="table-wrap">
+  <table class="table">
     <thead>
       <tr><th>PHOTO</th><th>NOM</th><th>CATÉGORIE</th><th>QUANTITÉ</th><th>AFFECTATIONS À VENIR</th><th>STATUT</th><th>ACTIONS</th></tr>
     </thead>
@@ -52,11 +54,11 @@
         <td>{{ r.nb_affectations_actives }}</td>
         <td><span class="badge {% if r.statut == 'Disponible' %}good{% elif r.statut == 'Maintenance' %}warn{% endif %}">{{ r.statut }}</span></td>
         <td>
-          <div class="actions">
-            <a class="lightbutton" href="{% url 'ressources:detail' r.pk %}">Ouvrir</a>
-            <a class="lightbutton" href="{% url 'ressources:modifier' r.pk %}">Modifier</a>
-            <a class="lightbutton danger" href="{% url 'ressources:supprimer' r.pk %}">Supprimer</a>
-            <a class="lightbutton" href="{% url 'ressources:calendrier_ressource' r.pk %}">Calendrier</a>
+          <div class="row-actions">
+            <a class="btn ghost sm" href="{% url 'ressources:detail' r.pk %}">Ouvrir</a>
+            <a class="btn ghost sm" href="{% url 'ressources:modifier' r.pk %}">Modifier</a>
+            <a class="btn danger-outline sm" href="{% url 'ressources:supprimer' r.pk %}">Supprimer</a>
+            <a class="btn ghost sm" href="{% url 'ressources:calendrier_ressource' r.pk %}">Calendrier</a>
           </div>
         </td>
       </tr>
@@ -66,12 +68,12 @@
 </div>
 {% if is_paginated %}
 <div class="pagination">
-  {% if page_obj.has_previous %}<a class="lightbutton" href="?{{ querystring }}page={{ page_obj.previous_page_number }}">← Précédent</a>{% endif %}
+  {% if page_obj.has_previous %}<a class="btn ghost sm" href="?{{ querystring }}page={{ page_obj.previous_page_number }}">← Précédent</a>{% endif %}
   <span>Page {{ page_obj.number }} / {{ paginator.num_pages }}</span>
-  {% if page_obj.has_next %}<a class="lightbutton" href="?{{ querystring }}page={{ page_obj.next_page_number }}">Suivant →</a>{% endif %}
+  {% if page_obj.has_next %}<a class="btn ghost sm" href="?{{ querystring }}page={{ page_obj.next_page_number }}">Suivant →</a>{% endif %}
 </div>
 {% endif %}
 {% else %}
-<div class="panel empty">Aucun résultat. Modifiez les filtres ou ajoutez une ressource.</div>
+<div class="card res-card empty">Aucun résultat. Modifiez les filtres ou ajoutez une ressource.</div>
 {% endif %}
 {% endblock %}

@@ -1,16 +1,20 @@
 {% extends "ressources/base.html" %}
-{% block title %}Disponibilités · Évenza{% endblock %}
-{% block content %}
-<div class="sectionhead">
+{% block title %}Disponibilités{% endblock %}
+{% block banner %}
+<section class="page-banner">
   <div>
-    <p class="eyebrow">RESSOURCES / MÉTIER AVANCÉ</p>
+    <span class="eyebrow">RESSOURCES / MÉTIER AVANCÉ</span>
     <h1>Disponibilités</h1>
     <p>Quelles ressources sont libres pendant une période donnée ?</p>
   </div>
-  <a class="lightbutton" href="{% url 'ressources:liste' %}">← Retour</a>
-</div>
+  <div class="actions">
+  <a class="btn ghost sm" href="{% url 'ressources:liste' %}">← Retour</a>
+  </div>
+</section>
+{% endblock %}
+{% block content %}
 
-<div class="panel formpanel">
+<div class="card res-card">
   <form class="formgrid" method="get">
     {{ form.non_field_errors }}
     {% for field in form %}
@@ -20,14 +24,14 @@
         {{ field.errors }}
       </div>
     {% endfor %}
-    <button class="button" type="submit">Vérifier</button>
+    <button class="btn primary" type="submit">Vérifier</button>
   </form>
 </div>
 
 {% if lignes is not None %}
   {% if lignes %}
-  <div class="tablewrap" style="margin-top:24px">
-    <table>
+  <div class="table-wrap" style="margin-top:24px">
+    <table class="table">
       <thead><tr><th>PHOTO</th><th>RESSOURCE</th><th>CATÉGORIE</th><th>STOCK TOTAL</th><th>DÉJÀ AFFECTÉE</th><th>DISPONIBLE</th><th></th></tr></thead>
       <tbody>
       {% for l in lignes %}
@@ -44,14 +48,14 @@
               <span class="badge warn">{{ l.ressource.get_etat_display }}</span>
             {% endif %}
           </td>
-          <td><a class="lightbutton" href="{% url 'ressources:detail' l.ressource.pk %}">Ouvrir</a></td>
+          <td><a class="btn ghost sm" href="{% url 'ressources:detail' l.ressource.pk %}">Ouvrir</a></td>
         </tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-  <div class="panel empty">Aucune ressource dans cette catégorie.</div>
+  <div class="card res-card empty">Aucune ressource dans cette catégorie.</div>
   {% endif %}
 {% endif %}
 {% endblock %}

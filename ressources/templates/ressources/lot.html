@@ -1,19 +1,23 @@
 {% extends "ressources/base.html" %}
-{% block title %}Lot {{ lot.ressource.nom }} · Évenza{% endblock %}
-{% block content %}
-<div class="sectionhead">
+{% block title %}Lot {{ lot.ressource.nom }}{% endblock %}
+{% block banner %}
+<section class="page-banner">
   <div>
-    <p class="eyebrow">RESSOURCES / LOT SCANNÉ</p>
+    <span class="eyebrow">RESSOURCES / LOT SCANNÉ</span>
     <h1>{{ lot.quantite }} × {{ lot.ressource.nom }}</h1>
     <p>{{ lot.evenement.titre }} · <span class="badge">{{ lot.statut_lot }}</span></p>
   </div>
-  <a class="lightbutton" href="{% url 'ressources:scanner' %}">Scanner un autre lot</a>
-</div>
-<div class="panel formpanel">
+  <div class="actions">
+  <a class="btn ghost sm" href="{% url 'ressources:scanner' %}">Scanner un autre lot</a>
+  </div>
+</section>
+{% endblock %}
+{% block content %}
+<div class="card res-card">
   {% if not lot.sorti_le %}
     <form class="formgrid" method="post">{% csrf_token %}
       <p class="full">Le matériel quitte le dépôt.</p>
-      <button class="button" name="action" value="sortie">Confirmer la sortie</button>
+      <button class="btn primary" name="action" value="sortie">Confirmer la sortie</button>
     </form>
   {% elif not lot.retourne_le %}
     <form class="formgrid" method="post">{% csrf_token %}
@@ -22,7 +26,7 @@
         <label for="qte">Quantité retournée</label>
         <input id="qte" type="number" name="quantite_retournee" min="0" max="{{ lot.quantite }}" value="{{ lot.quantite }}" required>
       </div>
-      <button class="button" name="action" value="retour">Confirmer le retour</button>
+      <button class="btn primary" name="action" value="retour">Confirmer le retour</button>
     </form>
   {% else %}
     <p>Sorti le {{ lot.sorti_le|date:"d/m/Y H:i" }}, retourné le {{ lot.retourne_le|date:"d/m/Y H:i" }} :

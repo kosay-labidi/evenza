@@ -1,21 +1,23 @@
 {% extends "ressources/base.html" %}
-{% block title %}Supprimer {{ object.nom }} · Évenza{% endblock %}
-{% block content %}
-<div class="sectionhead">
+{% block title %}Supprimer {{ object.nom }}{% endblock %}
+{% block banner %}
+<section class="page-banner">
   <div>
-    <p class="eyebrow">RESSOURCES</p>
+    <span class="eyebrow">RESSOURCES</span>
     <h1>Supprimer une ressource</h1>
   </div>
-</div>
-<div class="panel formpanel">
+</section>
+{% endblock %}
+{% block content %}
+<div class="card res-card">
   <p>Voulez-vous vraiment supprimer <strong>{{ object.nom }}</strong> ({{ object.quantite_totale }} unités) ? Cette action est définitive.</p>
   {% if object.affectations.exists %}
     <p class="alert warn">Cette ressource est affectée à {{ object.affectations.count }} événement(s) : la suppression sera refusée tant que ces affectations ne sont pas annulées.</p>
   {% endif %}
   <form class="buttonrow" method="post">
     {% csrf_token %}
-    <button class="button danger" type="submit">Oui, supprimer</button>
-    <a class="lightbutton" href="{{ object.get_absolute_url }}">Annuler</a>
+    <button class="btn danger" type="submit">Oui, supprimer</button>
+    <a class="btn ghost sm" href="{{ object.get_absolute_url }}">Annuler</a>
   </form>
 </div>
 {% endblock %}

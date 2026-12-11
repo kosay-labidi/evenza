@@ -1,5 +1,5 @@
 {% if ressource.seuil_revision %}
-<div class="panel formpanel">
+<div class="card res-card">
   <h3>Maintenance préventive</h3>
   <p>Sorties depuis la dernière révision : <strong>{{ ressource.sorties_depuis_revision }} / {{ ressource.seuil_revision }}</strong></p>
   {% if ressource.revision_requise %}
@@ -13,7 +13,7 @@
       <label for="note">Travaux effectués</label>
       <input id="note" type="text" name="note" maxlength="200" required>
     </div>
-    <button class="button" type="submit">Enregistrer la révision</button>
+    <button class="btn primary" type="submit">Enregistrer la révision</button>
   </form>
   {% for r in ressource.revisions.all %}
     <p class="helptext">{{ r.faite_le|date:"d/m/Y H:i" }} : {{ r.note }}</p>
