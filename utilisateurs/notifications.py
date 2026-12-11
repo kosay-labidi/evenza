@@ -99,3 +99,43 @@ def envoyer_alerte_blocage(request, compte):
     contexte = {"compte": compte, "prenom": prenom_ou_identifiant(compte), "minutes": DUREE_BLOCAGE // 60,
                 "bouton_texte": "Mot de passe oublié", "bouton_url": url_absolue(request, "utilisateurs:password_reset")}
     return envoyer("alerte_blocage", compte.email, contexte, SUJET_CONNEXION_BLOQUEE)
+
+
+# ---------------------------------------------------------------- Tâche 16 : clés d'accès (Face ID, WebAuthn)
+SUJET_NOUVEL_APPAREIL = "Évenza : un nouvel appareil peut se connecter à votre compte"
+
+
+def envoyer_alerte_nouvel_appareil(request, compte, appareil):
+    """Après l'ajout d'une clé d'accès : nom de l'appareil seulement (jamais l'identifiant de la clé), avec un lien
+    vers « Mon profil » pour la retirer."""
+    url = url_absolue(request, "utilisateurs:profil")
+    contexte = {"compte": compte, "prenom": prenom_ou_identifiant(compte), "moment": _heure_de_tunis(),
+                "appareil": appareil, "bouton_texte": "Gérer mes appareils",
+                "bouton_url": f"{url}?onglet=securite" if url else None}
+    return envoyer("nouvel_appareil", compte.email, contexte, SUJET_NOUVEL_APPAREIL)
+
+
+# ---------------------------------------------------------------- Tâche 17 : fonctionnalités de compte
+SUJET_CODE_CONNEXION = "Évenza : votre code de connexion"
+SUJET_CODE_ACTIVATION = "Évenza : votre code d'activation de la double authentification"
+SUJET_LIEN_CONNEXION = "Évenza : votre lien de connexion"
+
+
+def envoyer_code(compte, code, minutes, activation=False):
+    """Code à 6 chiffres (double authentification). Le code n'apparaît que dans l'e-mail, jamais dans le journal."""
+    contexte = {"compte": compte, "prenom": prenom_ou_identifiant(compte), "code": code, "minutes": minutes,
+                "activation": activation}
+    return envoyer("code_verification", compte.email, contexte,
+                   SUJET_CODE_ACTIVATION if activation else SUJET_CODE_CONNEXION)
+
+
+def envoyer_lien_connexion(compte, url, minutes):
+    contexte = {"compte": compte, "prenom": prenom_ou_identifiant(compte), "minutes": minutes,
+                "bouton_texte": "Me connecter", "bouton_url": url}
+    return envoyer("lien_connexion", compte.email, contexte, SUJET_LIEN_CONNEXION)
+
+
+def envoyer_lien_connexion_refuse(compte):
+    """Compte qui ne peut pas utiliser le lien magique : aucun lien, seulement l'explication."""
+    contexte = {"compte": compte, "prenom": prenom_ou_identifiant(compte)}
+    return envoyer("lien_connexion_refuse", compte.email, contexte, SUJET_LIEN_CONNEXION)

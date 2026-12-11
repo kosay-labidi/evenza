@@ -1,0 +1,130 @@
+/* =====================================================================
+   Évenza · Carte de membre 3D (Tâche 19) — chargé seulement sur « Mon profil » (et ses deux petites pages).
+   Uniquement les jetons de style.css (DESIGN.md) : encre, crème, sable, or, bronze ; Bodoni Moda + Manrope ;
+   aucune couleur en dur, aucun vert. Les tailles internes de la carte sont en cqw (largeur de .cm-scene) : la
+   carte garde ses proportions de 540 × 340 px sur ordinateur jusqu'à 88vw sur téléphone.
+   ===================================================================== */
+
+/* ---- 1. Bouton « Ma carte » (bandeau d'identité) ---- */
+.pf-carte-form{display:inline-flex;margin:0}
+.pf-carte-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--gold);
+  border-radius:var(--radius-pill);background:transparent;color:var(--ink);font:600 12.5px/1 var(--font-body);
+  letter-spacing:.08em;cursor:pointer;transition:background var(--dur) var(--ease-out),border-color var(--dur) var(--ease-out)}
+.pf-carte-btn:hover{background:var(--sand);border-color:var(--bronze)}
+.pf-carte-btn:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+
+/* ---- 2. Fenêtre <dialog> ---- */
+.cm-fenetre{border:0;padding:64px 20px 28px;margin:auto;background:transparent;color:var(--cream);max-width:100vw;
+  max-height:100dvh;overflow:visible}
+.cm-fenetre[open]{display:flex;flex-direction:column;align-items:center;gap:18px}
+.cm-fenetre::backdrop{background:color-mix(in srgb,var(--ink) 70%,transparent);backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px)}
+.cm-fermer{position:absolute;top:4px;right:20px;display:grid;place-items:center;width:44px;height:44px;padding:0;
+  border:1px solid color-mix(in srgb,var(--gold) 70%,transparent);border-radius:50%;
+  background:color-mix(in srgb,var(--ink) 55%,transparent);color:var(--cream);cursor:pointer;
+  transition:background var(--dur) var(--ease-out),border-color var(--dur) var(--ease-out)}
+.cm-fermer:hover{background:var(--ink);border-color:var(--gold)}
+.cm-fermer:focus-visible,.cm-retourner:focus-visible{outline:2px solid var(--cream);outline-offset:3px}
+.cm-aide{margin:6px 0 0;font:500 13px/1.4 var(--font-body);color:var(--cream);opacity:.8;text-align:center}
+.cm-retourner{min-height:44px;padding:0 24px;border:1px solid var(--gold);border-radius:var(--radius-pill);
+  background:transparent;color:var(--cream);font:600 12px/1 var(--font-body);letter-spacing:.12em;text-transform:uppercase;
+  cursor:pointer;transition:background var(--dur) var(--ease-out)}
+.cm-retourner:hover{background:color-mix(in srgb,var(--gold) 22%,transparent)}
+
+/* ---- 3. Scène 3D et carte ---- */
+.cm-scene{position:relative;width:min(88vw,540px);aspect-ratio:1.586;perspective:1100px;container-type:inline-size}
+.cm-carte{--rx:0deg;--ry:0deg;--mx:50%;--my:50%;--angle:115deg;
+  position:absolute;inset:0;display:block;width:100%;height:100%;padding:0;border:0;border-radius:22px;
+  background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transform-style:preserve-3d;
+  transform:rotateX(var(--rx)) rotateY(var(--ry));transition:transform .7s var(--ease-out,ease);touch-action:none;
+  -webkit-tap-highlight-color:transparent}
+.cm-carte.cm-suit{transition:transform .12s linear}           /* pendant le mouvement du pointeur */
+.cm-carte:focus-visible{outline:3px solid var(--gold);outline-offset:6px}
+.cm-retourne{position:absolute;inset:0;display:block;transform-style:preserve-3d;
+  transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+.cm-carte.est-retournee .cm-retourne{transform:rotateY(180deg)}
+.cm-face{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;
+  border-radius:22px;padding:7cqw 7.4cqw 6.4cqw;-webkit-backface-visibility:hidden;backface-visibility:hidden;
+  box-shadow:0 30px 60px -28px color-mix(in srgb,var(--ink) 80%,transparent)}
+.cm-face>*{position:relative}
+.cm-cadre{position:absolute!important;inset:12px;border:1px solid color-mix(in srgb,var(--gold) 70%,transparent);
+  border-radius:14px;pointer-events:none}
+
+/* recto : encre en dégradé léger */
+.cm-recto{background:linear-gradient(135deg,var(--ink),color-mix(in srgb,var(--ink) 78%,var(--bronze)));color:var(--cream)}
+.cm-filigrane{position:absolute!important;right:-3cqw;bottom:-22cqw;font:400 80cqw/1 var(--font-display);color:var(--gold);
+  opacity:.1;pointer-events:none;user-select:none}
+.cm-haut{display:flex;align-items:center;justify-content:space-between;gap:3cqw}
+.cm-marque{display:flex;align-items:center;gap:2cqw;font:600 2.3cqw/1 var(--font-body);letter-spacing:.34em;color:var(--cream)}
+.cm-mono{display:grid;place-items:center;width:7.2cqw;height:7.2cqw;border:1px solid var(--gold);border-radius:50%;
+  font:400 4.4cqw/1 var(--font-display);letter-spacing:0;color:var(--gold)}
+.cm-titre{font:600 1.9cqw/1.2 var(--font-body);letter-spacing:.26em;text-transform:uppercase;color:var(--gold)}
+.cm-bas{display:flex;align-items:flex-end;gap:3.6cqw}
+.cm-photo{flex:none;display:block;width:15.6cqw;height:15.6cqw;border:2px solid var(--gold);border-radius:50%;overflow:hidden;
+  background:var(--sand)}
+.cm-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.cm-initiales{display:grid;place-items:center;width:100%;height:100%;font:400 5.8cqw/1 var(--font-display);color:var(--ink);
+  background:var(--sand)}
+.cm-identite{flex:1;min-width:0;display:flex;flex-direction:column;gap:1.8cqw}
+.cm-nom{font:400 5.4cqw/1.05 var(--font-display);color:var(--cream);overflow-wrap:anywhere}
+.cm-nom em{font-style:italic;color:var(--gold)}
+.cm-meta{display:flex;flex-wrap:wrap;align-items:center;gap:1.2cqw 1.8cqw;font:500 2.1cqw/1.2 var(--font-body)}
+.cm-face .u-role{padding:.6cqw 1.9cqw;font-size:1.9cqw;letter-spacing:.06em}
+.cm-recto .u-role-participant{border-color:var(--sand);color:var(--cream)}
+.cm-depuis{color:var(--sand)}
+.cm-numero{flex:none;font:600 2cqw/1 var(--font-body);letter-spacing:.18em;font-variant-numeric:tabular-nums;color:var(--gold);
+  white-space:nowrap}
+
+/* verso : crème, cadre sable */
+.cm-verso{flex-direction:row;align-items:center;justify-content:flex-start;gap:6cqw;background:var(--cream);color:var(--ink);
+  transform:rotateY(180deg)}
+.cm-verso .cm-cadre{border-color:var(--sand)}
+.cm-qr{flex:none;display:block;width:36cqw;aspect-ratio:1;padding:1.4cqw;border-radius:3cqw;background:var(--color-qr-fond);
+  color:var(--ink);box-shadow:0 0 0 1px var(--sand)}
+.cm-qr svg{display:block;width:100%;height:100%}
+.cm-verso-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2.2cqw}
+.cm-verso .cm-titre{color:var(--bronze)}
+.cm-consigne{font:400 5cqw/1.1 var(--font-display);color:var(--ink)}
+.cm-consigne em{font-style:italic;color:var(--bronze)}
+.cm-score{display:flex;align-items:center;gap:2cqw;font:500 2.4cqw/1.2 var(--font-body);color:var(--ink)}
+.cm-anneau{flex:none;width:6.8cqw;height:6.8cqw}
+.cm-anneau circle{fill:none;stroke-width:4}
+.cm-anneau-fond{stroke:var(--sand)}
+.cm-anneau-arc{stroke:var(--gold);stroke-linecap:round}
+.cm-verso .cm-numero{color:var(--bronze)}
+
+/* reflet doré : suit le pointeur (--mx, --my) et l'inclinaison (--angle) ; ne capte aucun clic */
+.cm-reflet{position:absolute!important;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0;
+  background:radial-gradient(circle at var(--mx) var(--my),color-mix(in srgb,var(--gold) 55%,transparent),transparent 46%),
+    linear-gradient(var(--angle),transparent 34%,color-mix(in srgb,var(--cream) 24%,transparent) 48%,transparent 62%);
+  transition:opacity .35s ease}
+.cm-carte.cm-survol .cm-reflet{opacity:1}
+.cm-verso .cm-reflet{mix-blend-mode:soft-light}
+
+/* ---- 4. Page sans JavaScript : la carte à plat ---- */
+.cm-page{max-width:1180px}
+.cm-page-titre{margin:8px 0 24px;font:400 clamp(30px,3.4vw,44px)/1.05 var(--font-display);text-transform:uppercase;color:var(--ink)}
+.cm-page-titre em{font-style:italic;text-transform:none;color:var(--bronze)}
+.cm-plat{display:flex;flex-wrap:wrap;gap:28px}
+.cm-plat .cm-scene{perspective:none}
+.cm-plat .cm-verso{transform:none}
+
+/* ---- 5. Page de vérification (QR code scanné) ---- */
+.cm-verif{max-width:480px;margin:24px auto;padding:36px 28px;display:flex;flex-direction:column;align-items:center;gap:12px;
+  text-align:center;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);
+  box-shadow:var(--shadow-sm)}
+.cm-verif p{margin:0}
+.cm-verif-photo{display:block;width:120px;height:120px;border:2px solid var(--gold);border-radius:50%;overflow:hidden;background:var(--sand)}
+.cm-verif-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.cm-verif-photo .cm-initiales{font-size:40px}
+.cm-verif-etat{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:var(--radius-pill);
+  background:var(--ink);color:var(--cream);font:600 13px/1 var(--font-body);letter-spacing:.08em;text-transform:uppercase}
+.cm-verif-nom{margin:4px 0 0;font:400 clamp(28px,3vw,38px)/1.1 var(--font-display);color:var(--ink)}
+.cm-verif-aide{color:var(--color-text-muted);font-size:14.5px}
+.cm-verif-refus{border-color:var(--err);background:var(--err-bg)}
+.cm-verif-refus .cm-verif-nom,.cm-verif-ico{color:var(--err)}
+
+@media (prefers-reduced-motion:reduce){
+  .cm-carte,.cm-carte.cm-suit,.cm-retourne,.cm-reflet,.pf-carte-btn,.cm-fermer,.cm-retourner{transition:none}
+  .cm-reflet{display:none}
+}

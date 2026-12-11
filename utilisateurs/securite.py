@@ -243,3 +243,50 @@ def origine_de_confiance(request):
     if nom in HOTES_LOCAUX:
         return request.scheme, hote
     return None
+
+
+# ---------------------------------------------------------------- Tâche 17 : renforcement de la connexion
+def a_une_cle_acces(compte):
+    return bool(compte.pk) and compte.cles_acces.exists()
+
+
+def doit_renforcer_connexion(user):
+    """Un administrateur doit protéger sa connexion par la double authentification OU une clé Face ID.
+    Sans l'une des deux, après sa connexion, il est envoyé sur la page « Renforcez votre connexion »
+    avant d'accéder à l'espace professionnel (utilisateurs.middleware)."""
+    return (bool(getattr(user, "is_authenticated", False)) and user.est_admin
+            and not user.double_auth_active and not a_une_cle_acces(user))
+
+
+MSG_DOUBLE_AUTH_ADMIN = ("En tant qu'administrateur, vous devez garder la double authentification tant que vous "
+                         "n'avez pas activé Face ID sur un appareil.")
+
+
+def motif_refus_desactivation_double_auth(compte):
+    """Pourquoi ce compte ne peut pas désactiver sa double authentification (None si c'est permis)."""
+    if not compte.double_auth_active:
+        return "La double authentification n'est pas active."
+    if compte.est_admin and not a_une_cle_acces(compte):
+        return MSG_DOUBLE_AUTH_ADMIN
+    return None
+
+
+def motif_refus_lien_magique(compte):
+    """Pourquoi ce compte ne peut PAS se connecter par lien magique (None s'il le peut). Le motif n'est jamais
+    montré sur le site (même réponse pour tous) : l'e-mail explique seulement d'utiliser le mot de passe ou Face ID."""
+    if not compte.is_active or est_anonymise(compte):
+        return "inactif"
+    if compte.est_admin:
+        return "administrateur"
+    if compte.double_auth_active:
+        return "double_auth"
+    return None
+
+
+def motif_refus_dissociation_google(compte):
+    """On ne dissocie pas Google d'un compte qui deviendrait inaccessible : il faut garder un mot de passe
+    utilisable ou une clé Face ID."""
+    if not compte.has_usable_password() and not a_une_cle_acces(compte):
+        return ("Choisissez d'abord un mot de passe (« Mot de passe oublié ») ou activez Face ID : sinon vous ne "
+                "pourriez plus vous connecter.")
+    return None

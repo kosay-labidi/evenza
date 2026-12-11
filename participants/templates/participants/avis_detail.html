@@ -8,12 +8,19 @@
   <a class="btn ghost" href="{% if est_auteur %}{% url 'participants:mes_inscriptions' %}{% else %}{% url 'participants:avis_liste' %}{% endif %}">← Retour</a>
 {% endblock %}
 {% block detail %}
-<div class="panel-head"><h2>Commentaire</h2></div>
-<p>{{ object.commentaire|linebreaksbr|default:"Aucun commentaire." }}</p>
+{% include "participants/_avis_style.html" %}
+<div class="avr-list">
+  <article class="avr-card avr-one">
+    <div class="avr-top"><div class="avr-note">{% include "participants/_avis_etoiles.html" with note=object.note lg=True %}<b>{{ object.note }}<small>/5</small></b></div></div>
+    {% if object.commentaire %}<p class="avr-txt">{{ object.commentaire|linebreaksbr }}</p>{% else %}<p class="avr-txt vide">Aucun commentaire.</p>{% endif %}
+    <div class="avr-who"><span class="avr-av" aria-hidden="true">{{ object.inscription.participant.first_name|default:object.inscription.participant.username|slice:":1"|upper }}</span><div><b>{{ object.inscription.participant }}</b><span>{{ object.date|date:"d F Y" }}</span></div></div>
+  </article>
+</div>
 <ul class="tlist">
   <li><span class="muted">Événement</span><b><a href="{{ object.inscription.evenement.get_absolute_url }}">{{ object.inscription.evenement.titre }}</a></b></li>
   <li><span class="muted">Participant</span><b>{{ object.inscription.participant }}</b></li>
   <li><span class="muted">Billet</span><b>{% if object.inscription.type_billet %}{{ object.inscription.type_billet.nom }}{% else %}Entrée{% endif %} × {{ object.inscription.quantite }}</b></li>
   <li><span class="muted">Note</span><b>{{ object.note }}/5</b></li>
 </ul>
+{% include "participants/_avis_js.html" %}
 {% endblock %}

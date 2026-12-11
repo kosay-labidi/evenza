@@ -15,16 +15,17 @@ from django.http import HttpResponseRedirect, JsonResponse
 from django.views.decorators.http import require_POST
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.timesince import timesince
 from django.contrib.auth.tokens import default_token_generator
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django.views.generic import CreateView, DeleteView, DetailView, FormView, ListView, UpdateView, View
 
-from core.mixins import AdminRequiredMixin, SuppressionDiffereeMixin
+from core.mixins import AdminRequiredMixin, PermissionRequiseMixin, SuppressionDiffereeMixin
 from core.permissions import (peut_envoyer_lien_reinitialisation, peut_gerer_compte,
-                              peut_renvoyer_invitation_compte)
+                              peut_renvoyer_invitation_compte, peut_revoquer_cles)
 from participants.models import Inscription
 
 from . import filtres, roles
@@ -33,9 +34,12 @@ from .validateurs import PHOTO_TAILLE_MAX_MO, longueur_min_mot_de_passe, regles_
 from .forms import (MSG_EMAIL_PRIS, ChangementMotDePasseForm, InscriptionCompteForm, NouveauMotDePasseForm,
                     ProfilForm, UtilisateurAdminForm, UtilisateurCreationAdminForm, email_deja_utilise)
 from .emails import envoyer
-from . import anonymisation, journal
+from . import anonymisation, carte_membre, centre_securite, double_auth, journal, sessions_actives
+from .connexion import ATTRIBUT_METHODE
+from core.permissions import est_administrateur
+from .identifiants import enregistrer_nouveau_compte
 from .journal import champs_modifies, journaliser
-from .models import JournalAction
+from .models import JournalAction, SessionActive
 from .invitations import MSG_ENVOI_ECHOUE, envoyer_invitation
 from .models import Utilisateur
 from .notifications import (envoyer_alerte_blocage, envoyer_alerte_mot_de_passe, envoyer_bienvenue)
@@ -93,7 +97,8 @@ def erreur_unicite(form):
     username = form.cleaned_data.get("username")
     if email and email_deja_utilise(email, sauf_pk=pk):
         form.add_error("email", MSG_EMAIL_PRIS)
-    elif username and Utilisateur.objects.filter(username__iexact=username).exclude(pk=pk).exists():
+    elif "username" in form.fields and username and \
+            Utilisateur.objects.filter(username__iexact=username).exclude(pk=pk).exists():
         form.add_error("username", "Ce nom d'utilisateur vient d'être pris. Choisissez-en un autre.")
     else:
         form.add_error(None, "L'enregistrement a échoué car les données ont changé entre-temps. Réessayez.")
@@ -123,6 +128,13 @@ class ConnexionView(auth_views.LoginView):
             return self.render_to_response(self.get_context_data(form=form, bloque=True), status=429)
         return super().post(request, *args, **kwargs)
 
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        # Tâche 19 A : textes d'exemple discrets (présentation seulement)
+        form.fields["username"].widget.attrs.setdefault("placeholder", "nom ou adresse e-mail")
+        form.fields["password"].widget.attrs.setdefault("placeholder", "votre mot de passe")
+        return form
+
     def get_context_data(self, **kwargs):
         kwargs.setdefault("duree_blocage", DUREE_BLOCAGE // 60)
         return super().get_context_data(**kwargs)
@@ -144,7 +156,15 @@ class ConnexionView(auth_views.LoginView):
         envoyer_alerte_blocage(self.request, compte)
 
     def form_valid(self, form):
+        compte = form.get_user()
+        if compte.double_auth_active:
+            # Tâche 17 : mot de passe correct, mais PAS encore connecté ; un code part par e-mail. Les échecs
+            # restent comptés jusqu'au bon code (utilisateurs.double_auth).
+            double_auth.demarrer_attente(self.request, compte, getattr(compte, "backend", None),
+                                         self.request.POST.get("remember"), self.get_redirect_url())
+            return redirect("utilisateurs:verification_deux_etapes")
         reinitialiser_echecs(self.request, self.request.POST.get("username"))
+        setattr(self.request, ATTRIBUT_METHODE, SessionActive.Methode.MOT_DE_PASSE)    # « Sessions actives »
         if not self.request.POST.get("remember"):
             self.request.session.set_expiry(0)          # session fermée avec le navigateur
         reponse = super().form_valid(form)   # login() a eu lieu : la session appartient maintenant à l'utilisateur
@@ -152,6 +172,10 @@ class ConnexionView(auth_views.LoginView):
         # elle remplace l'ancien message « Bonjour … ! »
         self.request.session["bienvenue"] = True
         return reponse
+
+
+MSG_IDENTIFIANT = ("Votre identifiant : {identifiant} (vous pouvez aussi vous connecter avec votre adresse "
+                   "e-mail).")                                                  # Tâche 20
 
 
 class InscriptionCompteView(CreateView):
@@ -196,7 +220,9 @@ class InscriptionCompteView(CreateView):
         from prestataires.models import Prestataire
         try:
             with transaction.atomic():                   # compte et fiche : tout ou rien
-                self.object = form.save()
+                self.object = form.save(commit=False)        # mot de passe défini, pas encore enregistré
+                enregistrer_nouveau_compte(self.object)      # Tâche 20 : identifiant généré
+                form.save_m2m()
                 if fiche_form is not None:
                     fiche = fiche_form.save(commit=False)
                     fiche.compte = fiche.cree_par = self.object
@@ -210,8 +236,9 @@ class InscriptionCompteView(CreateView):
             erreur_unicite(form)
             return self.render_to_response(self.get_context_data(form=form, fiche_form=fiche_form))
         login(self.request, self.object, backend=BACKEND_CONNEXION)
-        messages.success(self.request, MSG_INSCRIPTION_PRESTATAIRE if fiche_form is not None
-                         else "Bienvenue sur Évenza ! Votre compte est créé.")
+        messages.success(self.request, (MSG_INSCRIPTION_PRESTATAIRE if fiche_form is not None
+                                        else "Bienvenue sur Évenza ! Votre compte est créé.")
+                         + " " + MSG_IDENTIFIANT.format(identifiant=self.object.username))
         return redirect(self.get_success_url())
 
 
@@ -239,9 +266,18 @@ class ProfilView(LoginRequiredMixin, EnregistrementSurMixin, SuccessMessageMixin
         kwargs.setdefault("onglet", "informations" if self.request.method == "POST"
                           else onglet_profil(self.request.GET.get("onglet")))
         kwargs.setdefault("form_mdp", ChangementMotDePasseForm(compte))
+        # formulaire replié par défaut (Tâche 16 B) : pas d'autofocus sur « Mot de passe actuel »
+        kwargs["form_mdp"].fields["old_password"].widget.attrs.pop("autofocus", None)
         dernier = (JournalAction.objects.filter(cible=compte, action=JournalAction.Action.MOT_DE_PASSE_MODIFIE)
                    .values_list("date", flat=True).first())
+        kwargs.setdefault("cles", compte.cles_acces.all())          # Tâche 16 : appareils Face ID
+        # Tâche 16 B : « Centre de sécurité » (présentation seulement, calculée hors du gabarit)
+        kwargs.update(centre_securite.contexte(compte, kwargs["cles"], self.request))
+        kwargs.setdefault("url_historique", reverse("utilisateurs:utilisateur_historique", args=[compte.pk])
+                          if est_administrateur(compte) else None)
+        kwargs.update(carte_membre.contexte(self.request, compte))       # Tâche 19 : « Ma carte »
         return super().get_context_data(mdp_modifie_le=dernier, regles_mdp=regles_mot_de_passe(),
+                                        mdp_modifie_depuis=timesince(dernier, depth=1) if dernier else "",
                                         onglets=ONGLETS_PROFIL.items(), photo_mo=PHOTO_TAILLE_MAX_MO,
                                         photo_formats="JPG, PNG ou WebP",
                                         mdp_longueur_min=longueur_min_mot_de_passe(), **kwargs)
@@ -333,8 +369,16 @@ class MotDePasseChangeView(SuccessMessageMixin, auth_views.PasswordChangeView):
         return TemplateResponse(self.request, ProfilView.template_name, contexte)
 
     def form_valid(self, form):
-        reponse = super().form_valid(form)
+        ancienne_cle = self.request.session.session_key
+        reponse = super().form_valid(form)          # update_session_auth_hash() : nouvelle clé pour CETTE session
         journaliser(form.user, form.user, JournalAction.Action.MOT_DE_PASSE_MODIFIE, origine="profil")
+        # Tâche 17 : la session courante garde sa ligne (nouvelle clé) ; toutes les autres sont fermées
+        nouvelle_cle = self.request.session.session_key
+        SessionActive.objects.filter(cle_session=ancienne_cle).update(cle_session=nouvelle_cle)
+        nombre = sessions_actives.fermer_autres_sessions(form.user, nouvelle_cle)
+        if nombre:
+            journaliser(form.user, form.user, JournalAction.Action.SESSIONS_FERMEES, nombre=nombre,
+                        origine="mot_de_passe")
         envoyer_alerte_mot_de_passe(self.request, form.user)   # alerte de sécurité, après validation
         return reponse
 
@@ -387,6 +431,11 @@ class NouveauMotDePasseView(auth_views.PasswordResetConfirmView):
         reponse = super().form_valid(form)
         journaliser(form.user, form.user, JournalAction.Action.MOT_DE_PASSE_MODIFIE,
                     origine="activation" if activation else "oubli")
+        # Tâche 17 : nouveau mot de passe choisi hors connexion : toutes les sessions ouvertes sont fermées
+        nombre = sessions_actives.fermer_autres_sessions(form.user)
+        if nombre:
+            journaliser(form.user, form.user, JournalAction.Action.SESSIONS_FERMEES, nombre=nombre,
+                        origine="mot_de_passe")
         if not activation:
             envoyer_alerte_mot_de_passe(self.request, form.user)
         return reponse
@@ -587,6 +636,8 @@ class UtilisateurDetailView(AdminRequiredMixin, DetailView):
         entrees = journal.historique(c, limite=21)        # une requête ; la 21e dit s'il y a une suite
         ctx["historique"], ctx["historique_suite"] = entrees[:20], len(entrees) > 20
         ctx["acces_admin_django"] = c.is_staff and c.is_active
+        ctx["nb_cles"] = c.cles_acces.count()                              # Tâche 16 : appareils Face ID
+        ctx["peut_revoquer_cles"] = peut_revoquer_cles(self.request.user, c) and ctx["nb_cles"] > 0
         # Activité métier : uniquement ce qui existe réellement dans les modèles (lecture seule, comptages).
         activite = {"nb_evenements": c.evenements_organises.count(), "nb_demandes": c.demandes_evenement.count(),
                     "nb_evenements_commandes": c.evenements_commandes.count()}
@@ -607,17 +658,28 @@ class UtilisateurCreateView(AdminRequiredMixin, CreateView):
     après la validation de la transaction). Si l'envoi échoue, le compte reste créé et l'admin est prévenu."""
     model = Utilisateur
     form_class = UtilisateurCreationAdminForm
-    template_name = "utilisateurs/utilisateur_form.html"
+    template_name = "utilisateurs/utilisateur_creer.html"     # Tâche 21 : page « Nouvel utilisateur »
 
     def get_context_data(self, **kwargs):
-        return super().get_context_data(catalogue_roles=roles.catalogue(), **kwargs)
+        ctx = super().get_context_data(catalogue_roles=roles.catalogue(), **kwargs)
+        form = ctx["form"]
+        # aperçu rendu par le serveur (page utilisable sans JavaScript) : rôle choisi, sinon le rôle par défaut
+        proposes = [v for v, _ in form.fields["role"].choices]
+        choisi = form["role"].value()
+        code = choisi if choisi in proposes else Utilisateur.Role.PARTICIPANT
+        prenom, nom = (form["first_name"].value() or "").strip(), (form["last_name"].value() or "").strip()
+        ctx.update(role_apercu=ctx["catalogue_roles"][code], role_choisi=code,
+                   nom_apercu=" ".join(p for p in (prenom, nom) if p) or "Nouveau membre",
+                   initiales_apercu=((prenom[:1] + nom[:1]) or "NM").upper(),
+                   identifiant_apercu=form.instance.username if form.is_bound else "")
+        return ctx
 
     def form_valid(self, form):
         try:
             with transaction.atomic():
                 self.object = form.save(commit=False)
                 self.object.set_unusable_password()
-                self.object.save()
+                enregistrer_nouveau_compte(self.object)      # Tâche 20 : identifiant généré
                 form.save_m2m()
                 journaliser(self.request.user, self.object, JournalAction.Action.CREATION, role=self.object.role)
                 envoi = envoyer_invitation(self.request, self.object)
@@ -710,6 +772,10 @@ class UtilisateurUpdateView(GestionCompteMixin, SuccessMessageMixin, UpdateView)
     context_object_name = "compte"
     success_message = "Le compte « %(username)s » a été modifié."
 
+    def get_success_message(self, cleaned_data):
+        # l'identifiant n'est plus un champ du formulaire (lecture seule) : il vient du compte
+        return self.success_message % {"username": self.object.username}
+
     def get_form_kwargs(self):
         return {**super().get_form_kwargs(), "acteur": self.request.user}
 
@@ -752,9 +818,11 @@ class UtilisateurUpdateView(GestionCompteMixin, SuccessMessageMixin, UpdateView)
                 if nouveau != avant.role:
                     journaliser(self.request.user, self.object, JournalAction.Action.CHANGEMENT_ROLE,
                                 ancien=avant.role, nouveau=nouveau)
-                champs = champs_modifies(form)
-                if champs:
-                    journaliser(self.request.user, self.object, JournalAction.Action.MODIFICATION, champs=champs)
+                details = {"champs": champs_modifies(form)} if champs_modifies(form) else {}
+                if form.photo_retiree:                            # Tâche 21 : photo retirée par l'admin
+                    details["photo"] = "retirée"
+                if details:
+                    journaliser(self.request.user, self.object, JournalAction.Action.MODIFICATION, **details)
                 return reponse
         except OperationalError:
             form.add_error(None, MSG_OPERATION_CONCURRENTE)
@@ -910,3 +978,20 @@ def apercu_photo(request):
     reponse = JsonResponse({"photo": _vignette(u.photo) if u.photo else None, "initiales": _initiales(u)})
     reponse["Cache-Control"] = "no-store"
     return reponse
+
+
+# ======================================================================= clés d'accès : administration (Tâche 16)
+class RevoquerClesView(ActionCompteMixin):
+    """Fiche utilisateur : « Révoquer tous les appareils » (protégé par peut_gerer_compte)."""
+    regle = staticmethod(peut_revoquer_cles)
+
+    def post(self, request, pk):
+        from .cles_acces import revoquer_toutes
+        compte = self.get_compte()
+        nb = revoquer_toutes(request.user, compte)
+        if nb:
+            messages.success(request, f"{nb} appareil(s) révoqué(s) : « {compte.username} » devra se connecter avec "
+                                      "son mot de passe.")
+        else:
+            messages.info(request, f"« {compte.username} » n'avait aucun appareil enregistré.")
+        return redirect("utilisateurs:utilisateur_detail", pk=compte.pk)

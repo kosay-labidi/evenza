@@ -1,0 +1,7 @@
+{% comment %}Tâche 21 : un champ de la page « Nouvel utilisateur » : libellé, champ (bord --err en cas d'erreur),
+   erreur sous le champ (id attendu par l'attribut aria-describedby que Django pose sur le champ).{% endcomment %}
+<div class="nu-champ{% if champ.errors %} has-error{% endif %}">
+  <label for="{{ champ.id_for_label }}">{{ libelle|default:champ.label }}</label>
+  {{ champ }}
+  {% for e in champ.errors %}<small class="err" id="{{ champ.auto_id }}_error">{{ e }}</small>{% endfor %}
+</div>

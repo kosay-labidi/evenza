@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}{% load static %}{% block title %}{{ compte.username }}{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=10">{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=11">{% endblock %}
 {% block banner %}
 {# ---- Identité ---- #}
 <section class="page-banner">
@@ -36,7 +36,14 @@
       <li><span class="muted">Dernière connexion</span><b>{% if compte.last_login %}{{ compte.last_login|date:"d/m/Y à H:i" }}{% else %}Jamais connecté{% endif %}</b></li>
       {% if compte.last_login %}<li><span class="muted">Depuis la dernière connexion</span><b>{{ compte.last_login|timesince }}</b></li>{% endif %}
       <li><span class="muted">Statut</span><b>{% if compte.is_active %}Actif{% else %}Désactivé (connexion bloquée, données conservées){% endif %}</b></li>
+      <li><span class="muted">Appareils Face ID</span><b>{% if nb_cles %}{{ nb_cles }} appareil{{ nb_cles|pluralize }} enregistré{{ nb_cles|pluralize }}{% else %}Aucun{% endif %}</b></li>
     </ul>
+    {% if peut_revoquer_cles %}
+    <form method="post" action="{% url 'utilisateurs:utilisateur_revoquer_cles' compte.pk %}" class="u-revoquer"
+          onsubmit="return confirm('Révoquer tous les appareils de ce compte ? Il devra se connecter avec son mot de passe.');">{% csrf_token %}
+      <button class="btn ghost sm danger-text" type="submit">Révoquer tous les appareils</button>
+    </form>
+    {% endif %}
   </section>
   <section class="panel" aria-labelledby="t-activite"><div class="panel-head"><h2 id="t-activite">Activité métier</h2></div>
     <ul class="u-liste">

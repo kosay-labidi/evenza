@@ -6,5 +6,6 @@
 {% block contenu %}
 <p style="margin:0 0 16px 0;">{{ intro }}</p>
 {% if promesse %}<p style="margin:0 0 16px 0;">{{ promesse }}</p>{% endif %}
+<p style="margin:0 0 20px 0;">Votre identifiant : <strong>{{ compte.username }}</strong> (vous pouvez aussi vous connecter avec votre adresse e-mail).</p>
 {% endblock %}
 {% block raison %}Vous recevez cet e-mail parce que vous venez de créer votre compte Évenza.{% endblock %}

@@ -1,13 +1,16 @@
-{% extends "prestataires/base_prestataires.html" %}{% block title %}{{ object.nom }}{% endblock %}
-{% block ariane %}<li><a href="{% url 'prestataires:liste' %}">Prestataires</a></li><li><span aria-current="page">{{ object.nom }}</span></li>{% endblock %}
+{% extends "prestataires/base_prestataires.html" %}{% load static %}{% block title %}{{ object.nom }}{% endblock %}
+{% block app_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/prestataire-espace.css' %}?v=1">{% endblock %}
+{% block ariane %}<li><a href="{% url 'prestataires:liste' %}{% if evenement_choisi %}?evenement={{ evenement_choisi.pk }}{% endif %}">Prestataires</a></li>{% if user.est_admin and object.est_en_attente %}<li><a href="{% url 'prestataires:a_valider' %}">À valider</a></li>{% endif %}<li><span aria-current="page">{{ object.nom }}</span></li>{% endblock %}
 {% block page %}
 {# D1 · Couverture en parallaxe (motion.js) + avatar qui chevauche #}
 <div class="pr-couverture" data-parallax="5" aria-hidden="true"><img src="{{ object.couverture_url }}" alt="" width="1200" height="800" fetchpriority="high"></div>
 <header class="pr-head pr-identite">
   <div class="pr-head-main">{% include "prestataires/_avatar.html" with p=object taille="lg" %}
-    <div><span class="pr-eyebrow">{% for s in object.services.all %}{{ s.get_type_display }}{% if not forloop.last %} · {% endif %}{% empty %}Prestataire{% endfor %}</span><h1 data-split>{{ object.nom }}</h1></div></div>
+    <div><span class="pr-eyebrow">{% for s in object.services.all %}{{ s.get_type_display }}{% if not forloop.last %} · {% endif %}{% empty %}Prestataire{% endfor %}</span><h1 data-split>{{ object.nom }}</h1><p class="pr-esp-note-ligne">{% include "prestataires/_note.html" with p=object %}</p></div></div>
   <div class="pr-actions">
-    {% if object.est_approuve and not user.est_admin %}<a class="btn primary" href="{% url 'prestataires:reserver_prestataire' object.pk %}">Réserver</a>{% endif %}
+    {% if user.est_admin and object.est_en_attente %}<a class="btn ghost" href="{% url 'prestataires:a_valider' %}">← Prestataires à valider</a>
+    {% else %}<a class="btn ghost" href="{% url 'prestataires:liste' %}{% if evenement_choisi %}?evenement={{ evenement_choisi.pk }}{% endif %}">← Retour aux prestataires</a>{% endif %}
+    {% if object.est_approuve and not user.est_admin %}<a class="btn primary" href="{% url 'prestataires:reserver_prestataire' object.pk %}{% if evenement_choisi %}?evenement={{ evenement_choisi.pk }}{% endif %}">Réserver</a>{% endif %}
     {% if user.est_admin %}<a class="btn ghost" href="{% url 'prestataires:modifier' object.pk %}">Modifier</a>
     {% url 'prestataires:supprimer' object.pk as url_supprimer %}<a class="btn ghost danger-text" href="{{ url_supprimer }}" data-suppression-url="{{ url_supprimer }}">Supprimer</a>{% endif %}
   </div>
@@ -21,7 +24,7 @@
     {% if object.est_en_attente %}<p>Ce prestataire a été envoyé à l'administrateur pour validation{% if object.cree_par %} par {{ object.cree_par }}{% endif %}. Il ne peut pas être réservé tant qu'il n'est pas approuvé.</p>
     {% else %}<p>L'administrateur a refusé ce prestataire{% if object.date_validation %} le {{ object.date_validation|date:"d/m/Y" }}{% endif %} : il ne peut pas être réservé.</p>
       {% if object.motif_refus %}<p class="pr-motif"><b>Motif du refus :</b> {{ object.motif_refus }}</p>{% endif %}{% endif %}
-    {% include "prestataires/_validation_actions.html" with p=object next=request.get_full_path %}
+    {% include "prestataires/_validation_actions.html" with p=object %}
   </div>
 </section>
 {% endif %}
@@ -65,6 +68,8 @@
     </section>
   </aside>
 
+  <div class="pr-esp-colonne">
+  {% include "prestataires/_dispo_organisateur.html" %}
   <section class="pr-panel" aria-labelledby="pr-histo"><h2 id="pr-histo">Historique des réservations</h2>
     <div class="pr-table-wrap" role="region" aria-labelledby="pr-histo" tabindex="0">
       <table class="pr-table"><thead><tr><th scope="col">Événement</th><th scope="col">Date</th><th scope="col">Service</th><th scope="col">Montant</th><th scope="col">Statut</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>
@@ -74,5 +79,12 @@
       </tbody></table>
     </div>
   </section>
+  <section class="pr-panel pr-esp-avis" aria-labelledby="pr-avis-titre">
+    <span class="pr-esp-surtitre">Évaluations</span>
+    <h2 id="pr-avis-titre" class="pr-esp-h2">Ce qu'en disent <em>les organisateurs</em></h2>
+    {% include "prestataires/_avis_citations.html" %}
+  </section>
+  </div>
 </div>
 {% endblock %}
+{% block extra_js %}{{ block.super }}<script src="{% static 'js/prestataire-espace.js' %}?v=1" defer></script>{% endblock %}

@@ -8,7 +8,8 @@
 {% block title %}Connexion{% endblock %}
 {% block body_class %}cx{% endblock %}
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/connexion.css' %}?v=5">
+<link rel="stylesheet" href="{% static 'css/connexion.css' %}?v=8">
+<link rel="stylesheet" href="{% static 'css/cles_acces.css' %}?v=3">
 {% endblock %}
 
 {% block body %}
@@ -42,9 +43,22 @@
           <a href="{% url 'utilisateurs:password_reset' %}">Mot de passe oublié ?</a>
         </div>
         <input type="hidden" name="next" value="{{ next }}">
-        <button class="cx-go" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l1.5-2h5L16 6"/></svg>Se connecter</button>
+        <button class="cx-go" type="submit">Se connecter</button>
         <p class="cx-err" id="cx-err" role="alert">{% if bloque %}Trop de tentatives de connexion. Réessayez dans {{ duree_blocage }} minutes ou utilisez « Mot de passe oublié ».{% elif form.non_field_errors %}Identifiant ou mot de passe incorrect. Vérifiez les majuscules.{% endif %}</p>
       </form>
+      {% comment %}Tâche 19 A : les autres façons de se connecter, sous le séparateur « ou », dans une grille de 2 colonnes.
+         Face ID (Tâche 16) reste masqué tant que static/js/cles_acces.js n'a pas vérifié que le navigateur prend WebAuthn
+         en charge : « Lien par e-mail » prend alors toute la largeur (:has). Google (Tâche 17), si configuré, en dessous.{% endcomment %}
+      <p class="cx-ou" aria-hidden="true">ou</p>
+      <div class="cx-autres">
+        <div class="cx-cle" hidden data-cle-connexion data-url-options="{% url 'utilisateurs:cle_options_connexion' %}"
+             data-url-verifier="{% url 'utilisateurs:cle_verifier_connexion' %}" data-next="{{ next }}">
+          <button type="button" class="cx-alt" data-cle-connecter aria-label="Se connecter avec Face ID ou une empreinte">{% include "partials/icon.html" with nom="empreinte" taille=20 %}<span>Face ID</span></button>
+          <p class="cx-cle-msg" role="alert" hidden data-cle-message></p>
+        </div>
+        <a class="cx-alt cx-alt-lien" href="{% url 'utilisateurs:lien_demander' %}" aria-label="Recevoir un lien de connexion par e-mail">{% include "partials/icon.html" with nom="enveloppe" taille=20 %}<span>Lien par e-mail</span></a>
+        {% include "partials/bouton_google.html" %}
+      </div>
       <p class="cx-new">Pas encore de compte ? <a href="{% url 'utilisateurs:register' %}">Créer un compte</a></p>
     </main>
 
@@ -56,7 +70,7 @@
     <span class="cx-stack cx-s1"></span><span class="cx-stack cx-s2"></span>
     <div class="cx-pol" id="cx-pol">
       <span class="cx-tape"></span>
-      <div class="cx-ph" id="cx-ph" data-mode="vide"><img id="cx-photo" alt="" width="400" height="400" hidden><span class="cx-init" id="cx-init" hidden></span></div>
+      <div class="cx-ph" id="cx-ph" data-mode="vide"><img id="cx-photo" alt="" width="400" height="400" hidden><span class="cx-init" id="cx-init" hidden></span><span class="cx-attente">Votre souvenir se révèle…</span></div>
       <div class="cx-cap"><span class="cx-nm" id="cx-nm"></span><span class="cx-dt" id="cx-dt"></span></div>
     </div>
   </div>
@@ -65,4 +79,4 @@
 <div class="cx-flash" id="cx-flash" aria-hidden="true"></div>
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'js/connexion.js' %}?v=2"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/connexion.js' %}?v=3"></script><script src="{% static 'js/cles_acces.js' %}?v=4" defer></script>{% endblock %}

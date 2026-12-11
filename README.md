@@ -107,6 +107,21 @@ qu'un lien masqué correspond toujours à une page refusée (HTTP 403).
 | Participant | Vue d'ensemble, Mes billets, Mon profil |
 | Client | Vue d'ensemble, Mes demandes (demandes d'organisation, devis, suivi de son événement), Mon profil |
 | Prestataire | Vue d'ensemble, Mes réservations (confirmer / refuser), Ma fiche (modifiable), Mon profil |
+**Connexion par Face ID** : Face ID, Touch ID, l'empreinte Android et Windows Hello passent par la norme WebAuthn
+(bibliothèque `webauthn`). Aucune donnée biométrique n'arrive au serveur : il ne garde qu'une clé publique
+(`utilisateurs.CleAcces`). Activation dans « Mon profil » → Sécurité → Connexion biométrique. WebAuthn exige
+`http://localhost:8000` (pas `127.0.0.1`) ou HTTPS.
+
+**Fonctionnalités de compte (Tâche 17)**, toutes dans « Mon profil » ou sur la page de connexion :
+- **Double authentification** : après le mot de passe, un code à 6 chiffres envoyé par e-mail (10 minutes, usage
+  unique, 5 essais, « Renvoyer le code » une fois par minute). Un administrateur sans double authentification ni
+  Face ID doit activer l'une des deux avant d'entrer dans l'espace professionnel.
+- **Sessions actives** : chaque navigateur connecté (appareil, méthode, début d'adresse IP) ; « Déconnecter » une
+  session ou toutes les autres. Changer de mot de passe ferme les autres sessions.
+- **Lien de connexion par e-mail** (« lien magique ») : valable 15 minutes, une fois ; refusé aux administrateurs et
+  aux comptes avec la double authentification (ils reçoivent un e-mail d'explication, sans lien).
+- **Télécharger mes données** (onglet « Mes données ») : un fichier JSON lisible, après le mot de passe (ou Face ID).
+- **Continuer avec Google** : facultatif, voir « Connexion avec Google » ci-dessous.
 
 ## Stack technique
 
@@ -115,6 +130,7 @@ qu'un lien masqué correspond toujours à une page refusée (HTTP 403).
 - **Front-end** : templates Django, HTML/CSS et JavaScript sans framework
 - **Animations** : IntersectionObserver, View Transitions ; Three.js et GSAP pour l'intro 3D (embarqués dans `static/vendor/`)
 - **Images** : Pillow
+- **Connexion biométrique** : `webauthn` (py_webauthn, clés d'accès WebAuthn)
 
 Architecture **3-tiers** : navigateur web (client), Django (serveur d'application), SQLite/PostgreSQL (serveur de données).
 
@@ -181,15 +197,37 @@ Les paramètres sensibles se lisent dans le fichier `.env` à la racine du proje
 | `DJANGO_SECRET_KEY` | Clé secrète Django | clé de développement (**à changer en production**) |
 | `DJANGO_DEBUG` | `1` = mode debug, `0` = production | `1` |
 | `DJANGO_ALLOWED_HOSTS` | Hôtes autorisés si `DEBUG=0`, séparés par des virgules | vide |
-| `EVENZA_URL_PUBLIQUE` | Adresse du site utilisée dans les liens des e-mails | l'hôte local de la requête |
+| `EVENZA_URL_PUBLIQUE` | Adresse du site utilisée dans les liens des e-mails ; donne aussi l'identifiant de site et l'origine attendus par WebAuthn (Face ID) | l'hôte local de la requête (WebAuthn : `localhost`) |
 | `EMAIL_HOST_USER` | Adresse Gmail d'envoi des e-mails | vide |
 | `EMAIL_HOST_PASSWORD` | Mot de passe d'application Google (16 caractères), **jamais** le mot de passe du compte | vide |
 | `DJANGO_EMAIL_BACKEND` | Force un backend d'envoi précis (prioritaire sur le reste) | non défini |
+| `GOOGLE_CLIENT_ID` | Identifiant client OAuth de Google (« Continuer avec Google ») | vide : bouton masqué |
+| `GOOGLE_CLIENT_SECRET` | Code secret client OAuth de Google | vide : bouton masqué |
 
 **Envoi des e-mails** : si `EMAIL_HOST_USER` et `EMAIL_HOST_PASSWORD` sont tous deux renseignés, les e-mails partent
 par Gmail (SMTP `smtp.gmail.com`, port 587, TLS). Sinon, ils s'affichent dans le terminal de `runserver`.
 Le mot de passe d'application se crée dans le compte Google : Sécurité → Validation en deux étapes (à activer)
 → Mots de passe des applications.
+
+**Connexion avec Google** (facultative) : sans `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` dans `.env`, aucun bouton
+n'apparaît et rien ne change. Pour l'activer en local :
+1. Ouvrez la console Google Cloud (`console.cloud.google.com`) et créez un projet (ou choisissez-en un).
+2. « API et services » → « Écran de consentement OAuth » : type **Externe**, nom de l'application « Évenza », votre
+   adresse d'assistance ; ajoutez les champs d'application `email`, `profile` et `openid`. Tant que l'application est
+   « En test », ajoutez les adresses Gmail autorisées dans « Utilisateurs test ».
+3. « API et services » → « Identifiants » → « Créer des identifiants » → « ID client OAuth » → type
+   **Application Web**.
+   - Origines JavaScript autorisées : `http://localhost:8000`
+   - URI de redirection autorisés (exactement, avec la barre finale) :
+     `http://localhost:8000/accounts/google/login/callback/`
+4. Copiez l'**ID client** dans `GOOGLE_CLIENT_ID` et le **code secret** dans `GOOGLE_CLIENT_SECRET` (fichier `.env`,
+   jamais commité), puis relancez `runserver` et ouvrez le site sur `http://localhost:8000` (pas `127.0.0.1`, que
+   Google traiterait comme une autre adresse).
+
+Règles : seule une adresse Google vérifiée est acceptée ; un compte Évenza existant n'est jamais connecté
+automatiquement (connectez-vous avec votre mot de passe puis « Mon profil » → Sécurité → Compte Google → Associer) ;
+un nouveau compte Google devient Participant, sans mot de passe ; un administrateur ne peut pas utiliser Google ;
+avec la double authentification active, le code à 6 chiffres est demandé après Google (seul Face ID en est dispensé).
 
 Autres réglages :
 - Langue `fr-fr`, fuseau horaire `Africa/Tunis`.

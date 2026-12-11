@@ -1,0 +1,9 @@
+{% extends "app_base.html" %}{% block title %}Mes réclamations{% endblock %}
+{% block banner %}{% include "partials/banner.html" with sur_titre="Mon espace" titre="Mes réclamations" texte="Signalez un problème à l'organisateur et suivez sa réponse." %}{% endblock %}
+{% block content %}{% include "participants/_espace_nav.html" %}
+<div class="actions"><a class="btn primary" href="{% url 'participants:reclamation_creer' %}">Déposer une réclamation</a></div>
+<div class="table-wrap"><table class="table"><thead><tr><th>Objet</th><th>Événement</th><th>Déposée le</th><th>Statut</th><th></th></tr></thead><tbody>
+{% for r in object_list %}<tr><td>{{ r.objet }}</td><td>{{ r.evenement.titre }}</td><td>{{ r.date_creation|date:"d/m/Y H:i" }}</td><td><span class="badge {% if r.statut == 'RESOLUE' %}confirmee{% elif r.statut == 'REJETEE' %}annulee{% else %}attente{% endif %}">{{ r.get_statut_display }}</span></td><td class="row-actions"><a class="btn ghost sm" href="{% url 'participants:reclamation_detail' r.pk %}">Voir</a></td></tr>
+{% empty %}<tr><td colspan="5" class="muted">Aucune réclamation.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

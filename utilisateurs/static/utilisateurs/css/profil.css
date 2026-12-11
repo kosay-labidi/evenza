@@ -112,3 +112,7 @@
   .pf-carte-tete .btn{width:100%}
 }
 @media (prefers-reduced-motion:reduce){.pf-photo-btn,.pf-barres i{transition:none}.pf-photo-btn:hover{transform:none}}
+
+/* Tâche 20 : identifiant en lecture seule */
+.pf-champ-lecture input[readonly]{background:transparent;border-style:dashed;color:var(--color-text-muted);cursor:default}
+.pf-champ-lecture input[readonly]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}

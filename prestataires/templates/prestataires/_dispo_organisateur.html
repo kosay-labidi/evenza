@@ -1,0 +1,33 @@
+{% comment %} Disponibilités du prestataire, en lecture seule pour l'organisateur (fiche du prestataire).
+   Variables : dispo_* (espace.calendrier_organisateur). Les détails des jours sont lus par prestataire-espace.js. {% endcomment %}
+<section class="pr-panel pr-esp-dispo" id="disponibilites" aria-labelledby="pr-dispo-titre" data-pr-dispo>
+  <span class="pr-esp-surtitre">Consulter ses disponibilités</span>
+  <div class="pr-esp-mois-tete">
+    <a class="pr-esp-fleche" href="?mois={{ dispo_precedent|date:'Y-m' }}{% if evenement_choisi %}&amp;evenement={{ evenement_choisi.pk }}{% endif %}#disponibilites" aria-label="Mois précédent">←</a>
+    <h2 id="pr-dispo-titre" class="pr-esp-h2">{{ dispo_mois_nom|capfirst }}</h2>
+    <a class="pr-esp-fleche" href="?mois={{ dispo_suivant|date:'Y-m' }}{% if evenement_choisi %}&amp;evenement={{ evenement_choisi.pk }}{% endif %}#disponibilites" aria-label="Mois suivant">→</a>
+  </div>
+  <table class="pr-esp-cal pr-esp-cal-dispo">
+    <caption class="sr-only">Jours libres et jours pris en {{ dispo_mois_nom }}. Choisissez un jour pour voir ses créneaux.</caption>
+    <thead><tr>{% for j in dispo_jours_noms %}<th scope="col">{{ j }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for semaine in dispo_grille %}<tr>{% for j in semaine %}
+      <td class="{% if not j.dans_mois %}est-hors{% endif %}">{% if j.dans_mois %}
+        <button type="button" class="pr-esp-jour est-{{ j.statut }}{% if j.passe %} est-passe{% endif %}{% if j.aujourdhui %} est-aujourdhui{% endif %}" data-jour="{{ j.date|date:'Y-m-d' }}" data-cal="non"
+                aria-pressed="{% if j.date|date:'Y-m-d' == dispo_jour %}true{% else %}false{% endif %}"
+                aria-label="{{ j.date|date:'l j F' }} : {% if j.statut == 'libre' %}libre{% elif j.statut == 'partiel' %}{{ j.nb_libres }} créneau{{ j.nb_libres|pluralize:'x' }} libre{{ j.nb_libres|pluralize }}{% else %}pris{% endif %}">{{ j.date.day }}</button>
+      {% else %}<span class="pr-esp-jour est-hors" aria-hidden="true">{{ j.date.day }}</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+    </tbody>
+  </table>
+  <ul class="pr-esp-legende pr-esp-legende-liste" aria-label="Légende">
+    <li><span class="pr-esp-pastille est-libre" aria-hidden="true"></span> Libre</li>
+    <li><span class="pr-esp-pastille est-partiel" aria-hidden="true"></span> En partie libre</li>
+    <li><span class="pr-esp-pastille est-pris" aria-hidden="true"></span> Pris</li>
+  </ul>
+  <div class="pr-esp-jour-choisi" aria-live="polite">
+    <p class="pr-esp-jour-titre" data-pr-jour-titre>{{ dispo_jour_titre|capfirst }}</p>
+    <ul class="pr-esp-pastilles" role="list">{% for c in dispo_jour_creneaux %}
+      <li class="pr-esp-creneau {% if c.libre %}est-libre{% else %}est-pris{% endif %}" data-creneau="{{ c.code }}"><span class="pr-esp-creneau-point" aria-hidden="true"></span>{{ c.libelle }} <span class="pr-esp-creneau-etat">{% if c.libre %}libre{% else %}pris{% endif %}</span></li>{% endfor %}
+    </ul>
+  </div>
+  {{ dispo_details|json_script:"pr-dispo-donnees" }}
+</section>

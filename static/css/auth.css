@@ -61,6 +61,11 @@ fieldset.step legend{font-family:var(--font-display);font-size:28px;font-weight:
 @media (max-width:480px){.two{grid-template-columns:1fr}}
 .meter{height:4px;border-radius:4px;background:var(--color-border);overflow:hidden;margin-top:-8px}
 .meter i{display:block;height:100%;width:0;border-radius:4px;transition:width .4s var(--ease-out),background .3s}
+/* force du mot de passe, de faible à fort (DESIGN.md : aucun vert) ; niveau posé par register.html */
+.meter i[data-niveau="0"],.meter i[data-niveau="1"]{background:var(--err)}
+.meter i[data-niveau="2"]{background:var(--warn)}
+.meter i[data-niveau="3"]{background:var(--bronze)}
+.meter i[data-niveau="4"]{background:var(--gold)}
 .auth-card .stepper{margin-bottom:24px}
 .auth-card .actions{justify-content:space-between}
 
@@ -78,3 +83,11 @@ fieldset.step legend{font-family:var(--font-display);font-size:28px;font-weight:
 /* inscription d'un prestataire : cases des services (étape « Mon entreprise ») */
 .afield .label{font-size:13px;font-weight:600;color:var(--color-primary-dark)}
 .services-choix{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 16px}
+
+/* Tâche 17 : saisie du code à 6 chiffres, « Renvoyer le code », lien magique */
+.code-saisie{font-family:var(--font-body);font-size:26px;font-weight:600;letter-spacing:.5em;text-align:center;font-variant-numeric:tabular-nums}
+.code-renvoi{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.code-renvoi-aide{margin:0;font-size:13.5px;text-align:center}
+.code-renvoi button[disabled]{cursor:not-allowed;opacity:.6}
+.auth-card .btn.full + .muted,.auth-card form + .muted{margin:8px 0 0;font-size:13.5px;text-align:center}
+.auth-card form + form{margin-top:14px}

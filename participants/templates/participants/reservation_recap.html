@@ -14,7 +14,7 @@
     </table>
     {% if complet %}<div class="msg warning">Il ne reste pas assez de places : votre réservation sera placée sur la liste d'attente.</div>{% endif %}
     <p class="small muted">Démonstration : aucun paiement n'est demandé. Le montant est enregistré avec la réservation.</p>
-    <form method="post" class="actions">{% csrf_token %}
+    <form method="post" class="actions" id="resa-confirm-form" data-evenement="{{ evenement.pk }}">{% csrf_token %}
       {% if type_billet %}<input type="hidden" name="type_billet" value="{{ type_billet.pk }}">{% endif %}
       <input type="hidden" name="quantite" value="{{ quantite }}"><input type="hidden" name="etape" value="confirmer">
       <button class="btn primary" type="submit">Confirmer la réservation</button>
@@ -22,4 +22,23 @@
     </form>
   </div>
 </section>
+{% endblock %}
+{% block extra_js %}
+<script>
+(() => {
+  // Au clic sur « Confirmer » : mémorise (pour cet onglet) qu'une confirmation vient d'être demandée, et empêche le double clic.
+  // Le billet n'animera que si la réservation est réellement créée (voir billet.html).
+  const form = document.getElementById("resa-confirm-form"); if (!form) return;
+  const btn = form.querySelector('button[type="submit"]'); let envoye = false;
+  const libere = () => { envoye = false; if (btn) btn.disabled = false; };
+  form.addEventListener("submit", e => {
+    if (envoye) { e.preventDefault(); return; }
+    envoye = true;
+    try { sessionStorage.setItem("ez-resa-confirm", JSON.stringify({ e: form.dataset.evenement, t: Date.now() })); } catch (_) {}
+    setTimeout(() => { if (btn) btn.disabled = true; }, 0);
+    setTimeout(libere, 8000);                       // jamais bloqué définitivement (réseau lent, erreur serveur)
+  });
+  addEventListener("pageshow", libere);              // retour arrière (cache du navigateur)
+})();
+</script>
 {% endblock %}

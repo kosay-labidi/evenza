@@ -237,3 +237,20 @@ def peut_traiter_reservation(user, reservation, statut=None):
     S = Reservation.Statut
     return statut in (S.CONFIRMEE, S.ANNULEE) and reservation.statut == S.DEMANDEE
 
+
+# ================================================================== clés d'accès (Face ID, WebAuthn, Tâche 16)
+def peut_revoquer_cles(acteur, cible):
+    """Révoquer tous les appareils d'un compte depuis la gestion des utilisateurs : même règle que la gestion
+    du compte (``peut_gerer_compte``)."""
+    return peut_gerer_compte(acteur, cible)
+
+
+def incitation_cle_acces(user):
+    """Bandeau (non bloquant) invitant à activer Face ID : administrateur sans clé."""
+    return est_administrateur(user) and not user.cles_acces.exists()
+
+
+# ================================================================== carte de membre (Tâche 19)
+def peut_verifier_carte(user):
+    """Scanner le QR code d'une carte de membre : administrateur ou organisateur (accueil des événements)."""
+    return peut_organiser(user)

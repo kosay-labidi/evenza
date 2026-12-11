@@ -22,39 +22,64 @@ body.cx{margin:0;background:var(--cream);color:var(--ink);font:400 15px/1.5 Manr
 .cx-brand img{height:38px;width:auto}
 .cx-back{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px;transition:color .3s}
 .cx-back:hover{color:var(--bronze)}
-.cx-mid{margin:auto 0;padding:40px 0;max-width:400px}
-.cx-kick{display:flex;align-items:center;gap:12px;font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--bronze);margin-bottom:18px!important}
+.cx-mid{margin:auto 0;padding:24px 0;max-width:480px}
+.cx-kick{display:flex;align-items:center;gap:12px;font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--bronze);margin-bottom:24px!important}
 .cx-kick::before{content:"";width:34px;height:1px;background:var(--gold)}
-.cx h1{font:400 clamp(40px,4.4vw,66px)/.98 "Bodoni Moda",serif;text-transform:uppercase;letter-spacing:-.01em;color:var(--ink)}
+.cx h1{font:400 clamp(44px,5.2vw,72px)/.98 "Bodoni Moda",serif;text-transform:uppercase;letter-spacing:-.01em;color:var(--ink)}
 .cx h1 .cx-it{text-transform:none;display:block;font-size:1.08em}
-.cx-lead{color:var(--mute);margin:18px 0 34px!important;max-width:34ch}
+.cx-lead{color:var(--mute);margin:20px 0 28px!important;max-width:34ch}
 .cx-msg{margin:-14px 0 22px!important;padding:10px 14px;border-left:2px solid var(--gold);background:rgba(229,213,195,.45);font-size:13.5px}
 
 /* champs : label en petites majuscules, ligne fine, ligne dorée qui se dessine au focus */
-.cx-fld{position:relative;margin-bottom:20px!important}
-.cx-fld label{display:block;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-bottom:6px!important}
+/* Tâche 19 A : libellé à 8 px de son champ, 24 px entre deux champs ; même trait pour les deux champs (sable au repos,
+   or de 2 px au focus) ; « AFFICHER » centré sur la ligne du champ, cible de 44 px */
+.cx-fld{position:relative;margin-bottom:24px!important}
+.cx-fld label{display:block;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-bottom:8px!important}
 .cx-in{position:relative}
-.cx-in input{width:100%;font:16px Manrope,system-ui,sans-serif;color:inherit;background:transparent;border:0;border-bottom:1px solid rgba(56,48,44,.22);border-radius:0;padding:9px 2px;outline:none}
-.cx-in input[type=password],.cx-in input[data-pw]{padding-right:84px}
-.cx-in i{position:absolute;left:0;bottom:0;height:1.5px;width:100%;background:var(--bronze);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--e);pointer-events:none}
+.cx .cx-in input{width:100%;min-height:44px;font:16px Manrope,system-ui,sans-serif;color:inherit;background:transparent;border:0;border-bottom:1px solid var(--sand);border-radius:0;padding:9px 2px;outline:none;box-shadow:none}
+.cx .cx-in input:-webkit-autofill{-webkit-box-shadow:0 0 0 40px var(--cream) inset;-webkit-text-fill-color:var(--ink)}   /* pas de fond de remplissage automatique */
+.cx-in input::placeholder{color:var(--mute);opacity:.6}
+.cx-in input[type=password],.cx-in input[data-pw]{padding-right:96px}
+.cx-in i{position:absolute;left:0;bottom:0;height:2px;width:100%;background:var(--gold);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--e);pointer-events:none}
 .cx-in input:focus~i{transform:scaleX(1)}
-.cx-eye{position:absolute;right:0;bottom:6px;padding:4px 6px;font-size:12px!important;font-weight:600!important;letter-spacing:.08em;text-transform:uppercase;color:var(--bronze)!important}
+.cx-eye{position:absolute;right:0;top:50%;translate:0 -50%;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 8px!important;font-size:12px!important;font-weight:600!important;letter-spacing:.08em;text-transform:uppercase;color:var(--bronze)!important}
 .cx-eye:hover{color:var(--ink)!important}
 .cx-in input::-ms-reveal,.cx-in input::-ms-clear{display:none}   /* pas de second « œil » ajouté par Edge */
 .cx-fld.has-error input{border-bottom-color:#9e3b3b}
 .cx-ferr{display:block;margin-top:6px;font-size:12.5px;color:#9e3b3b}
-.cx-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;margin:-6px 0 24px!important}
+.cx-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;margin:-4px 0 24px!important}
 .cx-row label{display:flex;align-items:center;gap:8px;color:var(--mute);cursor:pointer}
 .cx-row input{accent-color:var(--bronze);width:15px;height:15px}
 .cx-row a{color:var(--bronze)}
 .cx-row a:hover{text-decoration:underline}
 .cx-go{width:100%;height:54px;border-radius:40px;background:var(--ink)!important;color:var(--cream)!important;font-weight:600!important;font-size:13px!important;letter-spacing:.12em;text-transform:uppercase;transition:background .3s;display:flex;align-items:center;justify-content:center;gap:10px}
 .cx-go[disabled]{cursor:progress}
-.cx-go svg{width:17px;height:17px}
+.cx-go:focus-visible{outline:2px solid var(--bronze);outline-offset:3px}
 .cx-eye:focus-visible,.cx a:focus-visible,.cx-row input:focus-visible{outline:2px solid var(--bronze);outline-offset:3px}
 .cx-in input:focus{outline:none}   /* champs : la ligne dorée (1,5 px) qui se dessine sert d'indicateur de focus */
 .cx-err{min-height:20px;font-size:13px;color:#9e3b3b;margin-top:12px!important}
-.cx-new{margin-top:22px!important;font-size:14px;color:var(--mute)}
+/* Tâche 19 A : séparateur « ou » (trait sable de chaque côté) et autres façons de se connecter.
+   La page n'utilise pas style.css : uniquement les variables de ce fichier. Sélecteurs préfixés par .cx pour passer
+   devant la remise à zéro « .cx button » (fond, bord et police). */
+.cx-err:empty{min-height:0;margin-top:0!important}
+.cx-ou{display:flex;align-items:center;gap:14px;margin:20px 0!important;font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
+.cx-ou::before,.cx-ou::after{content:"";flex:1;height:1px;background:var(--sand)}
+.cx-autres{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cx-cle{display:contents}
+.cx-cle[hidden]{display:none}
+.cx-autres:has(>.cx-cle[hidden]) .cx-alt-lien{grid-column:1/-1}   /* pas de WebAuthn : le lien prend toute la largeur */
+.cx .cx-alt,.cx .bouton-google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;padding:8px 14px;border:1px solid var(--gold);border-radius:999px;background:transparent;color:var(--ink);font:600 12px/1 Manrope,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;cursor:pointer;transition:background .3s,border-color .3s}
+.cx .cx-alt svg{flex:none;width:20px;height:20px}
+/* aucune coupure avec points de suspension : le texte reste entier (libellés courts : « Face ID », « Lien par e-mail ») */
+.cx .cx-alt span,.cx .bouton-google span{overflow:visible;text-overflow:clip;white-space:nowrap}
+.cx .cx-alt:hover,.cx .bouton-google:hover{background:var(--sand);border-color:var(--bronze)}
+.cx .cx-alt:focus-visible,.cx .bouton-google:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.cx .cx-alt[disabled]{cursor:progress;opacity:.7}
+.cx .bouton-google-form{grid-column:1/-1;margin:0}
+.cx-cle-msg{grid-column:1/-1;padding:10px 14px;border-left:2px solid var(--bronze);background:color-mix(in srgb,var(--sand) 45%,transparent);font-size:13.5px;color:var(--ink)}
+.cx-cle-msg[hidden]{display:none}
+@media(max-width:479px){.cx-autres{grid-template-columns:1fr}.cx-autres .cx-alt-lien{grid-column:auto}}
+.cx-new{margin-top:24px!important;font-size:14px;color:var(--mute)}
 .cx-new a{color:var(--ink);font-weight:600;border-bottom:1px solid var(--gold);padding-bottom:1px;transition:color .3s}
 .cx-new a:hover{color:var(--bronze)}
 .cx-foot{font-size:12px;color:var(--mute);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -80,6 +105,12 @@ body.cx{margin:0;background:var(--cream);color:var(--ink);font:400 15px/1.5 Manr
 .cx-init[hidden],.cx-ph img[hidden]{display:none}
 .cx-ph img{animation:cx-charge .6s ease}
 @keyframes cx-charge{from{opacity:0}}
+/* Tâche 19 A : au repos (aucune photo chargée), voile sépia au lieu d'un carré noir, et une phrase d'attente en crème
+   qui s'efface dès la 1re lettre du mot de passe (.cx-saisie, posée par connexion.js) */
+.cx-ph[data-mode=vide]{background:radial-gradient(circle at 50% 42%,var(--bronze),color-mix(in srgb,var(--bronze) 45%,var(--ink)) 78%)}
+/* phrase centrée verticalement et horizontalement dans la photo (carré .cx-ph), quel que soit le nombre de lignes */
+.cx-attente{position:absolute;top:0;left:0;width:100%;height:100%;z-index:1;display:flex;align-items:center;justify-content:center;margin:0;padding:24px;text-align:center;text-wrap:balance;font:italic 400 clamp(20px,1.9vw,28px)/1.25 "Bodoni Moda",serif;color:var(--cream);opacity:.6;transition:opacity .5s ease}
+.cx-saisie .cx-attente,.cx-done .cx-attente,.cx-erreur .cx-attente{opacity:0}
 .cx-ph::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.16),transparent 55%);transition:background .6s}
 .cx-cap{position:absolute;left:22px;right:22px;bottom:22px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
 .cx-nm{font:700 36px/1 Caveat,cursive;color:var(--ink);clip-path:inset(0 100% 0 0);transition:clip-path 1.3s var(--e) .4s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -98,17 +129,24 @@ body.cx{margin:0;background:var(--cream);color:var(--ink);font:400 15px/1.5 Manr
 .cx-erreur .cx-pol{animation:cx-tremble .55s cubic-bezier(.36,.07,.19,.97) .3s both}
 @keyframes cx-tremble{10%,90%{translate:-1px 0}20%,80%{translate:3px 0}30%,50%,70%{translate:-6px 0}40%,60%{translate:6px 0}100%{translate:0 0}}
 
+/* Tâche 19 A, mobile : Polaroid en petit au-dessus (220 px), masqué sous 600 px ; formulaire pleine largeur, marges 20 px */
 @media(max-width:899px){
   .cx-page{grid-template-columns:1fr}
-  .cx-right{order:-1;min-height:430px}
-  .cx-stage{left:50%;top:215px;translate:-50% -50%;width:min(260px,66vw)}
-  .cx-stack::before{inset:14px 14px 70px}
-  .cx-pol{padding:14px 14px 70px}
-  .cx-nm{font-size:28px}
-  .cx-cap{left:16px;right:16px;bottom:16px}
+  .cx-right{order:-1;min-height:220px}
+  .cx-right::before{inset:12px}
+  .cx-stage{left:50%;top:110px;translate:-50% -50%;width:136px}
+  .cx-stack::before{inset:8px 8px 34px}
+  .cx-pol{padding:8px 8px 34px}
+  .cx-tape{width:60px;height:16px;top:-8px}
+  .cx-nm{font-size:18px}.cx-dt{font-size:12px}
+  .cx-cap{left:8px;right:8px;bottom:8px}
+  .cx-attente{font-size:13px;padding:8px}
   .cx-quote{display:none}
-  .cx-s1{translate:24px 10px}.cx-s2{translate:-26px 14px}
-  .cx-mid{padding-top:20px}
-  .cx-left{padding-top:26px}
+  .cx-s1{translate:14px 6px}.cx-s2{translate:-16px 8px}
+  .cx-left{padding:20px}
+  .cx-mid{max-width:none;padding:16px 0 24px}
+}
+@media(max-width:599px){
+  .cx-right,.cx-stage{display:none}
 }
 @media(prefers-reduced-motion:reduce){.cx *,.cx *::before,.cx *::after{animation:none!important;transition:none!important}}

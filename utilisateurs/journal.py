@@ -37,14 +37,23 @@ def journaliser(acteur, cible, action, **details):
 
 def champs_modifies(form):
     """Noms des champs modifiés d'un formulaire de compte (jamais leurs valeurs)."""
-    return [c for c in form.changed_data if c in LIBELLES_CHAMPS and c != "role"]
+    return [c for c in form.changed_data if c in LIBELLES_CHAMPS and c != "role"]   # « retirer_photo » : à part
 
 
 # ---------------------------------------------------------------- présentation
 ICONES = {A.CREATION: "plus", A.INVITATION: "document", A.INVITATION_RENVOYEE: "document",
           A.MODIFICATION: "modifier", A.CHANGEMENT_ROLE: "profil", A.DESACTIVATION: "fermer",
           A.REACTIVATION: "coche", A.SUPPRESSION: "supprimer", A.LIEN_REINITIALISATION: "bouclier",
-          A.MOT_DE_PASSE_MODIFIE: "bouclier", A.CONNEXION_BLOQUEE: "alerte", A.ANONYMISATION: "supprimer"}
+          A.MOT_DE_PASSE_MODIFIE: "bouclier", A.CONNEXION_BLOQUEE: "alerte", A.ANONYMISATION: "supprimer",
+          # Tâche 16 : clés d'accès (Face ID, WebAuthn)
+          A.CLE_AJOUTEE: "empreinte", A.CLE_RETIREE: "fermer", A.CLES_REVOQUEES: "bouclier",
+          A.CONNEXION_CLE: "empreinte",
+          # Tâche 17 : fonctionnalités de compte
+          A.DOUBLE_AUTH_ACTIVEE: "bouclier", A.DOUBLE_AUTH_DESACTIVEE: "fermer", A.CODE_ECHOUE: "alerte",
+          A.SESSION_FERMEE: "deconnexion", A.SESSIONS_FERMEES: "deconnexion", A.CONNEXION_LIEN: "enveloppe",
+          A.EXPORT_DONNEES: "document", A.GOOGLE_ASSOCIE: "coche", A.GOOGLE_DISSOCIE: "fermer",
+          A.CONNEXION_GOOGLE: "profil",
+          A.CARTE_VERIFIEE: "coche"}                                          # Tâche 19
 
 
 def _role(valeur):
@@ -61,9 +70,31 @@ def phrase(entree):
         return f"Rôle changé : {_role(d.get('ancien', '?'))} → {_role(d.get('nouveau', '?'))}"
     if action == A.MODIFICATION:
         champs = [LIBELLES_CHAMPS.get(c, c) for c in d.get("champs", [])]
+        if d.get("photo") == "retirée":                                              # Tâche 21
+            champs.append("photo retirée")
         return f"Compte modifié : {', '.join(champs)}" if champs else "Compte modifié"
     if action == A.DESACTIVATION and d.get("motif"):
         return f"Compte désactivé ({d['motif']})"
+    if action in (A.CLE_AJOUTEE, A.CLE_RETIREE, A.CONNEXION_CLE):                  # Tâche 16 : nom de l'appareil
+        debut = {A.CLE_AJOUTEE: "Face ID activé", A.CLE_RETIREE: "Appareil retiré",
+                 A.CONNEXION_CLE: "Connexion avec Face ID"}[action]
+        return f"{debut} : {d['appareil']}" if d.get("appareil") else debut
+    if action == A.CLES_REVOQUEES:
+        n = d.get("nombre")
+        return f"Appareils révoqués ({n})" if n else "Appareils révoqués"
+    if action == A.CARTE_VERIFIEE:                                                 # Tâche 19
+        return ("Carte de membre vérifiée : compte actif" if d.get("resultat") == "valide"
+                else "Carte de membre vérifiée : carte non valide")
+    if action == A.SESSION_FERMEE:                                                 # Tâche 17
+        return f"Session fermée : {d['appareil']}" if d.get("appareil") else "Session fermée"
+    if action == A.SESSIONS_FERMEES:
+        n = d.get("nombre")
+        debut = ("Autres sessions fermées après le changement de mot de passe" if d.get("origine") == "mot_de_passe"
+                 else "Autres sessions fermées")
+        return f"{debut} ({n})" if n else debut
+    if action == A.CODE_ECHOUE:
+        return ("Code d'activation incorrect" if d.get("objet") == "activation"
+                else "Code de connexion incorrect")
     if action == A.MOT_DE_PASSE_MODIFIE and d.get("origine") == "activation":
         return "Compte activé : mot de passe choisi"
     if action == A.MOT_DE_PASSE_MODIFIE and d.get("origine") == "oubli":
@@ -73,7 +104,13 @@ def phrase(entree):
             A.SUPPRESSION: "Compte supprimé", A.LIEN_REINITIALISATION: "Lien de réinitialisation envoyé",
             A.MOT_DE_PASSE_MODIFIE: "Mot de passe modifié",
             A.CONNEXION_BLOQUEE: "Connexion bloquée après plusieurs échecs",
-            A.ANONYMISATION: "Compte supprimé par son titulaire (données anonymisées)"}.get(action, entree.get_action_display())
+            A.ANONYMISATION: "Compte supprimé par son titulaire (données anonymisées)",
+            # Tâche 17
+            A.DOUBLE_AUTH_ACTIVEE: "Double authentification activée",
+            A.DOUBLE_AUTH_DESACTIVEE: "Double authentification désactivée",
+            A.CONNEXION_LIEN: "Connexion par lien e-mail", A.EXPORT_DONNEES: "Données du compte téléchargées",
+            A.GOOGLE_ASSOCIE: "Compte Google associé", A.GOOGLE_DISSOCIE: "Compte Google dissocié",
+            A.CONNEXION_GOOGLE: "Connexion avec Google"}.get(action, entree.get_action_display())
 
 
 def auteur(entree):

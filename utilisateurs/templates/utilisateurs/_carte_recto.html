@@ -1,0 +1,20 @@
+{% comment %}Tâche 19 : recto de la carte de membre (fond encre). Uniquement des <span> : la carte est un <button>,
+   qui n'accepte que du contenu « phrasé ». Contexte : « carte » (utilisateurs.carte_membre.contexte).{% endcomment %}
+<span class="cm-face cm-recto">
+  <span class="cm-cadre" aria-hidden="true"></span>
+  <span class="cm-filigrane" aria-hidden="true">É</span>
+  <span class="cm-haut">
+    <span class="cm-marque"><span class="cm-mono" aria-hidden="true">É</span>ÉVENZA</span>
+    <span class="cm-titre">Carte de membre</span>
+  </span>
+  <span class="cm-bas">
+    <span class="cm-photo">{% if carte.compte.photo %}<img src="{{ carte.compte.photo.url }}" alt="" width="84" height="84">{% else %}<span class="cm-initiales">{{ carte.compte.initiales }}</span>{% endif %}</span>
+    <span class="cm-identite">
+      <span class="cm-nom">{% if carte.prenom or carte.nom_famille %}{{ carte.prenom }}{% if carte.nom_famille %} <em>{{ carte.nom_famille }}</em>{% endif %}{% else %}{{ carte.compte.username }}{% endif %}</span>
+      <span class="cm-meta"><span class="u-role u-role-{{ carte.compte.role|lower }}">{{ carte.compte.get_role_display }}</span>
+        <span class="cm-depuis">Membre depuis {{ carte.compte.date_joined|date:"M Y" }}</span></span>
+    </span>
+    <span class="cm-numero">N° {{ carte.numero }}</span>
+  </span>
+  <span class="cm-reflet" aria-hidden="true"></span>
+</span>

@@ -17,18 +17,22 @@
 </form>
 {% endblock %}
 {% block list %}
+{% include "participants/_avis_style.html" %}
 {% if object_list %}
-<div class="table-wrap"><table class="table"><thead><tr><th>Événement</th><th>Participant</th><th>Note</th><th>Commentaire</th><th>Date</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
-{% for a in object_list %}<tr>
-  <td><a href="{{ a.inscription.evenement.get_absolute_url }}">{{ a.inscription.evenement.titre }}</a></td>
-  <td><a href="{% url 'participants:inscription_detail' a.inscription_id %}">{{ a.inscription.participant }}</a></td>
-  <td><b>{{ a.note }}/5</b></td>
-  <td>{{ a.commentaire|default:"—"|truncatechars:120 }}</td>
-  <td>{{ a.date|date:"d/m/Y" }}</td>
-  <td>{% url 'participants:avis_detail' a.pk as u_voir %}{% url 'participants:avis_supprimer' a.pk as u_sup %}{% include "partials/crud_actions.html" with voir=u_voir supprimer=u_sup %}</td>
-</tr>{% endfor %}
-</tbody></table></div>
+<div class="avr-grid avr-list">
+{% for a in object_list %}{% with p=a.inscription.participant %}
+  <article class="avr-card">
+    <div class="avr-evt"><a href="{{ a.inscription.evenement.get_absolute_url }}">{{ a.inscription.evenement.titre }}</a></div>
+    <div class="avr-top"><div class="avr-note">{% include "participants/_avis_etoiles.html" with note=a.note %}<b>{{ a.note }}<small>/5</small></b></div>
+      <div class="avr-act">{% url 'participants:avis_detail' a.pk as u_voir %}{% url 'participants:avis_supprimer' a.pk as u_sup %}{% include "partials/crud_actions.html" with voir=u_voir supprimer=u_sup %}</div></div>
+    {% if a.commentaire %}<p class="avr-txt">{{ a.commentaire|truncatechars:280 }}</p>{% else %}<p class="avr-txt vide">Aucun commentaire.</p>{% endif %}
+    <div class="avr-who"><span class="avr-av" aria-hidden="true">{{ p.first_name|default:p.username|slice:":1"|upper }}</span>
+      <div><b><a href="{% url 'participants:inscription_detail' a.inscription_id %}">{{ p }}</a></b><span>{{ a.date|date:"d F Y" }}</span></div></div>
+  </article>
+{% endwith %}{% endfor %}
+</div>
 {% else %}
-  {% include "partials/empty_state.html" with icone="prestataires" titre="Aucun avis" texte="Les avis apparaîtront ici après vos événements." %}
+<div class="avr-empty">{% include "participants/_avis_etoiles.html" with note=0 %}<h3>{% if q or evenement_filtre or note_filtre %}Aucun avis ne correspond{% else %}Aucun avis pour le moment{% endif %}</h3><p>{% if q or evenement_filtre or note_filtre %}Modifiez ou effacez les filtres pour voir les autres avis.{% else %}Les notes et commentaires de vos participants apparaîtront ici après vos événements.{% endif %}</p></div>
 {% endif %}
+{% include "participants/_avis_js.html" %}
 {% endblock %}

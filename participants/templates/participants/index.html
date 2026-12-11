@@ -1,4 +1,4 @@
-{% extends "list_base.html" %}{% block title %}Participants{% endblock %}
+{% extends "list_base.html" %}{% load participants_badges %}{% block title %}Participants{% endblock %}
 {% block heading %}Participants{% endblock %}
 {% block intro %}Inscrits, listes d'attente et contrôle d'entrée de vos événements.{% endblock %}
 {% block kpis %}
@@ -15,7 +15,7 @@
 {% for e in evenements %}<tr>
   <td><a href="{{ e.get_absolute_url }}">{{ e.titre }}</a></td>
   <td>{{ e.date_debut|date:"d/m/Y H:i" }}</td>
-  <td>{{ e.nb_confirmes|default:0 }} / {{ e.capacite }}</td>
+  <td>{% if e|evenement_termine %}—{% else %}{{ e.nb_confirmes|default:0 }} / {{ e.capacite }}{% endif %}</td>
   <td>{{ e.nb_attente }}</td>
   <td>{{ e.nb_presents }}</td>
   <td><span class="badge {{ e.statut|lower }}">{{ e.get_statut_display }}</span></td>

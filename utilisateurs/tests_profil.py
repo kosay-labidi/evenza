@@ -10,6 +10,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from .models import JournalAction, Utilisateur
 from .validateurs import MajusculeEtChiffreValidator
@@ -55,7 +56,8 @@ class PageTests(Base):
             self.client.force_login(compte)
             r = self.client.get(URL)
             self.assertEqual(r.status_code, 200, role)
-            self.assertContains(r, f'class="u-role u-role-{role.lower()}">{compte.get_role_display()}</span>')
+            # libellé échappé, au cas où il contiendrait une apostrophe
+            self.assertContains(r, f'class="u-role u-role-{role.lower()}">{escape(compte.get_role_display())}</span>')
             self.assertContains(r, f"@{compte.username} · Membre depuis ")
             self.assertContains(r, mois)
             self.assertContains(r, '<h1 class="pf-nom">Nour Ben</h1>', html=False)

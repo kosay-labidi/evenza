@@ -1,0 +1,57 @@
+<script>
+(function () {
+  var calme = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /* --- saisie de la note (n°25) --- */
+  var box = document.querySelector(".av-stars");
+  if (box) {
+    var LIB = ["", "Décevant", "Moyen", "Correct", "Très bien", "Excellent"];
+    var ins = [].slice.call(box.querySelectorAll(".av-in")), stars = [].slice.call(box.querySelectorAll(".av-star"));
+    var out = document.querySelector(".av-out");
+    function val() { var c = ins.filter(function (i) { return i.checked; })[0]; return c ? +c.value : 0; }
+    function peindre(n) { stars.forEach(function (s, k) { s.classList.toggle("lit", k < n); }); }
+    function survol(n) { stars.forEach(function (s, k) { s.classList.toggle("hov", n > 0 && k < n); }); }
+    function texte() {
+      var n = val();
+      out.innerHTML = n ? '<b>' + n + '/5</b><span class="av-txt">' + LIB[n] + '</span>' : '<span class="av-txt">Touchez ou survolez les étoiles pour noter.</span>';
+    }
+    stars.forEach(function (s, k) {
+      s.addEventListener("mouseenter", function () { survol(k + 1); });
+      s.addEventListener("mouseleave", function () { survol(0); });
+    });
+    box.addEventListener("mouseleave", function () { survol(0); });
+    ins.forEach(function (i, k) {
+      i.addEventListener("change", function () {
+        peindre(val()); texte();
+        var s = stars[k]; s.classList.remove("glow");
+        if (!calme) { void s.offsetWidth; s.classList.add("glow"); }
+      });
+    });
+    peindre(val()); texte();
+  }
+  /* --- révélation des avis (n°26) : l'apparition se déclenche quand la carte entre dans l'écran --- */
+  var cartes = [].slice.call(document.querySelectorAll(".avr-card"));
+  var liste = document.querySelector(".avr-list");
+  if (liste && cartes.length) {
+    if (calme) return;       // tout reste visible, sans animation
+    liste.classList.add("avr-js");
+    var vague = 0, attente = cartes.slice(), prevu = false;
+    // Une carte est révélée dès que son haut entre dans l'écran (ou si elle a été dépassée par un défilement rapide).
+    // Les cartes d'une même « vague » apparaissent en cascade, du haut vers le bas.
+    function verifier() {
+      prevu = false;
+      var limite = window.innerHeight * 0.94, k = 0;
+      attente = attente.filter(function (c) {
+        if (c.getBoundingClientRect().top >= limite) return true;
+        c.style.setProperty("--d", Math.min(k++, 5) * 90 + "ms");
+        c.classList.add("is-in");
+        return false;
+      });
+      if (!attente.length) { window.removeEventListener("scroll", planifier); window.removeEventListener("resize", planifier); }
+    }
+    function planifier() { if (!prevu) { prevu = true; requestAnimationFrame(verifier); } }
+    window.addEventListener("scroll", planifier, {passive: true});
+    window.addEventListener("resize", planifier);
+    requestAnimationFrame(verifier);
+  }
+})();
+</script>

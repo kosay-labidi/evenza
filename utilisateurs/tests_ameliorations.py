@@ -373,11 +373,15 @@ class ApercuRoleTests(Base):
         self.assertFalse(cat["ORGANISATEUR"]["gestion_comptes"])
 
     def test_formulaires_contiennent_l_apercu(self):
-        for url in (reverse("utilisateurs:utilisateur_creer"), modifier_url(self.part)):
-            r = self.client.get(url)
-            self.assertContains(r, 'id="catalogue-roles"')
-            self.assertContains(r, "data-role-apercu")
-            self.assertContains(r, "utilisateurs/js/utilisateurs.js")
+        r = self.client.get(modifier_url(self.part))
+        self.assertContains(r, 'id="catalogue-roles"')
+        self.assertContains(r, "data-role-apercu")
+        self.assertContains(r, "utilisateurs/js/utilisateurs.js")
+        # Tâche 21 : la création a sa propre page ; l'aperçu « Accès de ce rôle » lit le même catalogue
+        r = self.client.get(reverse("utilisateurs:utilisateur_creer"))
+        self.assertContains(r, 'id="catalogue-roles"')
+        self.assertContains(r, "data-nu-modules")
+        self.assertContains(r, "utilisateurs/js/nouvel_utilisateur.js")
 
 
 # =============================================================== Amélioration 6 : confirmation du rôle
