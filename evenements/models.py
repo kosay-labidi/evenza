@@ -1,6 +1,7 @@
+from decimal import Decimal
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.templatetags.static import static
 from django.urls import reverse
@@ -87,6 +88,26 @@ class Evenement(models.Model):
     affiche = models.ImageField(upload_to="evenements/", blank=True)
     date_creation = models.DateTimeField(auto_now_add=True)
 
+    # ---- accès, ventes, tarifs (formulaire « Nouvel événement », parties IV à VII) ----
+    class Acces(models.TextChoices):
+        OUVERT = "ouvert", "Ouverte à tous"
+        INVITATION = "invitation", "Sur invitation"
+
+    acces = models.CharField("réservation", max_length=12, choices=Acces.choices, default=Acces.OUVERT,
+                             help_text="Sur invitation : chaque demande attend l'accord de l'organisateur.")
+    age_min = models.PositiveSmallIntegerField("âge minimum", null=True, blank=True,
+                                               choices=[(16, "16 ans"), (18, "18 ans"), (21, "21 ans")],
+                                               help_text="Information affichée au public (aucune vérification d'âge).")
+    ventes_debut = models.DateTimeField("ouverture des ventes", null=True, blank=True,
+                                        help_text="Vide : on peut réserver dès la publication.")
+    groupe_max = models.PositiveSmallIntegerField("places max. par réservation", default=10,
+                                                  validators=[MinValueValidator(1), MaxValueValidator(10)])
+    prix_early = models.DecimalField("prix early-bird", max_digits=8, decimal_places=2, null=True, blank=True,
+                                     validators=[MinValueValidator(0)])
+    early_jusqu_au = models.DateField("early-bird jusqu'au (inclus)", null=True, blank=True)
+    couleur = models.CharField("couleur d'accent", max_length=7, default="#B8996F",
+                               validators=[RegexValidator(r"^#[0-9A-Fa-f]{6}$", "Couleur au format #RRGGBB.")])
+
     objects = EvenementQuerySet.as_manager()
 
     class Meta:
@@ -130,8 +151,35 @@ class Evenement(models.Model):
     def taux_remplissage(self):
         return round(self.nb_inscrits * 100 / self.capacite) if self.capacite else 0
 
+    # ---- tarifs et ouverture des ventes ----
+    @property
+    def ventes_ouvertes(self):
+        return self.ventes_debut is None or self.ventes_debut <= timezone.now()
+
+    @property
+    def early_actif(self):
+        """Tarif early-bird en cours : prix réduit jusqu'à la date incluse (heure locale)."""
+        return (self.prix_early is not None and self.early_jusqu_au is not None
+                and timezone.localdate() <= self.early_jusqu_au)
+
+    def prix_unitaire(self, type_billet=None):
+        """Prix d'une place au moment présent : le type de billet s'il y en a un, sinon le prix de base,
+        remplacé par le prix early-bird tant qu'il est en cours (le tarif réduit s'applique au prix de base)."""
+        if type_billet is not None:
+            return type_billet.prix
+        return self.prix_early if self.early_actif else self.prix
+
     # ---- règles de gestion ----
     def clean(self):
+        if self.ventes_debut and self.date_debut and self.ventes_debut >= self.date_debut:
+            raise ValidationError({"ventes_debut": "Les ventes doivent ouvrir avant le début de l'événement."})
+        if self.prix_early is not None:
+            if self.prix_early >= (self.prix or 0):
+                raise ValidationError({"prix_early": "Le prix early-bird doit être inférieur au prix de base."})
+            if not self.early_jusqu_au:
+                raise ValidationError({"early_jusqu_au": "Indiquez jusqu'à quand le tarif early-bird s'applique."})
+            if self.date_debut and self.early_jusqu_au >= timezone.localtime(self.date_debut).date():
+                raise ValidationError({"early_jusqu_au": "Le tarif early-bird doit finir avant le début de l'événement."})
         if self.date_debut and self.date_fin and self.date_fin <= self.date_debut:
             raise ValidationError({"date_fin": "La date de fin doit être après la date de début."})
         if self.lieu_id and self.capacite and self.capacite > self.lieu.capacite:
@@ -315,3 +363,43 @@ class DemandeEvenement(models.Model):
     def est_close(self):
         """Plus aucune action possible (refusée, annulée ou en organisation)."""
         return not self.TRANSITIONS.get(self.statut)
+
+
+class CodePromo(models.Model):
+    """Code de réduction d'un événement, saisi par le participant au moment de réserver."""
+
+    class Type(models.TextChoices):
+        POURCENT = "%", "%"
+        DINARS = "DT", "DT"
+
+    evenement = models.ForeignKey(Evenement, on_delete=models.CASCADE, related_name="codes_promo")
+    code = models.CharField(max_length=20, validators=[RegexValidator(r"^[A-Z0-9-]{3,20}$",
+                                                                       "3 à 20 lettres majuscules, chiffres ou tirets.")])
+    type = models.CharField(max_length=2, choices=Type.choices, default=Type.POURCENT)
+    valeur = models.DecimalField(max_digits=8, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+    limite = models.PositiveIntegerField("utilisations max.", null=True, blank=True)
+    utilisations = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "code promo"
+        ordering = ["code"]
+        constraints = [models.UniqueConstraint(fields=["evenement", "code"], name="code_promo_unique_par_evenement")]
+
+    def __str__(self):
+        return self.code
+
+    def clean(self):
+        if self.type == self.Type.POURCENT and self.valeur is not None and self.valeur > 100:
+            raise ValidationError({"valeur": "Une réduction en % ne peut pas dépasser 100."})
+
+    @property
+    def epuise(self):
+        return self.limite is not None and self.utilisations >= self.limite
+
+    def appliquer(self, montant):
+        """Montant après réduction (jamais négatif)."""
+        if self.type == self.Type.POURCENT:
+            reduit = montant * (Decimal("100") - self.valeur) / Decimal("100")
+        else:
+            reduit = montant - self.valeur
+        return max(Decimal("0"), reduit.quantize(Decimal("0.01")))
