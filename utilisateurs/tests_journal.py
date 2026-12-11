@@ -59,7 +59,8 @@ class JournalTests(TestCase):
     def test_creation_et_invitation(self):
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse("utilisateurs:utilisateur_creer"),
-                             {"username": "karim", "email": "karim@ex.tn", "role": "CLIENT"})
+                             {"username": "karim", "first_name": "Karim", "last_name": "B", "email": "karim@ex.tn",
+                              "role": "CLIENT"})
         karim = Utilisateur.objects.get(email="karim@ex.tn")
         self.verifier(A.CREATION, self.chef, karim, role="CLIENT")
         self.verifier(A.INVITATION, self.chef, karim)

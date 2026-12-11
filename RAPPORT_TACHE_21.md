@@ -101,7 +101,15 @@ Deux corrections ont suivi :
   - photo retirée et journalisée (`{"photo": "retirée"}`) ;
   - sans cocher la case, la photo reste.
 
-Tests existants adaptés : RESULTATS_ADAPTATIONS.
+Tests existants adaptés (8), sans affaiblir ce qu'ils vérifient :
+- **Créations par l'admin** (`ComptesReservesAdminTests`, P04, P18, `tests_integrite`, `tests_journal`,
+  `tests_emails`) : les données envoyées comprennent maintenant un prénom et un nom, obligatoires à la création.
+- **`test_admin_peut_changer_la_photo_et_la_liste_l_affiche`** : il vérifie maintenant qu'une photo envoyée par
+  l'admin est ignorée. Le membre l'ajoute ensuite dans « Mon profil », puis la liste et la fiche l'affichent comme
+  avant.
+- **`test_formulaires_contiennent_l_apercu`** : l'ancien aperçu du rôle (`data-role-apercu`, `utilisateurs.js`)
+  est vérifié sur la page de modification. Sur la nouvelle page de création, on vérifie l'aperçu « Accès de ce
+  rôle », qui lit le même catalogue.
 
 `manage.py check` : aucun problème. Suite complète : RESULTATS.
 

@@ -216,7 +216,8 @@ class ComptesReservesAdminTests(BaseUtilisateursTests):
     """Organisateurs, prestataires et administrateurs : créés uniquement par un administrateur."""
 
     def donnees(self, role, n):
-        return {"username": f"{role.lower()}{n}", "first_name": "", "last_name": "", "email": f"{role.lower()}{n}@ex.tn",
+        # Tâche 21 : prénom et nom obligatoires à la création (ils donnent l'identifiant)
+        return {"username": f"{role.lower()}{n}", "first_name": "Ali", "last_name": role.title(), "email": f"{role.lower()}{n}@ex.tn",
                 "telephone": "", "role": role, "is_active": "on", "password1": "Tres-Secret-42", "password2": "Tres-Secret-42"}
 
     def test_admin_cree_les_comptes_reserves(self):
@@ -947,11 +948,16 @@ class PhotoProfilTests(BaseUtilisateursTests):
         self.assertFalse(Utilisateur.objects.get(pk=self.part.pk).photo)
 
     def test_admin_peut_changer_la_photo_et_la_liste_l_affiche(self):
+        # Tâche 21 : l'admin n'envoie plus de photo (fichier ignoré) ; le membre l'ajoute dans « Mon profil »
         self.client.force_login(self.admin)
         r = self.client.post(reverse("utilisateurs:utilisateur_modifier", args=[self.part.pk]), {
             "username": "part", "first_name": "P", "last_name": "Art", "email": "part@ex.tn", "telephone": "",
             "role": "PARTICIPANT", "photo": image_test()})
         self.assertEqual(r.status_code, 302)
+        self.assertFalse(Utilisateur.objects.get(pk=self.part.pk).photo)
+        self.client.force_login(self.part)
+        self.assertEqual(self.poster_profil(first_name="P", last_name="Art", photo=image_test()).status_code, 302)
+        self.client.force_login(self.admin)
         photo = Utilisateur.objects.get(pk=self.part.pk).photo
         self.assertTrue(photo)
         self.assertContains(self.client.get(reverse("utilisateurs:utilisateur_liste")), photo.url)

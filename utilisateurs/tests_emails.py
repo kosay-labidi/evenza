@@ -306,7 +306,8 @@ class InvitationCompteTests(EmailsTestMixin, TestCase):
         with mock.patch.object(views, "envoyer_invitation") as faux:
             faux.return_value.echoue = True
             r = self.client.post(reverse("utilisateurs:utilisateur_creer"),
-                                 {"username": "karim", "email": "karim@ex.tn", "role": "CLIENT"})
+                                 {"username": "karim", "first_name": "Karim", "last_name": "B",
+                                  "email": "karim@ex.tn", "role": "CLIENT"})
         self.assertTrue(Utilisateur.objects.filter(email="karim@ex.tn").exists())
         self.assertIn("Le compte est créé, mais l'invitation n'a pas pu être envoyée : utilisez « Renvoyer "
                       "l'invitation ».", [str(m) for m in get_messages(r.wsgi_request)])

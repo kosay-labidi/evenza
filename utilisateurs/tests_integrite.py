@@ -109,7 +109,8 @@ class IntegrityErrorVuesTests(Base):
 
     def test_creation_et_modification_par_l_admin(self):
         _, r = self.poster(reverse("utilisateurs:utilisateur_creer"), {
-            "username": "nouveau", "email": "Part@ex.tn", "role": "CLIENT", "is_active": "on",
+            "username": "nouveau", "first_name": "Ali", "last_name": "B", "email": "Part@ex.tn", "role": "CLIENT",
+            "is_active": "on",
             "password1": "Lune-Orage-71", "password2": "Lune-Orage-71"}, self.admin)
         self.assertEqual(r.context["form"].errors["email"], [MSG_EMAIL_PRIS])
         self.assertFalse(Utilisateur.objects.filter(username="nouveau").exists())

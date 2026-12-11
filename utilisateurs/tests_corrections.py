@@ -198,9 +198,9 @@ class P04IdentifiantTests(Base):
     def test_admin_refuse_arobase_creation_et_renommage(self):
         self.client.force_login(self.admin)
         self.client.post(reverse("utilisateurs:utilisateur_creer"), {
-            "username": "a@b", "email": "ab@ex.tn", "role": "CLIENT", "is_active": "on",
-            "password1": "Tres-Secret-42", "password2": "Tres-Secret-42"})
-        self.assertEqual(Utilisateur.objects.get(email="ab@ex.tn").username, "ab")        # Tâche 20 : généré
+            "username": "a@b", "first_name": "Amel", "last_name": "B", "email": "ab@ex.tn", "role": "CLIENT",
+            "is_active": "on", "password1": "Tres-Secret-42", "password2": "Tres-Secret-42"})
+        self.assertEqual(Utilisateur.objects.get(email="ab@ex.tn").username, "amel.b")    # Tâche 20 : généré
         # l'identifiant n'est plus modifiable par l'admin : la valeur envoyée de force est ignorée
         self.client.post(reverse("utilisateurs:utilisateur_modifier", args=[self.part.pk]),
                          {"username": "part@x", "email": "part@ex.tn", "role": "PARTICIPANT"})
@@ -522,7 +522,8 @@ class P18MotsDePasseTests(Base):
         """Tâche 14 : l'admin ne choisit plus de mot de passe ; le titulaire le choisit via l'invitation,
         donc avec NouveauMotDePasseForm et la même règle « ne contient pas vos informations »."""
         from .forms import UtilisateurCreationAdminForm
-        f = UtilisateurCreationAdminForm({"username": "karim", "email": "k@ex.tn", "role": "CLIENT",
+        f = UtilisateurCreationAdminForm({"username": "karim", "first_name": "Karim", "last_name": "B",
+                                          "email": "k@ex.tn", "role": "CLIENT",
                                           "password1": "karim-2026!", "password2": "karim-2026!"})
         self.assertNotIn("password1", f.fields)
         self.assertTrue(f.is_valid(), f.errors)

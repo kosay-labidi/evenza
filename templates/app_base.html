@@ -2,7 +2,8 @@
 {% comment %} Espace professionnel (vue d'ensemble, modules, formulaires) : barre latérale bordeaux + barre supérieure crème.
    La barre latérale est générée à partir de core/navigation.py et des fichiers <app>/navigation.py. {% endcomment %}
 {% block body_class %}app{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=6">{% block app_head %}{% endblock %}{% endblock %}
+{% block extra_head %}{% comment %}Barre latérale réduite (choix mémorisé) : classe posée AVANT l'affichage, aucun saut à
+   l'ouverture des pages. localStorage peut être indisponible (navigation privée, stockage bloqué) : try/catch.{% endcomment %}<script>try{if(localStorage.getItem("evenza:barre-laterale")==="reduite")document.documentElement.classList.add("side-reduite")}catch(e){}</script><link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=7">{% block app_head %}{% endblock %}{% endblock %}
 {% block navbar %}{% endblock %}
 {% block footer %}{% endblock %}
 {% block main %}
@@ -22,4 +23,5 @@
 </div>
 {% include "partials/suppression_carte.html" %}
 <script src="{% static 'js/suppression.js' %}?v=1" defer></script>
+<script src="{% static 'js/barre_laterale.js' %}?v=1" defer></script>
 {% endblock %}
