@@ -1,163 +1,154 @@
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
-from django.shortcuts import get_object_or_404
+from django.db.models import Count, ProtectedError, Q
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
-from core.mixins import OrganisateurRequiredMixin, ProprietaireEvenementMixin, SuppressionDiffereeMixin
-from evenements.models import Evenement
-
 from .forms import AffectationForm, RessourceForm
-from .models import Affectation, Ressource
+from .models import AffectationRessource, Categorie, Etat, Ressource
+
+STATUTS = [("disponible", "Disponible"), ("affecte", "Affecté"), ("maintenance", "Maintenance")]
 
 
-def _event_return_url(request, evenement):
-    url = evenement.get_absolute_url()
-    return f"{url}?sans_programmes=1" if request.GET.get("sans_programmes") == "1" else url
+class RessourceListView(ListView):
+    """R – lister, rechercher et filtrer les ressources."""
 
-
-class RessourceListView(OrganisateurRequiredMixin, ListView):
-    """Catalogue : recherche par nom, filtres par type et par état."""
     model = Ressource
-    paginate_by = 20
+    template_name = "ressources/ressource_list.html"
+    context_object_name = "ressources"
+    paginate_by = 10
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = Ressource.objects.annotate(
+            nb_affectations_actives=Count(
+                "affectations",
+                filter=Q(affectations__evenement__date_fin__gte=timezone.now())
+                & ~Q(affectations__evenement__statut="ANNULE"),
+                distinct=True,
+            )
+        )
         q = self.request.GET.get("q", "").strip()
-        type_ = self.request.GET.get("type", "")
-        etat = self.request.GET.get("etat", "")
+        categorie = self.request.GET.get("categorie", "")
+        statut = self.request.GET.get("statut", "")
         if q:
-            qs = qs.filter(nom__icontains=q)
-        if type_ in Ressource.Type.values:
-            qs = qs.filter(type=type_)
-        if etat in Ressource.Etat.values:
-            qs = qs.filter(etat=etat)
+            qs = qs.filter(Q(nom__icontains=q) | Q(description__icontains=q))
+        if categorie:
+            qs = qs.filter(categorie=categorie)
+        if statut == "maintenance":
+            qs = qs.exclude(etat=Etat.BON)
+        elif statut == "affecte":
+            qs = qs.filter(etat=Etat.BON, nb_affectations_actives__gt=0)
+        elif statut == "disponible":
+            qs = qs.filter(etat=Etat.BON, nb_affectations_actives=0)
         return qs
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx["q"] = self.request.GET.get("q", "").strip()
-        ctx["types"] = Ressource.Type.choices
-        ctx["etats"] = Ressource.Etat.choices
-        params = self.request.GET.copy(); params.pop("page", None)
-        ctx["filtres"] = params.urlencode()
+        params = self.request.GET.copy()
+        params.pop("page", None)
+        qs = params.urlencode()
+        ctx.update(
+            q=self.request.GET.get("q", ""),
+            categorie=self.request.GET.get("categorie", ""),
+            statut=self.request.GET.get("statut", ""),
+            categories=Categorie.choices,
+            statuts=STATUTS,
+            querystring=qs + "&" if qs else "",
+        )
         return ctx
 
 
-class RessourceCreateView(OrganisateurRequiredMixin, SuccessMessageMixin, CreateView):
+def _contexte_detail(ressource, form):
+    return {
+        "ressource": ressource,
+        "object": ressource,
+        "affectations": ressource.affectations.select_related("evenement"),
+        "pic": ressource.pic_affectation(),
+        "form": form,
+    }
+
+
+class RessourceDetailView(DetailView):
+    """R – fiche d'une ressource, avec ses affectations et le formulaire d'affectation."""
+
+    model = Ressource
+    template_name = "ressources/ressource_detail.html"
+    context_object_name = "ressource"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx.update(_contexte_detail(self.object, AffectationForm(ressource=self.object)))
+        return ctx
+
+
+class RessourceCreateView(SuccessMessageMixin, CreateView):
+    """C – ajouter une ressource."""
+
     model = Ressource
     form_class = RessourceForm
-    success_url = reverse_lazy("ressources:liste")
+    template_name = "ressources/ressource_form.html"
     success_message = "La ressource « %(nom)s » a été ajoutée."
 
 
-class AffectationCreateView(ProprietaireEvenementMixin, CreateView):
-    model = Affectation
-    form_class = AffectationForm
+class RessourceUpdateView(SuccessMessageMixin, UpdateView):
+    """U – modifier une ressource."""
 
-    def get_evenement(self):
-        return get_object_or_404(Evenement, pk=self.kwargs["evenement_pk"])
-
-    def get_initial(self):
-        e = self.get_evenement()
-        return {"debut": e.date_debut, "fin": e.date_fin}
-
-    def get_form(self, form_class=None):
-        form = super().get_form(form_class)
-        form.instance.evenement = self.get_evenement()
-        return form
-
-    def get_context_data(self, **kwargs):
-        return super().get_context_data(evenement=self.get_evenement(), **kwargs)
-
-    def get_success_url(self):
-        messages.success(self.request, "Ressource affectée sans conflit.")
-        return _event_return_url(self.request, self.object.evenement)
-
-
-# ---- Ressource : détail, modification, suppression ----
-class RessourceDetailView(OrganisateurRequiredMixin, DetailView):
-    model = Ressource
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx["affectations"] = self.object.affectations.select_related("evenement", "evenement__lieu")
-        return ctx
-
-
-class RessourceUpdateView(OrganisateurRequiredMixin, SuccessMessageMixin, UpdateView):
     model = Ressource
     form_class = RessourceForm
+    template_name = "ressources/ressource_form.html"
     success_message = "La ressource « %(nom)s » a été modifiée."
 
-    def get_success_url(self):
-        return reverse_lazy("ressources:detail", args=[self.object.pk])
 
+class RessourceDeleteView(DeleteView):
+    """D – supprimer une ressource (refusé si elle est affectée)."""
 
-class RessourceDeleteView(OrganisateurRequiredMixin, SuppressionDiffereeMixin, DeleteView):
     model = Ressource
+    template_name = "ressources/ressource_confirm_delete.html"
     success_url = reverse_lazy("ressources:liste")
-    protege_message = ("Impossible de supprimer « {objet} » : cette ressource est encore affectée à des événements "
-                       "({liens}). Supprimez d'abord ses affectations.")
 
-    def get_url_si_protege(self):
-        return reverse_lazy("ressources:detail", args=[self.object.pk])
-
-    def get_context_data(self, **kwargs):
-        return super().get_context_data(nb_affectations=self.object.affectations.count(), **kwargs)
-
-
-# ---- Affectation : liste, modification, suppression ----
-class AffectationListView(OrganisateurRequiredMixin, ListView):
-    """Affectations des événements de l'organisateur (toutes pour l'admin)."""
-    model = Affectation
-    paginate_by = 20
-
-    def get_queryset(self):
-        u = self.request.user
-        qs = Affectation.objects.select_related("ressource", "evenement", "evenement__lieu")
-        if not u.est_admin:
-            qs = qs.filter(evenement__organisateur=u)
-        evt = self.request.GET.get("evenement")
-        if evt:
-            qs = qs.filter(evenement_id=evt)
-        res = self.request.GET.get("ressource")
-        if res:
-            qs = qs.filter(ressource_id=res)
-        return qs
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        u = self.request.user
-        ctx["evenements"] = Evenement.objects.all() if u.est_admin else Evenement.objects.filter(organisateur=u)
-        ctx["evenements_choix"] = ctx["evenements"].exclude(statut=Evenement.Statut.ANNULE).order_by("-date_debut")
-        ctx["ressources"] = Ressource.objects.all()
-        params = self.request.GET.copy(); params.pop("page", None)
-        ctx["filtres"] = params.urlencode()
-        return ctx
+    def form_valid(self, form):
+        nom = self.object.nom
+        try:
+            response = super().form_valid(form)
+        except ProtectedError:
+            messages.error(
+                self.request,
+                "Suppression impossible : cette ressource est affectée à des événements. "
+                "Annulez d'abord ses affectations.",
+            )
+            return redirect(self.object)
+        messages.success(self.request, f"La ressource « {nom} » a été supprimée.")
+        return response
 
 
-class AffectationUpdateView(ProprietaireEvenementMixin, SuccessMessageMixin, UpdateView):
-    model = Affectation
-    form_class = AffectationForm
-    success_message = "Affectation modifiée sans conflit."
-
-    def get_evenement(self):
-        return self.get_object().evenement
-
-    def get_context_data(self, **kwargs):
-        return super().get_context_data(evenement=self.object.evenement, **kwargs)
-
-    def get_success_url(self):
-        return _event_return_url(self.request, self.object.evenement)
+@require_POST
+def affecter(request, pk):
+    """Affecter une ressource à un événement (avec détection de conflit)."""
+    ressource = get_object_or_404(Ressource, pk=pk)
+    form = AffectationForm(request.POST, ressource=ressource)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Ressource affectée à l'événement.")
+        return redirect(ressource)
+    return render(request, "ressources/ressource_detail.html", _contexte_detail(ressource, form))
 
 
-class AffectationDeleteView(ProprietaireEvenementMixin, SuppressionDiffereeMixin, DeleteView):
-    model = Affectation
-    success_message = "L'affectation « {objet} » a été supprimée."
-
-    def get_evenement(self):
-        return self.get_object().evenement
-
-    def get_success_url(self):
-        return _event_return_url(self.request, self.object.evenement)
+@require_POST
+def annuler_affectation(request, pk):
+    """Annuler une affectation : la quantité redevient disponible."""
+    affectation = get_object_or_404(
+        AffectationRessource.objects.select_related("ressource"), pk=pk
+    )
+    ressource = affectation.ressource
+    if affectation.sorti_le:
+        messages.error(
+            request,
+            "Annulation impossible : ce lot est déjà sorti (on garde la trace de son mouvement).",
+        )
+        return redirect(ressource)
+    affectation.delete()
+    messages.success(request, "Affectation annulée.")
+    return redirect(ressource)

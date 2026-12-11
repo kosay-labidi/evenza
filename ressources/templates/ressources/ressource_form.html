@@ -1,4 +1,38 @@
-{% extends "form_base.html" %}{% block title %}{% if object %}Modifier la ressource{% else %}Nouvelle ressource{% endif %}{% endblock %}
-{% block eyebrow %}Ressources{% endblock %}
-{% block heading %}{% if object %}Modifier « {{ object.nom }} »{% else %}Nouvelle ressource{% endif %}{% endblock %}
-{% block cancel %}{% if object %}{% url 'ressources:detail' object.pk %}{% else %}{% url 'ressources:liste' %}{% endif %}{% endblock %}
+{% extends "ressources/base.html" %}
+{% block title %}{% if object %}Modifier{% else %}Ajouter{% endif %} une ressource · Évenza{% endblock %}
+{% block content %}
+<div class="sectionhead">
+  <div>
+    <p class="eyebrow">RESSOURCES</p>
+    <h1>{% if object %}Modifier · {{ object.nom }}{% else %}Ajouter une ressource{% endif %}</h1>
+  </div>
+</div>
+
+<div class="panel formpanel">
+  <form class="formgrid" method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <div class="field {% if field.name == 'description' or field.name == 'photo' %}full{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.name == 'photo' %}<img id="photo-preview" class="photo-large" alt="Aperçu de la photo" hidden style="margin-top:10px">{% endif %}
+        {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <div class="buttonrow full">
+      <button class="button" type="submit">Enregistrer</button>
+      <a class="lightbutton" href="{% if object %}{% url 'ressources:detail' object.pk %}{% else %}{% url 'ressources:liste' %}{% endif %}">Annuler</a>
+    </div>
+  </form>
+</div>
+<script>
+document.addEventListener('change', function (e) {
+  if (e.target.type === 'file' && e.target.name === 'photo') {
+    var fichier = e.target.files[0], apercu = document.getElementById('photo-preview');
+    if (fichier && apercu) { apercu.src = URL.createObjectURL(fichier); apercu.hidden = false; }
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "ressources/base.html" %}
+{% block title %}Scanner un lot · Évenza{% endblock %}
+{% block content %}
+<div class="sectionhead">
+  <div>
+    <p class="eyebrow">RESSOURCES / QR CODE</p>
+    <h1>Scanner un lot</h1>
+    <p>Présentez l’étiquette à la caméra, ou saisissez le code imprimé dessous.</p>
+  </div>
+</div>
+<div class="panel formpanel">
+  <div id="lecteur"></div>
+  <form class="formgrid" id="saisie">
+    <div class="field full">
+      <label for="code">Code du lot</label>
+      <input id="code" type="text" autocomplete="off" required>
+    </div>
+    <p class="alert error full" id="erreur" hidden>Ce code n’est pas un lot de matériel.</p>
+    <button class="button" type="submit">Ouvrir</button>
+  </form>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+(() => {
+  const base = "{% url 'ressources:liste' %}lots/";
+  const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  let fait = false;
+  // on ne garde que l'identifiant : jamais de redirection vers une adresse lue dans un QR
+  function ouvrir(texte) {
+    const m = texte.match(uuid);
+    document.getElementById("erreur").hidden = !!m;
+    if (m && !fait) { fait = true; location.href = base + m[0].toLowerCase() + "/"; }
+  }
+  document.getElementById("saisie").addEventListener("submit", e => {
+    e.preventDefault(); ouvrir(document.getElementById("code").value);
+  });
+  if (window.Html5QrcodeScanner) {
+    new Html5QrcodeScanner("lecteur", { fps: 10, qrbox: 250 }).render(ouvrir);
+  }
+})();
+</script>
+{% endblock %}

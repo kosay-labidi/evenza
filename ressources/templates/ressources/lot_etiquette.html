@@ -1,0 +1,16 @@
+{% extends "ressources/base.html" %}
+{% block title %}Étiquette du lot · Évenza{% endblock %}
+{% block content %}
+<style>@media print{aside,.topbar,.noprint{display:none!important}.workspace{margin:0!important}}</style>
+<div class="buttonrow noprint">
+  <a class="lightbutton" href="{% url 'ressources:detail' lot.ressource.pk %}">← Retour</a>
+  <button class="button" type="button" onclick="window.print()">Imprimer</button>
+  <a class="lightbutton" href="{% url 'ressources:lot' lot.code_qr %}">Ouvrir la page du lot</a>
+</div>
+<div class="panel" style="max-width:360px;text-align:center">
+  <h3>{{ lot.quantite }} × {{ lot.ressource.nom }}</h3>
+  <p>{{ lot.evenement.titre }}<br>{{ lot.evenement.date_debut|date:"d/m/Y H:i" }}</p>
+  <img src="{% url 'ressources:lot_qr' lot.code_qr %}" alt="QR code du lot" style="width:260px;max-width:100%">
+  <p class="helptext">{{ lot.code_qr }}</p>
+</div>
+{% endblock %}

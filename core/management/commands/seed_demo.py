@@ -123,12 +123,44 @@ class Command(BaseCommand):
                                           defaults={"montant": 4500, "statut": "CONFIRMEE"})
 
         # --- ressources ---
-        r1 = Ressource.objects.get_or_create(nom="Écran LED 6×3 m", defaults={"type": "MATERIEL", "quantite": 2})[0]
-        r2 = Ressource.objects.get_or_create(nom="Projecteur lyre", defaults={"type": "MATERIEL", "quantite": 24})[0]
-        Ressource.objects.get_or_create(nom="Minibus 20 places", defaults={"type": "VEHICULE", "quantite": 3})
-        Affectation.objects.get_or_create(ressource=r1, evenement=festival, defaults={"debut": festival.date_debut, "fin": festival.date_fin, "quantite": 1})
-        Affectation.objects.get_or_create(ressource=r2, evenement=festival, defaults={"debut": festival.date_debut, "fin": festival.date_fin, "quantite": 16})
+        r1 = Ressource.objects.get_or_create(
+            nom="Écran LED 6×3 m",
+            defaults={
+                "categorie": "son_lumiere",
+                "quantite_totale": 2,
+                "etat": "bon"
+            }
+        )[0]
 
+        r2 = Ressource.objects.get_or_create(
+            nom="Projecteur lyre",
+            defaults={
+                "categorie": "son_lumiere",
+                "quantite_totale": 24,
+                "etat": "bon"
+            }
+        )[0]
+
+        r3 = Ressource.objects.get_or_create(
+            nom="Minibus 20 places",
+            defaults={
+                "categorie": "vehicule",
+                "quantite_totale": 3,
+                "etat": "bon"
+            }
+        )[0]
+
+        Affectation.objects.get_or_create(
+            ressource=r1,
+            evenement=festival,
+            defaults={"quantite": 1}
+        )
+
+        Affectation.objects.get_or_create(
+            ressource=r2,
+            evenement=festival,
+            defaults={"quantite": 16}
+        )
         # --- inscriptions ---
         for p in parts[:4]:
             if not festival.inscriptions.filter(participant=p).exists():
