@@ -1,16 +1,19 @@
 {% extends "prestataires/base_prestataires.html" %}{% block title %}Réservations · {{ evenement.titre }}{% endblock %}
-{% block ariane %}<li><a href="{% url 'prestataires:liste' %}">Prestataires</a></li><li><a href="{{ evenement.get_absolute_url }}">{{ evenement.titre }}</a></li><li><span aria-current="page">Réservations</span></li>{% endblock %}
+{% block ariane %}<li><a href="{% url 'prestataires:liste' %}{% if not user.est_admin %}?evenement={{ evenement.pk }}{% endif %}">Prestataires</a></li><li><a href="{{ evenement.get_absolute_url }}">{{ evenement.titre }}</a></li><li><span aria-current="page">Réservations</span></li>{% endblock %}
 {% block page %}
 <header class="pr-head">
   <div><span class="pr-eyebrow">Réservations de prestataires</span><h1>{{ evenement.titre }}</h1><p>{{ evenement.date_debut|date:"d/m/Y H:i" }} · {{ evenement.lieu }}</p></div>
   <div class="pr-actions">
     {% if not user.est_admin %}<a class="btn primary" href="{% url 'prestataires:reserver' evenement.pk %}?next={{ request.path|urlencode }}">+ Réserver</a>{% endif %}
-    <a class="btn ghost" href="{{ evenement.get_absolute_url }}">← Événement</a>
+    {% if evenement.organisateur_id == user.id and not user.est_admin %}<a class="btn ghost" href="{% url 'prestataires:evenement_suivi' evenement.pk %}">← Mon événement</a>{% endif %}
   </div>
 </header>
 
+<<<<<<< HEAD
 {% comment %}K1 · Kanban par statut. Sans JavaScript, chaque bouton envoie son formulaire normalement.
    Avec prestataires.js : glisser-déposer + envoi sans rechargement, et la carte « atterrit » dans sa colonne.{% endcomment %}
+=======
+>>>>>>> 96d442ff63646cce5a7b4f8e257557402b9f2947
 <section class="pr-kanban" aria-labelledby="pr-kanban-titre" data-pr-kanban>
   <div class="pr-kanban-head">
     <h2 id="pr-kanban-titre">Tableau des réservations <span class="pr-kanban-nb">({{ object_list|length }})</span></h2>

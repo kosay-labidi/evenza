@@ -111,7 +111,7 @@ Tests existants adaptés (8), sans affaiblir ce qu'ils vérifient :
   est vérifié sur la page de modification. Sur la nouvelle page de création, on vérifie l'aperçu « Accès de ce
   rôle », qui lit le même catalogue.
 
-`manage.py check` : aucun problème. Suite complète : RESULTATS.
+`manage.py check` : aucun problème. Suite complète : 888 tests (exécution commune aux Tâches 20, 21 et à la barre latérale réduite), avec les 7 échecs connus, et eux seuls. `makemigrations --check` : « No changes detected ».
 
 ## Tester à la main
 

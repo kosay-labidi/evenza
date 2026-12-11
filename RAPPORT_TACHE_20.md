@@ -99,7 +99,7 @@ Les tests existants qui envoyaient un identifiant choisi à l'inscription ou à 
 Hors du périmètre, et donc inchangé : la page d'ajout de l'administration Django (`/admin/`, réservée au
 superutilisateur, comme `createsuperuser`) garde son champ « Nom d'utilisateur ».
 
-`manage.py check` : aucun problème. Suite complète : RESULTATS.
+`manage.py check` : aucun problème. Suite complète : 888 tests (exécution commune aux Tâches 20, 21 et à la barre latérale réduite), avec les 7 échecs connus, et eux seuls. `makemigrations --check` : « No changes detected ».
 
 ## Retouches demandées après la première version
 

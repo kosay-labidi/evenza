@@ -1,0 +1,80 @@
+{% extends "base.html" %}{% load static %}
+{% comment %} Vitrine 3D des prestataires (organisateur). Page plein écran : base.html est réutilisée par ses blocs
+   (sans barre de navigation ni pied de page). Les données viennent de vitrine/donnees/ (JSON) ;
+   la sélection est envoyée à vitrine/envoyer/ (POST JSON + CSRF). Toutes les classes sont préfixées « vz- ».
+   Sans WebGL, la vue Liste s'ouvre directement. {% endcomment %}
+{% block title %}Vitrine des prestataires{% endblock %}
+{% block body_class %}vz-page{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'prestataires/vitrine.css' %}?v=2">{% endblock %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block main %}
+<div class="vz-chargement" id="vzCharge"><div>On prépare la maison…</div></div>
+<canvas id="vzScene" class="vz-scene" aria-hidden="true"></canvas>
+
+<a class="vz-ui vz-logo" href="{% url 'prestataires:liste' %}" title="Retour à la liste des prestataires"><span class="vz-mono">E</span><b>ÉVENZA</b></a>
+<div class="vz-ui vz-barre-evt">
+  <span class="vz-fil-svc">Prestataires › <b id="vzFilSvc">Traiteur</b></span>
+  {% if evenements_vitrine %}
+  <label class="vz-evt">Pour <select id="vzEvt" aria-label="Événement">{% for e in evenements_vitrine %}<option value="{{ e.id }}"{% if e.actif %} selected{% endif %}>{{ e.nom }}</option>{% endfor %}</select><span id="vzEvtInfo"></span></label>
+  {% endif %}
+  <button type="button" class="vz-pil" id="vzOuvreFiltres" aria-expanded="false" aria-controls="vzFiltres">Filtres</button>
+</div>
+<div class="vz-ui vz-filtres" id="vzFiltres" role="dialog" aria-label="Filtres">
+  <label>Ville<select id="vzFVille"></select></label>
+  <label>Budget max (pour ton événement) <b id="vzFBudgetV">Sans limite</b><input type="range" id="vzFBudget" min="500" max="20000" step="250" value="20000"></label>
+  <div class="vz-flabel">Note minimum<div class="vz-chips" id="vzFNote"><button type="button" class="vz-on" data-n="0">Toutes</button><button type="button" data-n="4">★ 4+</button><button type="button" data-n="4.5">★ 4,5+</button></div></div>
+  <label class="vz-ligne-c"><input type="checkbox" id="vzFLibre"> Seulement libres à ma date</label>
+  <div class="vz-f-bas"><span id="vzFCompte"></span><button type="button" id="vzFReset">Effacer</button></div>
+</div>
+<div class="vz-ui vz-outils">
+  <div class="vz-pilule" id="vzVue" role="group" aria-label="Affichage"><button type="button" class="vz-on" data-v="3d">3D</button><button type="button" data-v="liste">Liste</button></div>
+  <div class="vz-pilule" id="vzMoment" role="group" aria-label="Ambiance"><button type="button" class="vz-on" data-m="jour">☀ Jour</button><button type="button" data-m="soir">☾ Soir</button></div>
+  <button type="button" class="vz-rond" id="vzOuvreSac" title="Ma sélection" aria-label="Ma sélection">♡<sup id="vzNb">0</sup></button>
+</div>
+<div class="vz-ui vz-titre" id="vzTitre"><small id="vzTiSur"></small><h1 id="vzTiH"></h1><p id="vzTiP"></p></div>
+<div class="vz-nomflot" id="vzNomflot" aria-hidden="true"></div>
+<div class="vz-ui vz-astuce" id="vzAstuce">Survole un objet · clique pour ouvrir la fiche · ← → pour passer au suivant · 1 à 6 pour changer de salle</div>
+<nav class="vz-ui vz-nav" id="vzNav" aria-label="Services"></nav>
+<div class="vz-ui vz-etagere" id="vzEtagere"><button type="button" id="vzEpPrev" aria-label="Étagère précédente">‹</button><span id="vzEpTxt"></span><button type="button" id="vzEpNext" aria-label="Étagère suivante">›</button></div>
+<main class="vz-liste" id="contenu"><div id="vzListeL"></div></main>
+<div class="vz-ui vz-cmp" id="vzCmp"><span>Comparateur</span><div class="vz-av" id="vzCmpAv"></div><button type="button" id="vzCmpGo">Comparer</button></div>
+
+<button type="button" class="vz-fleche" id="vzFg" aria-label="Prestataire précédent">‹</button><button type="button" class="vz-fleche" id="vzFd" aria-label="Prestataire suivant">›</button>
+<aside class="vz-ui vz-tag" id="vzTag" aria-label="Fiche du prestataire">
+  <button type="button" class="vz-x" id="vzTagX" aria-label="Fermer la fiche">✕</button>
+  <small class="vz-s" id="vzTSur"></small>
+  <h3 id="vzTNom"></h3>
+  <div class="vz-meta" id="vzTMeta"></div>
+  <div class="vz-spec" id="vzTSpec"></div>
+  <div class="vz-galerie" id="vzTGal"></div>
+  <span class="vz-lab">Formule</span><div class="vz-formules" id="vzTForm"></div>
+  <div class="vz-menu" id="vzTMenu"></div>
+  <span class="vz-lab" id="vzTCrL">Créneau</span><div class="vz-cr" id="vzTCr"></div>
+  <div class="vz-qte" id="vzTQteZ"><span class="vz-lab" id="vzTQteL">Invités</span><div><button type="button" id="vzMoins" aria-label="Moins">−</button><b id="vzTQte" aria-live="polite">1</b><button type="button" id="vzPlus" aria-label="Plus">+</button></div></div>
+  <div id="vzTAmis"></div>
+  <div class="vz-total"><span>Total estimé</span><b id="vzTTot"></b></div>
+  <button type="button" class="vz-ajout" id="vzAjout"></button>
+  <button type="button" class="vz-ajout vz-ajout-cmp" id="vzCmpAdd"></button>
+  <a class="vz-fiche-lien" id="vzTLien" href="#">Voir la fiche complète →</a>
+  <div class="vz-pied"><span id="vzTCode"></span><div class="vz-code-barre"></div></div>
+</aside>
+<div class="vz-voile" id="vzVoile"></div>
+<div class="vz-ui vz-tableau" id="vzTableau" role="dialog" aria-label="Comparateur"><button type="button" class="vz-x" id="vzTabX" aria-label="Fermer">✕</button><h3>Face à <em>face</em></h3><div class="vz-grille" id="vzGrille"></div></div>
+<aside class="vz-ui vz-sac" id="vzSac" aria-label="Ma sélection"><button type="button" class="vz-x" id="vzSacX" aria-label="Fermer">✕</button><h3>Ma sélection<span id="vzSacN"></span></h3><div id="vzSacL"></div>
+  <div class="vz-bas"><div class="vz-tot"><span>Total estimé</span><b id="vzSacT">0 DT</b></div><p>Chaque prestataire confirme sa formule et son créneau.</p><button type="button" class="vz-ajout" id="vzEnvoyer">Envoyer les demandes</button></div></aside>
+<div class="vz-zoomimg" id="vzZoom"><img alt=""></div>
+<div class="vz-toast" id="vzToast" role="status" aria-live="polite"></div>
+<noscript><p class="vz-noscript">La vitrine a besoin de JavaScript. <a href="{% url 'prestataires:liste' %}">Retour à la liste des prestataires</a>.</p></noscript>
+
+{{ evenements_vitrine|json_script:"vz-evenements" }}
+<div id="vzConfig" hidden
+     data-donnees="{% url 'prestataires:vitrine_donnees' %}"
+     data-envoyer="{% url 'prestataires:vitrine_envoyer' %}"
+     data-liste="{% url 'prestataires:liste' %}"
+     data-peut-envoyer="{{ peut_envoyer|yesno:'1,0' }}">{% csrf_token %}</div>
+{% endblock %}
+{% block extra_js %}
+<script type="importmap">{"imports":{"three":"{% static 'prestataires/vendor/three.module.min.js' %}"}}</script>
+<script type="module" src="{% static 'prestataires/vitrine.js' %}?v=2"></script>
+{% endblock %}

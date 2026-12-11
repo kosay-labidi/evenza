@@ -271,3 +271,50 @@ class BarreLateraleVerreTests(Fixtures):
         r, _ = self.nav(self.orga)                                          # session ouverte sans connexion
         self.assertNotContains(r, self.ENTREE)
         self.assertContains(r, 'class="side-scroll"')                       # la liste défile, le pied reste fixe
+
+
+class DashboardAdminTests(Fixtures):
+    """Tableau de bord de l'administrateur « Épinglé au mur » ; les autres rôles gardent l'ancien tableau de bord."""
+
+    def page(self, user):
+        self.client.force_login(user)
+        r = self.client.get(reverse("core:dashboard"))
+        self.assertEqual(r.status_code, 200, user.role)
+        return r
+
+    def test_admin_voit_le_mur_et_les_quatre_tuiles(self):
+        r = self.page(self.admin)
+        self.assertContains(r, "Mon mur de")
+        self.assertContains(r, "souvenirs")
+        self.assertContains(r, "data-adm-compte", count=4)
+        self.assertContains(r, "Espace administrateur")
+        for cle in ("adm_nb_a_venir", "adm_nb_demandes", "adm_nb_prestataires", "adm_nb_billets"):
+            self.assertIn(cle, r.context)
+        self.assertEqual(r.context["adm_nb_a_venir"], 2)
+
+    def test_tuiles_a_traiter_menent_a_la_bonne_page(self):
+        from evenements.models import DemandeEvenement
+        from prestataires.models import Prestataire
+        d = DemandeEvenement.objects.create(client=self.client_, titre="Mariage", description="x",
+                                            date_souhaitee=timezone.localdate() + timedelta(days=40), nb_invites=50)
+        Prestataire.objects.create(nom="Fleurs", statut_validation=Prestataire.Validation.EN_ATTENTE)
+        r = self.page(self.admin)
+        self.assertContains(r, f'href="{reverse("evenements:demandes_agence")}"')
+        self.assertContains(r, f'href="{reverse("prestataires:a_valider")}"')
+        self.assertContains(r, d.get_absolute_url())
+        self.assertNotContains(r, "Tout est en ordre")
+
+    def test_organisateur_et_participant_gardent_l_ancien_tableau_de_bord(self):
+        for u in (self.orga, self.part):
+            r = self.page(u)
+            self.assertNotContains(r, "Mon mur de")
+            self.assertNotContains(r, "dashboard-admin.css")
+            self.assertContains(r, "kpi-grid")
+
+    def test_page_vide_sans_evenement_ni_demande_ni_photo(self):
+        Evenement.objects.all().delete()
+        self.assertFalse(self.admin.photo)
+        r = self.page(self.admin)
+        self.assertContains(r, "Aucun événement à venir")
+        self.assertContains(r, "Tout est en ordre")
+        self.assertContains(r, self.admin.initiales)

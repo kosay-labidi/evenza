@@ -125,7 +125,40 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             ctx["nb_a_venir"] = mes.exclude(statut=Inscription.Statut.ANNULEE).filter(
                 evenement__date_debut__gte=timezone.now()).count()
         ctx["calendrier"] = calendrier_du_mois(dates.distinct())
+        if u.est_admin:   # tableau de bord « Épinglé au mur » : contexte en plus, rien d'existant n'est retiré
+            ctx.update(self._admin(u))
         return ctx
+
+    @staticmethod
+    def _admin(u):
+        """Administrateur : prochains événements, mur de souvenirs, chiffres clés et éléments à traiter."""
+        from django.db.models import Q
+
+        maintenant = timezone.now()
+        aujourd_hui = timezone.localdate()
+        a_venir = (Evenement.objects.filter(date_debut__gte=maintenant).exclude(statut=Evenement.Statut.ANNULE)
+                   .select_related("lieu", "categorie").order_by("date_debut"))
+        prochains = [{"evenement": e, "jours": (timezone.localtime(e.date_debut).date() - aujourd_hui).days}
+                     for e in a_venir[:5]]
+        souvenirs = (Evenement.objects.filter(Q(statut=Evenement.Statut.TERMINE) | Q(date_fin__lt=maintenant))
+                     .exclude(statut=Evenement.Statut.ANNULE).select_related("categorie").order_by("-date_fin")[:2])
+        a_traiter = permissions.demandes_visibles(u).filter(
+            statut__in=(DemandeEvenement.Statut.SOUMISE, DemandeEvenement.Statut.EN_ETUDE))
+        en_attente = Prestataire.objects.en_attente()
+        heure = timezone.localtime(maintenant).hour
+        return {
+            "adm_salutation": "Bonsoir" if heure >= 18 else "Bonjour",
+            "adm_prenom": u.first_name or u.username,
+            "adm_aujourdhui": aujourd_hui,
+            "adm_prochains": prochains,
+            "adm_souvenirs": list(souvenirs),
+            "adm_nb_a_venir": a_venir.count(),
+            "adm_nb_demandes": a_traiter.count(),
+            "adm_nb_prestataires": en_attente.count(),
+            "adm_nb_billets": Inscription.objects.filter(statut=Inscription.Statut.CONFIRMEE).count(),
+            "adm_demandes": a_traiter.select_related("client").order_by("-date_creation")[:3],
+            "adm_prestataires": en_attente.select_related("cree_par").order_by("-pk")[:3],
+        }
 
     @staticmethod
     def _prestataire(u, ctx):

@@ -5,7 +5,8 @@ from django.template.response import TemplateResponse
 from django.utils import timezone
 
 from .forms import PrestataireAdminForm, RefusPrestataireForm
-from .models import Prestataire, Reservation, Service, desactiver_comptes
+from .models import (Avis, Formule, HistoriqueTarif, Indisponibilite, Prestataire, PrestataireService, Reservation, Service,
+                     Tarif, desactiver_comptes)
 
 
 def _prevenir(request, fiche):
@@ -25,6 +26,21 @@ class ServiceAdmin(admin.ModelAdmin):
         return obj.prestataires.count()
 
 
+class PrestataireServiceInline(admin.TabularInline):
+    """Services du prestataire (modèle intermédiaire : actif / inactif, description courte)."""
+    model = PrestataireService
+    extra = 0
+    max_num = 3
+    fields = ("service", "actif", "description")
+
+
+class FormuleInline(admin.TabularInline):
+    """Formules de la vitrine 3D (en général 3 par service)."""
+    model = Formule
+    extra = 0
+    fields = ("service", "nom", "description", "prix", "unite", "ordre")
+
+
 @admin.register(Prestataire)
 class PrestataireAdmin(admin.ModelAdmin):
     """US 4.6 : liste, filtre par service, sélection des services ; e-mail unique (formulaire).
@@ -36,14 +52,15 @@ class PrestataireAdmin(admin.ModelAdmin):
     list_display = ("nom", "telephone", "email", "statut_validation", "cree_par", "date_validation")
     list_filter = ("statut_validation", "services__type", "services")
     search_fields = ("nom", "email", "telephone")
-    filter_horizontal = ("services",)
+    inlines = (PrestataireServiceInline, FormuleInline)
     # compte : rattaché seulement par l'inscription publique ou « Inviter le prestataire » (jamais à la main,
     # pour qu'aucun compte prestataire ne se retrouve sans fiche)
     readonly_fields = ("compte", "cree_par", "valide_par", "date_validation")
     list_select_related = ("cree_par",)
     actions = ("approuver", "refuser")
     fieldsets = (
-        (None, {"fields": ("nom", "photo", "telephone", "email", "services", "compte")}),
+        (None, {"fields": ("nom", "photo", "telephone", "email", "compte")}),
+        ("Vitrine 3D", {"fields": ("ville", "specialite", "objet_signature")}),
         ("Validation", {"fields": ("statut_validation", "motif_refus", "cree_par", "valide_par", "date_validation")}),
     )
 
@@ -122,4 +139,44 @@ class ReservationAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         """Supervision seulement : l'admin ne réserve pas (la réservation est faite par l'organisateur)."""
+        return False
+
+
+class HistoriqueTarifInline(admin.TabularInline):
+    model = HistoriqueTarif
+    extra = 0
+    can_delete = False
+    readonly_fields = ("ancien_prix", "nouveau_prix", "date")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Tarif)
+class TarifAdmin(admin.ModelAdmin):
+    list_display = ("prestataire_service", "prix_base", "unite", "majoration_weekend", "date_modification")
+    list_filter = ("unite",)
+    search_fields = ("prestataire_service__prestataire__nom", "prestataire_service__service__nom")
+    inlines = (HistoriqueTarifInline,)
+
+
+@admin.register(Indisponibilite)
+class IndisponibiliteAdmin(admin.ModelAdmin):
+    list_display = ("prestataire", "date", "creneau", "motif")
+    list_filter = ("creneau",)
+    search_fields = ("prestataire__nom",)
+    date_hierarchy = "date"
+
+
+@admin.register(Avis)
+class AvisAdmin(admin.ModelAdmin):
+    """Supervision des avis : lecture seule (un avis scellé ne se modifie plus)."""
+    list_display = ("reservation", "note_qualite", "note_ponctualite", "note_elegance", "date")
+    search_fields = ("reservation__prestataire__nom", "reservation__evenement__titre")
+    readonly_fields = ("reservation", "note_qualite", "note_ponctualite", "note_elegance", "commentaire", "date")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False
