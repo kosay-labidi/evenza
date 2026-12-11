@@ -1,32 +1,27 @@
 {% extends "ressources/base.html" %}
-{% block title %}{% if object %}Modifier{% else %}Ajouter{% endif %} une ressource · Évenza{% endblock %}
+{% block title %}{% if object %}Modifier{% else %}Ajouter{% endif %} une ressource{% endblock %}
+{% block eyebrow %}{% if object %}Ressources · {{ object.get_categorie_display }}{% else %}Ressources{% endif %}{% endblock %}
+{% block heading %}{% if object %}Modifier « {{ object.nom }} »{% else %}Ajouter une ressource{% endif %}{% endblock %}
 {% block content %}
-<div class="sectionhead">
-  <div>
-    <p class="eyebrow">RESSOURCES</p>
-    <h1>{% if object %}Modifier · {{ object.nom }}{% else %}Ajouter une ressource{% endif %}</h1>
-  </div>
-</div>
-
-<div class="panel formpanel">
-  <form class="formgrid" method="post" enctype="multipart/form-data" novalidate>
+<section class="card form-card res-panneau-form">
+  <form class="form res-grille" method="post" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
-    {{ form.non_field_errors }}
+    {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
     {% for field in form %}
-      <div class="field {% if field.name == 'description' or field.name == 'photo' %}full{% endif %}">
+      <div class="field{% if field.name == 'description' or field.name == 'photo' %} full{% endif %}{% if field.errors %} has-error{% endif %}">
         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
         {{ field }}
-        {% if field.name == 'photo' %}<img id="photo-preview" class="photo-large" alt="Aperçu de la photo" hidden style="margin-top:10px">{% endif %}
-        {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
-        {{ field.errors }}
+        {% if field.name == 'photo' %}<img id="photo-preview" class="res-photo" alt="Aperçu de la photo" hidden style="max-width:280px;margin-top:10px">{% endif %}
+        {% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}
+        {% for e in field.errors %}<small class="err">{{ e }}</small>{% endfor %}
       </div>
     {% endfor %}
-    <div class="buttonrow full">
-      <button class="button" type="submit">Enregistrer</button>
-      <a class="lightbutton" href="{% if object %}{% url 'ressources:detail' object.pk %}{% else %}{% url 'ressources:liste' %}{% endif %}">Annuler</a>
+    <div class="actions">
+      <button class="btn primary" type="submit">Enregistrer</button>
+      <a class="btn ghost" href="{% if object %}{% url 'ressources:detail' object.pk %}{% else %}{% url 'ressources:liste' %}{% endif %}">Annuler</a>
     </div>
   </form>
-</div>
+</section>
 <script>
 document.addEventListener('change', function (e) {
   if (e.target.type === 'file' && e.target.name === 'photo') {

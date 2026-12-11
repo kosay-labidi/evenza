@@ -37,6 +37,11 @@ MODULE = Module(
             ("auto_affectation",)
         ),
         Lien(
+            "Calendrier d'occupation",
+            "ressources:calendrier",
+            ("calendrier", "calendrier_ressource")
+        ),
+        Lien(
             "Scanner un lot",
             "ressources:scanner",
             ("scanner", "lot", "lot_etiquette")

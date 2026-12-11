@@ -1,22 +1,25 @@
 {% if ressource.seuil_revision %}
-<div class="panel formpanel">
-  <h3>Maintenance préventive</h3>
-  <p>Sorties depuis la dernière révision : <strong>{{ ressource.sorties_depuis_revision }} / {{ ressource.seuil_revision }}</strong></p>
+<section class="panel">
+  <div class="panel-head"><h2>Maintenance préventive</h2>
+    <span class="badge{% if ressource.revision_requise %} err{% elif ressource.revision_proche %} warn{% else %} ok{% endif %}">{{ ressource.sorties_depuis_revision }} / {{ ressource.seuil_revision }} sorties</span></div>
+  <p class="res-aide">Sorties depuis la dernière révision : <strong>{{ ressource.sorties_depuis_revision }} / {{ ressource.seuil_revision }}</strong></p>
   {% if ressource.revision_requise %}
-    <p class="alert error">Révision obligatoire : la ressource est bloquée.</p>
+    <p class="msg error">Révision obligatoire : la ressource est bloquée.</p>
   {% elif ressource.revision_proche %}
-    <p class="alert warn">Révision à prévoir après la prochaine sortie.</p>
+    <p class="msg warning">Révision à prévoir après la prochaine sortie.</p>
   {% endif %}
-  <form class="formgrid" method="post" action="{% url 'ressources:revision' ressource.pk %}">
+  <form class="form res-grille" method="post" action="{% url 'ressources:revision' ressource.pk %}" style="margin-top:16px">
     {% csrf_token %}
     <div class="field full">
       <label for="note">Travaux effectués</label>
       <input id="note" type="text" name="note" maxlength="200" required>
     </div>
-    <button class="button" type="submit">Enregistrer la révision</button>
+    <div class="actions"><button class="btn primary sm" type="submit">Enregistrer la révision</button></div>
   </form>
-  {% for r in ressource.revisions.all %}
-    <p class="helptext">{{ r.faite_le|date:"d/m/Y H:i" }} : {{ r.note }}</p>
-  {% endfor %}
-</div>
+  {% if ressource.revisions.all %}
+  <ul class="res-historique">
+    {% for r in ressource.revisions.all %}<li>{{ r.faite_le|date:"d/m/Y H:i" }} : {{ r.note }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
 {% endif %}

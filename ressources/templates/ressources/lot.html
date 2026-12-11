@@ -1,36 +1,32 @@
 {% extends "ressources/base.html" %}
-{% block title %}Lot {{ lot.ressource.nom }} · Évenza{% endblock %}
+{% block title %}Lot {{ lot.ressource.nom }} · Ressources{% endblock %}
+{% block eyebrow %}Ressources · Lot scanné{% endblock %}
+{% block heading %}{{ lot.quantite }} × {{ lot.ressource.nom }}{% endblock %}
+{% block intro_wrap %}<p>{{ lot.evenement.titre }} · <span class="badge{% if lot.retourne_le %}{% if lot.manquants %} warn{% else %} ok{% endif %}{% endif %}">{{ lot.statut_lot }}</span></p>{% endblock %}
+{% block page_actions %}<a class="btn ghost" href="{% url 'ressources:scanner' %}">Scanner un autre lot</a>{% endblock %}
 {% block content %}
-<div class="sectionhead">
-  <div>
-    <p class="eyebrow">RESSOURCES / LOT SCANNÉ</p>
-    <h1>{{ lot.quantite }} × {{ lot.ressource.nom }}</h1>
-    <p>{{ lot.evenement.titre }} · <span class="badge">{{ lot.statut_lot }}</span></p>
-  </div>
-  <a class="lightbutton" href="{% url 'ressources:scanner' %}">Scanner un autre lot</a>
-</div>
-<div class="panel formpanel">
+<section class="card form-card res-panneau-form">
   {% if not lot.sorti_le %}
-    <form class="formgrid" method="post">{% csrf_token %}
-      <p class="full">Le matériel quitte le dépôt.</p>
-      <button class="button" name="action" value="sortie">Confirmer la sortie</button>
+    <form class="form" method="post">{% csrf_token %}
+      <p class="lead" style="margin:0">Le matériel quitte le dépôt.</p>
+      <div class="actions"><button class="btn primary" name="action" value="sortie">Confirmer la sortie</button></div>
     </form>
   {% elif not lot.retourne_le %}
-    <form class="formgrid" method="post">{% csrf_token %}
-      <p class="full">Sorti le {{ lot.sorti_le|date:"d/m/Y H:i" }}.</p>
+    <form class="form" method="post">{% csrf_token %}
+      <p class="muted" style="margin:0">Sorti le {{ lot.sorti_le|date:"d/m/Y H:i" }}.</p>
       <div class="field">
         <label for="qte">Quantité retournée</label>
         <input id="qte" type="number" name="quantite_retournee" min="0" max="{{ lot.quantite }}" value="{{ lot.quantite }}" required>
       </div>
-      <button class="button" name="action" value="retour">Confirmer le retour</button>
+      <div class="actions"><button class="btn primary" name="action" value="retour">Confirmer le retour</button></div>
     </form>
   {% else %}
-    <p>Sorti le {{ lot.sorti_le|date:"d/m/Y H:i" }}, retourné le {{ lot.retourne_le|date:"d/m/Y H:i" }} :
+    <p style="margin-top:0">Sorti le {{ lot.sorti_le|date:"d/m/Y H:i" }}, retourné le {{ lot.retourne_le|date:"d/m/Y H:i" }} :
        <strong>{{ lot.quantite_retournee }} / {{ lot.quantite }}</strong>.</p>
     {% if lot.manquants %}
-      <p class="alert warn">{{ lot.manquants }} unité(s) manquante(s).
-        <a href="{% url 'ressources:inventaire_compter' lot.ressource.pk %}"><strong>Faire l'inventaire →</strong></a></p>
+      <div class="msg warning"><div>{{ lot.manquants }} unité(s) manquante(s).
+        <a href="{% url 'ressources:inventaire_compter' lot.ressource.pk %}"><strong>Faire l'inventaire →</strong></a></div></div>
     {% endif %}
   {% endif %}
-</div>
+</section>
 {% endblock %}

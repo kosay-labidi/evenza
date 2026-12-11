@@ -123,7 +123,7 @@ html.bc-arm .msg.bc-dup{animation:bc-show 0s linear 9s forwards}
 {{ billet_js|json_script:"billet-data" }}
 {% endblock %}
 {% block extra_js %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="{% static 'vendor/qrcode.min.js' %}"></script>
 <script>
 (() => {
   const el = document.getElementById("qr"), B = JSON.parse(document.getElementById("billet-data").textContent);

@@ -1,30 +1,36 @@
 {% extends "ressources/base.html" %}
-{% block title %}Compter {{ ressource.nom }} · Évenza{% endblock %}
+{% block title %}Compter {{ ressource.nom }} · Ressources{% endblock %}
+{% block eyebrow %}Inventaire physique{% endblock %}
+{% block heading %}{{ ressource.nom }}{% endblock %}
+{% block page_actions %}<a class="btn ghost" href="{% url 'ressources:inventaire' %}">← Inventaire</a>{% endblock %}
 {% block content %}
-<div class="sectionhead">
-  <div>
-    <p class="eyebrow">INVENTAIRE PHYSIQUE</p>
-    <h1>{{ ressource.nom }}</h1>
-  </div>
-  <a class="lightbutton" href="{% url 'ressources:inventaire' %}">← Retour</a>
-</div>
-<div class="panel formpanel">
-  <form class="formgrid" method="post">
+<section class="card form-card res-panneau-form">
+  <form class="form" method="post">
     {% csrf_token %}
     {% if ecart %}
-      <div class="alert warn full">Stock attendu : <strong>{{ theorique }}</strong> · Écart : <strong>{{ ecart }}</strong>.
-        Justifiez-le pour corriger le stock.</div>
+      <div class="msg warning"><div>Stock attendu : <strong>{{ theorique }}</strong> · Écart : <strong>{{ ecart }}</strong>.
+        Justifiez-le pour corriger le stock.</div></div>
       {{ form.theorique_vu }}
     {% endif %}
-    <div class="field full">
+    <div class="field{% if form.stock_compte.errors %} has-error{% endif %}">
       <label for="{{ form.stock_compte.id_for_label }}">{{ form.stock_compte.label }}</label>
-      {{ form.stock_compte }}{{ form.stock_compte.errors }}
+      {{ form.stock_compte }}
+      {% for e in form.stock_compte.errors %}<small class="err">{{ e }}</small>{% endfor %}
     </div>
     {% if ecart %}
-      <div class="field full"><label for="{{ form.motif.id_for_label }}">{{ form.motif.label }}</label>{{ form.motif }}{{ form.motif.errors }}</div>
-      <div class="field full"><label for="{{ form.justification.id_for_label }}">{{ form.justification.label }}</label>{{ form.justification }}{{ form.justification.errors }}</div>
+      <div class="field{% if form.motif.errors %} has-error{% endif %}">
+        <label for="{{ form.motif.id_for_label }}">{{ form.motif.label }}</label>{{ form.motif }}
+        {% for e in form.motif.errors %}<small class="err">{{ e }}</small>{% endfor %}
+      </div>
+      <div class="field{% if form.justification.errors %} has-error{% endif %}">
+        <label for="{{ form.justification.id_for_label }}">{{ form.justification.label }}</label>{{ form.justification }}
+        {% for e in form.justification.errors %}<small class="err">{{ e }}</small>{% endfor %}
+      </div>
     {% endif %}
-    <button class="button" type="submit">{% if ecart %}Justifier et corriger{% else %}Valider le comptage{% endif %}</button>
+    <div class="actions">
+      <button class="btn primary" type="submit">{% if ecart %}Justifier et corriger{% else %}Valider le comptage{% endif %}</button>
+      <a class="btn ghost" href="{% url 'ressources:inventaire' %}">Annuler</a>
+    </div>
   </form>
-</div>
+</section>
 {% endblock %}

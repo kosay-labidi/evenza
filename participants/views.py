@@ -15,7 +15,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, DeleteView, DetailView, FormView, ListView, TemplateView, UpdateView
 
 from core import permissions
@@ -367,7 +367,7 @@ class CheckinView(ProprietaireEvenementMixin, FormView):
     def get_context_data(self, **kwargs):
         e = self.get_evenement()
         return super().get_context_data(evenement=e, presents=e.inscriptions.assistees().count(),
-                                        commence=e.date_debut <= timezone.now(), url_liste=self.url_liste(e), **kwargs)
+                                        commence=e.date_debut <= timezone.now(), **kwargs)
 
     def veut_json(self):
         """Le scan par caméra (fetch) demande une réponse JSON ; le formulaire classique garde la redirection."""

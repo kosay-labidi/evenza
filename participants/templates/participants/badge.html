@@ -1,4 +1,4 @@
-{% extends "app_base.html" %}{% block title %}Badge{% endblock %}
+{% extends "app_base.html" %}{% load static %}{% block title %}Badge{% endblock %}
 {% block banner %}{% include "partials/banner.html" with sur_titre=evenement.titre titre="Badge" texte=peut_imprimer|yesno:"Badge nominatif de ce participant.,Votre badge nominatif. Il sera imprimé et remis par l'organisateur de l'événement." %}{% endblock %}
 {% block content %}
 {% include "participants/_badge_style.html" %}
@@ -81,7 +81,7 @@ html.bga-arm .bg-card{visibility:hidden;animation:bga-failsafe 0s linear 8s forw
 </div>
 {% else %}<p class="muted">Le badge n'est disponible que pour une réservation confirmée (statut actuel : {{ i.get_statut_display }}).</p>{% endif %}
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="{% static 'vendor/qrcode.min.js' %}"></script>
 <script>
 document.querySelectorAll(".bg-qr").forEach(el => { if (window.QRCode) new QRCode(el, {text: el.dataset.code, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M}); });
 (function () {

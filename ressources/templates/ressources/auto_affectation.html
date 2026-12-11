@@ -1,68 +1,63 @@
 {% extends "ressources/base.html" %}
-{% block title %}Affectation automatique · Évenza{% endblock %}
+{% block title %}Affectation automatique · Ressources{% endblock %}
+{% block heading %}Affectation automatique{% endblock %}
+{% block intro_wrap %}<p>Indiquez le besoin de l’événement : le système propose quelles ressources affecter.</p>{% endblock %}
+{% block page_actions %}<a class="btn ghost" href="{% url 'ressources:liste' %}">← Liste</a>{% endblock %}
 {% block content %}
-<div class="sectionhead">
-  <div>
-    <p class="eyebrow">RESSOURCES / MÉTIER AVANCÉ</p>
-    <h1>Affectation automatique</h1>
-    <p>Indiquez le besoin de l’événement : le système propose quelles ressources affecter.</p>
-  </div>
-  <a class="lightbutton" href="{% url 'ressources:liste' %}">← Retour</a>
-</div>
-
-<div class="panel formpanel">
-  <form class="formgrid" method="post">
+<div class="dash-grid one">
+<section class="panel res-panneau-form">
+  <div class="panel-head"><h2>Besoin</h2></div>
+  <form class="form res-grille" method="post">
     {% csrf_token %}
-    {{ form.non_field_errors }}
+    {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
     {% for field in form %}
-      <div class="field {% if field.name == 'evenement' %}full{% endif %}">
+      <div class="field{% if field.name == 'evenement' %} full{% endif %}{% if field.errors %} has-error{% endif %}">
         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
         {{ field }}
-        {{ field.errors }}
+        {% for e in field.errors %}<small class="err">{{ e }}</small>{% endfor %}
       </div>
     {% endfor %}
-    <button class="button" type="submit" name="action" value="proposer">Proposer un plan</button>
+    <div class="actions"><button class="btn primary" type="submit" name="action" value="proposer">Proposer un plan</button></div>
   </form>
-</div>
+</section>
 
 {% if propose %}
-<div class="panel formpanel">
-  <h3>Plan proposé</h3>
+<section class="panel">
+  <div class="panel-head"><h2>Plan proposé</h2></div>
   {% if lignes %}
-  <div class="tablewrap">
-    <table>
-      <thead><tr><th>PHOTO</th><th>RESSOURCE</th><th>À AFFECTER</th><th>DISPONIBLE SUR LA PÉRIODE</th></tr></thead>
-      <tbody>
-      {% for l in lignes %}
-        <tr><td>{% include "ressources/_photo.html" with ressource=l.ressource %}</td><td>{{ l.ressource.nom }}</td><td>{{ l.quantite }}</td><td>{{ l.disponible }}</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th><span class="sr-only">Photo</span></th><th>Ressource</th><th>À affecter</th><th>Disponible sur la période</th></tr></thead>
+    <tbody>
+    {% for l in lignes %}
+      <tr><td>{% include "ressources/_photo.html" with ressource=l.ressource %}</td><td><b>{{ l.ressource.nom }}</b></td><td>{{ l.quantite }}</td><td>{{ l.disponible }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
   {% else %}
-  <p class="alert warn">Aucune ressource de cette catégorie n’est disponible sur la période.</p>
+  <p class="msg warning">Aucune ressource de cette catégorie n’est disponible sur la période.</p>
   {% endif %}
 
   {% if manque %}
-  <div class="alert info" style="margin-top:16px"><strong>Il manque {{ manque }} unité(s).</strong>
+  <div class="msg warning" style="margin-top:16px"><div><strong>Il manque {{ manque }} unité(s).</strong>
     <ul>
       <li>Louer {{ manque }} unité(s) chez un fournisseur externe.</li>
       <li>Ou réduire le besoin, ou choisir une autre catégorie équivalente.</li>
-    </ul>
+    </ul></div>
   </div>
   {% endif %}
 
   {% if lignes %}
-  <form class="buttonrow" method="post" style="margin-top:20px">
+  <form method="post" class="actions" style="margin-top:20px">
     {% csrf_token %}
     <input type="hidden" name="evenement" value="{{ form.evenement.value }}">
     <input type="hidden" name="categorie" value="{{ form.categorie.value }}">
     <input type="hidden" name="quantite" value="{{ form.quantite.value }}">
-    <button class="button" type="submit" name="action" value="confirmer">
+    <button class="btn primary" type="submit" name="action" value="confirmer">
       {% if manque %}Confirmer la partie disponible{% else %}Confirmer ce plan{% endif %}
     </button>
   </form>
   {% endif %}
-</div>
+</section>
 {% endif %}
+</div>
 {% endblock %}

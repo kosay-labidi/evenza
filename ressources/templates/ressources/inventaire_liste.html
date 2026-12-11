@@ -1,55 +1,53 @@
 {% extends "ressources/base.html" %}
-{% block title %}Inventaire physique · Évenza{% endblock %}
+{% block title %}Inventaire physique · Ressources{% endblock %}
+{% block heading %}Inventaire physique{% endblock %}
+{% block intro_wrap %}<p>Comptez le stock réel du dépôt et expliquez les écarts.</p>{% endblock %}
+{% block page_actions %}<a class="btn ghost" href="{% url 'ressources:liste' %}">← Liste</a>{% endblock %}
 {% block content %}
-<div class="sectionhead">
-  <div>
-    <p class="eyebrow">RESSOURCES / MÉTIER AVANCÉ</p>
-    <h1>Inventaire physique</h1>
-    <p>Comptez le stock réel du dépôt et expliquez les écarts.</p>
-  </div>
-</div>
-<div class="tablewrap">
-  <table>
-    <thead><tr><th>RESSOURCE</th><th>TOTAL</th><th>SORTI</th><th>ATTENDU AU DÉPÔT</th><th>DERNIER COMPTAGE</th><th>ACTION</th></tr></thead>
+<div class="dash-grid one">
+<section class="panel">
+  <div class="panel-head"><h2>Stock à compter</h2></div>
+  <div class="table-wrap flat"><table class="table">
+    <thead><tr><th>Ressource</th><th>Total</th><th>Sorti</th><th>Attendu au dépôt</th><th>Dernier comptage</th><th><span class="sr-only">Action</span></th></tr></thead>
     <tbody>
     {% for r in ressources %}
       <tr>
-        <td>{{ r.nom }}</td>
+        <td><a class="res-nom" href="{% url 'ressources:detail' r.pk %}">{{ r.nom }}</a></td>
         <td>{{ r.quantite_totale }}</td>
         <td>{{ r.quantite_en_sortie }}</td>
         <td>{{ r.stock_theorique }}</td>
-        <td>{% with d=r.inventaires.all.0 %}{% if d %}{{ d.compte_le|date:"d/m/Y" }}{% else %}Jamais{% endif %}{% endwith %}</td>
-        <td><a class="lightbutton" href="{% url 'ressources:inventaire_compter' r.pk %}">Compter</a></td>
+        <td>{% with d=r.inventaires.all.0 %}{% if d %}{{ d.compte_le|date:"d/m/Y" }}{% else %}<span class="muted">Jamais</span>{% endif %}{% endwith %}</td>
+        <td><a class="btn ghost sm" href="{% url 'ressources:inventaire_compter' r.pk %}">Compter</a></td>
       </tr>
     {% empty %}
-      <tr><td colspan="6" class="empty">Aucune ressource.</td></tr>
+      <tr><td colspan="6" class="muted">Aucune ressource.</td></tr>
     {% endfor %}
     </tbody>
-  </table>
-</div>
-<div class="panel">
-  <h3>Historique des comptages</h3>
+  </table></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Historique des comptages</h2></div>
   {% if historique %}
-  <div class="tablewrap">
-    <table>
-      <thead><tr><th>RESSOURCE</th><th>DATE</th><th>ATTENDU</th><th>COMPTÉ</th><th>ÉCART</th><th>MOTIF / JUSTIFICATION</th><th>PAR</th></tr></thead>
-      <tbody>
-      {% for i in historique %}
-        <tr>
-          <td>{{ i.ressource.nom }}</td>
-          <td>{{ i.compte_le|date:"d/m/Y H:i" }}</td>
-          <td>{{ i.stock_theorique }}</td>
-          <td>{{ i.stock_compte }}</td>
-          <td><span class="badge {% if i.ecart %}warn{% else %}good{% endif %}">{{ i.ecart }}</span></td>
-          <td>{% if i.ecart %}<strong>{{ i.get_motif_display }}</strong> : {{ i.justification }}{% else %}—{% endif %}</td>
-          <td>{{ i.compte_par|default:"—" }}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <div class="table-wrap flat"><table class="table">
+    <thead><tr><th>Ressource</th><th>Date</th><th>Attendu</th><th>Compté</th><th>Écart</th><th>Motif / justification</th><th>Par</th></tr></thead>
+    <tbody>
+    {% for i in historique %}
+      <tr>
+        <td><b>{{ i.ressource.nom }}</b></td>
+        <td>{{ i.compte_le|date:"d/m/Y H:i" }}</td>
+        <td>{{ i.stock_theorique }}</td>
+        <td>{{ i.stock_compte }}</td>
+        <td><span class="badge{% if i.ecart %} warn{% else %} ok{% endif %}">{{ i.ecart }}</span></td>
+        <td>{% if i.ecart %}<strong>{{ i.get_motif_display }}</strong> : {{ i.justification }}{% else %}—{% endif %}</td>
+        <td>{{ i.compte_par|default:"—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
   {% else %}
-  <p class="empty">Aucun comptage pour le moment.</p>
+  <p class="muted">Aucun comptage pour le moment.</p>
   {% endif %}
+</section>
 </div>
 {% endblock %}

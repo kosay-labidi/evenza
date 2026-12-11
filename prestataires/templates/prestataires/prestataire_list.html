@@ -1,5 +1,5 @@
 {% extends "prestataires/base_prestataires.html" %}{% load static %}{% block title %}Prestataires{% endblock %}
-{% block app_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/prestataire-espace.css' %}?v=1"><link rel="stylesheet" href="{% static 'prestataires/css/liste.css' %}?v=3"><link rel="stylesheet" href="{% static 'prestataires/carte.css' %}?v=5">{% if vue == "carte" %}
+{% block app_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/prestataire-espace.css' %}?v=1"><link rel="stylesheet" href="{% static 'prestataires/css/liste.css' %}?v=3"><link rel="stylesheet" href="{% static 'prestataires/carte.css' %}?v=6">{% if vue == "carte" %}
 <link rel="stylesheet" href="{% static 'prestataires/lib/leaflet/leaflet.css' %}">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&display=swap">{% endif %}{% endblock %}
 {% block ariane %}<li><span aria-current="page">Prestataires</span></li>{% endblock %}
