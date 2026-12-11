@@ -1,0 +1,10 @@
+{% autoescape off %}Bonjour {{ prenom }},
+
+Vous avez demandé à vous connecter à Évenza sans mot de passe. Ouvrez ce lien (valable {{ minutes }} minutes, une seule fois) :
+{{ bouton_url }}
+
+Si vous n'avez rien demandé, ignorez cet e-mail : personne ne pourra se connecter sans ce lien.
+
+{% include "emails/_pied.txt" %}
+Vous recevez cet e-mail car une connexion par lien a été demandée pour votre adresse.
+{% endautoescape %}

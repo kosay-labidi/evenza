@@ -1,2 +1,25 @@
-{% extends "form_base.html" %}{% block title %}Donner un avis{% endblock %}
-{% block eyebrow %}{{ inscription.evenement }}{% endblock %}{% block heading %}Votre avis{% endblock %}{% block submit %}Envoyer{% endblock %}
+{% extends "app_base.html" %}{% block title %}{% if object %}Modifier mon avis{% else %}Donner un avis{% endif %}{% endblock %}
+{% block banner %}{% include "partials/banner.html" with sur_titre=inscription.evenement.titre titre=object|yesno:"Modifier mon avis,Votre avis" texte="Votre note et votre commentaire aident l'organisateur et les futurs participants." %}{% endblock %}
+{% block content %}
+{% include "participants/_avis_style.html" %}
+<section class="av-card">
+  <form method="post" class="form" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    <fieldset class="av-rate{% if form.note.errors %} has-error{% endif %}">
+      <legend>{{ form.note.label }}</legend>
+      <div class="av-stars" role="radiogroup" aria-label="Note de 1 à 5 étoiles">
+        {% for radio in form.note %}{{ radio.tag }}<label class="av-star" for="{{ radio.id_for_label }}" title="{{ radio.choice_label }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.6l-5.8 3.1 1.1-6.5L2.6 9.6l6.5-.9z"/></svg><span class="sr-only">{{ radio.choice_label }}</span></label>{% endfor %}
+      </div>
+      <div class="av-out" aria-live="polite"></div>
+      {% for e in form.note.errors %}<small class="err">{{ e }}</small>{% endfor %}
+    </fieldset>
+    <div class="field{% if form.commentaire.errors %} has-error{% endif %}">
+      <label for="{{ form.commentaire.id_for_label }}">Votre commentaire <span class="muted">(facultatif)</span></label>
+      {{ form.commentaire }}
+      {% for e in form.commentaire.errors %}<small class="err">{{ e }}</small>{% endfor %}
+    </div>
+    <div class="actions"><button class="btn primary" type="submit">{% if object %}Enregistrer{% else %}Envoyer mon avis{% endif %}</button><a class="btn ghost" href="{% url 'participants:mes_inscriptions' %}">Annuler</a></div>
+  </form>
+</section>
+{% include "participants/_avis_js.html" %}
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "auth_base.html" %}{% block title %}Désactiver la double authentification{% endblock %}
+{% block card %}
+<div class="auth-head"><div class="icon-badge" aria-hidden="true">{% include "partials/icon.html" with nom="bouclier" taille=26 %}</div>
+  <h1>Désactiver la double authentification</h1>
+  <p class="muted">Sans elle, votre mot de passe suffira pour vous connecter. Confirmez avec votre mot de passe.</p></div>
+<form method="post" class="aform" novalidate>{% csrf_token %}
+  <div class="afield{% if erreur %} has-error{% endif %}">
+    <label for="id_mot_de_passe">Mot de passe</label>
+    <div class="ainput"><input type="password" name="mot_de_passe" id="id_mot_de_passe" autocomplete="current-password" required
+           {% if erreur %}aria-invalid="true" aria-describedby="mdp-err"{% endif %}>
+      <button type="button" class="eye" data-eye="id_mot_de_passe" aria-pressed="false">Afficher</button></div>
+    {% if erreur %}<small class="err" id="mdp-err" role="alert">{{ erreur }}</small>{% endif %}
+  </div>
+  <button class="btn danger full" type="submit">Désactiver</button>
+</form>
+<p class="auth-alt"><a href="{% url 'utilisateurs:profil' %}?onglet=securite">← Garder la double authentification</a></p>
+{% endblock %}

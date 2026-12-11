@@ -1,0 +1,9 @@
+{% extends "auth_base.html" %}{% load static %}{% block title %}Vérification en deux étapes{% endblock %}
+{% block card %}
+<div class="auth-head"><div class="icon-badge" aria-hidden="true">{% include "partials/icon.html" with nom="bouclier" taille=26 %}</div>
+  <h1>Vérification en deux étapes</h1>
+  <p class="muted">Nous venons d'envoyer un code à 6 chiffres à <strong>{{ email_masque }}</strong>. Il est valable {{ minutes }} minutes.</p></div>
+{% include "utilisateurs/_code_saisie.html" %}
+<p class="auth-alt"><a href="{% url 'utilisateurs:login' %}">← Retour à la connexion</a></p>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/code_verification.js' %}?v=1" defer></script>{% endblock %}

@@ -1,0 +1,89 @@
+/* =====================================================================================
+   Évenza · Tableau de bord de l'administrateur, style « Épinglé au mur »
+   Chargé seulement par core/dashboard.html quand user.est_admin. Toutes les classes : « adm-… ».
+   ===================================================================================== */
+.adm{--adm-creme:#F7F2EA;--adm-sable:#E5D5C3;--adm-or:#C5A880;--adm-bronze:#A58A68;--adm-encre:#38302C;
+  --adm-titre:var(--font-display,"Bodoni Moda",Didot,Georgia,serif);--adm-texte:var(--font-body,"Manrope",system-ui,sans-serif);
+  --adm-main:"Caveat","Segoe Print",cursive;--adm-ombre:0 1px 2px rgba(56,48,44,.04),0 18px 40px -26px rgba(56,48,44,.3);
+  display:flex;flex-direction:column;gap:26px;color:var(--adm-encre);font-family:var(--adm-texte)}
+
+/* ---------- En-tête ---------- */
+.adm-tete{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-top:4px}
+.adm-date{margin:0 0 6px;font-size:.82rem;letter-spacing:.08em;color:var(--adm-bronze)}
+.adm-titre{margin:0;font-family:var(--adm-titre);font-weight:400;font-size:clamp(2.4rem,5vw,3.6rem);line-height:1.04;letter-spacing:-.01em}
+.adm-titre em,.adm-h2 em{font-style:italic;color:var(--adm-bronze)}
+.adm-tete-droite{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.adm-espace{margin:0;font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--adm-bronze)}
+
+/* ---------- Grille 55 / 45 ---------- */
+.adm-grille{display:grid;grid-template-columns:minmax(0,55fr) minmax(0,45fr);gap:24px;align-items:start}
+.adm-colonne{display:flex;flex-direction:column;gap:24px;min-width:0}
+.adm-carte{background:var(--adm-creme);border:1px solid rgba(197,168,128,.35);border-radius:24px;box-shadow:var(--adm-ombre);padding:26px;min-width:0}
+.adm-carte-tete{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+.adm-h2{margin:0 0 14px;font-family:var(--adm-titre);font-weight:400;font-size:1.6rem;line-height:1.15}
+.adm-carte-tete .adm-h2{margin:0}
+.adm-h3{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--adm-bronze)}
+.adm-lien{font-size:.85rem;color:var(--adm-bronze);text-underline-offset:3px}
+.adm a:focus-visible{outline:2px solid var(--adm-bronze);outline-offset:3px;border-radius:8px}
+.adm-vide{color:rgba(56,48,44,.65);font-family:var(--adm-titre);font-style:italic;margin:10px 0 0}
+
+/* ---------- Prochains événements ---------- */
+.adm-liste{list-style:none;margin:0;padding:0}
+.adm-liste li+li{border-top:1px solid rgba(197,168,128,.4)}
+.adm-ligne{display:flex;align-items:center;gap:16px;padding:14px 4px;color:inherit;text-decoration:none;transition:background .25s}
+.adm-ligne:hover{background:rgba(229,213,195,.35)}
+.adm-vignette{flex:none;width:58px;height:58px;border-radius:14px;object-fit:cover;background:var(--adm-sable)}
+.adm-ligne-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.adm-ligne-titre{font-family:var(--adm-titre);font-size:1.15rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-ligne-meta{font-size:.82rem;color:rgba(56,48,44,.65)}
+.adm-jx{flex:none;padding:5px 11px;border-radius:999px;background:var(--adm-sable);font-size:.78rem;font-weight:600;letter-spacing:.04em}
+
+/* ---------- Mur de souvenirs ---------- */
+.adm-mur{background:repeating-linear-gradient(135deg,var(--adm-sable) 0 14px,#E9DBCB 14px 15px);border-color:rgba(165,138,104,.35)}
+.adm-polaroids{list-style:none;margin:6px 0 4px;padding:14px 4px 6px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:start}
+.adm-polaroid{position:relative;background:#FFFDF9;padding:9px 9px 6px;box-shadow:0 12px 22px -12px rgba(56,48,44,.45);
+  transition:transform .35s cubic-bezier(.22,.8,.24,1),box-shadow .35s}
+.adm-polaroid a{display:block;color:inherit;text-decoration:none}
+.adm-pol-1{transform:rotate(-5deg)}
+.adm-pol-2{transform:rotate(3deg) translateY(10px)}
+.adm-pol-moi{transform:rotate(-2deg) translateY(4px)}
+.adm-polaroid:hover,.adm-polaroid:focus-within{transform:rotate(0) scale(1.07);z-index:2;box-shadow:0 22px 34px -14px rgba(56,48,44,.5)}
+.adm-pol-photo{display:block;aspect-ratio:1;background:var(--adm-sable);overflow:hidden}
+.adm-pol-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.adm-initiales{display:grid;place-items:center;width:100%;height:100%;font-family:var(--adm-titre);font-style:italic;font-size:2.4rem;color:var(--adm-bronze)}
+.adm-pol-legende{display:block;padding-top:6px;text-align:center;font-family:var(--adm-main);font-size:1.25rem;line-height:1.1;color:var(--adm-encre);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adm-pol-vide .adm-pol-legende{color:rgba(56,48,44,.5)}
+.adm-punaise{position:absolute;top:-7px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;z-index:1;
+  background:radial-gradient(circle at 35% 30%,#F3E2BE,var(--adm-or) 55%,#8B6A3C);box-shadow:0 3px 4px rgba(56,48,44,.35)}
+
+/* ---------- En un coup d'œil ---------- */
+.adm-tuiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.adm-tuile{position:relative;display:flex;flex-direction:column;gap:4px;height:100%;padding:16px 18px;border-radius:18px;background:#FFFDF9;
+  border:1px solid rgba(197,168,128,.3);color:inherit;text-decoration:none;transition:border-color .25s,transform .25s}
+a.adm-tuile:hover{border-color:var(--adm-or);transform:translateY(-2px)}
+.adm-chiffre{font-family:var(--adm-titre);font-weight:400;font-size:2.5rem;line-height:1}
+.adm-tuile span:last-child{font-size:.82rem;color:rgba(56,48,44,.7)}
+.adm-point{position:absolute;top:14px;right:14px;width:9px;height:9px;border-radius:50%;background:var(--adm-or);box-shadow:0 0 0 4px rgba(197,168,128,.25)}
+
+/* ---------- À traiter aujourd'hui ---------- */
+.adm-bande-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 32px}
+.adm-taches{list-style:none;margin:0;padding:0}
+.adm-taches li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(197,168,128,.35)}
+.adm-tache-txt{display:flex;flex-direction:column;min-width:0}
+.adm-tache-txt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-tache-txt small{color:rgba(56,48,44,.65);font-size:.8rem}
+.adm-voir{flex:none;padding:5px 14px;border-radius:999px;border:1px solid var(--adm-or);color:var(--adm-encre);text-decoration:none;font-size:.82rem}
+.adm-voir:hover{background:var(--adm-encre);color:var(--adm-creme);border-color:var(--adm-encre)}
+.adm-en-ordre{margin:0;font-family:var(--adm-titre);font-style:italic;font-size:1.3rem;color:var(--adm-bronze)}
+
+/* ---------- Une colonne sous 900 px ---------- */
+@media (max-width:900px){.adm-grille{grid-template-columns:1fr}}
+@media (max-width:480px){.adm-polaroids{gap:8px}.adm-pol-legende{font-size:1.05rem}}
+
+/* ---------- Mouvement réduit ---------- */
+@media (prefers-reduced-motion:reduce){
+  .adm-polaroid,.adm-ligne,.adm-tuile{transition:none}
+  .adm-polaroid:hover,.adm-polaroid:focus-within{transform:none}
+  a.adm-tuile:hover{transform:none}
+}

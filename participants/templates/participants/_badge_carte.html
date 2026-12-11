@@ -1,0 +1,15 @@
+{% load static %}<div class="bg-card {{ i.categorie|lower }}{% if i.badge_photo %} has-photo{% endif %}" data-categorie="{{ i.categorie }}" data-photo="{% if i.badge_photo %}1{% else %}0{% endif %}" data-def-prenom="{% if i.participant.first_name or i.participant.last_name %}{{ i.participant.first_name|default:i.participant.username }}{% else %}{{ i.participant.username }}{% endif %}" data-def-nom="{{ i.participant.last_name }}">
+  <div class="bg-band"><span>{{ i.get_categorie_display }}</span></div>
+  <div class="bg-brand"><img src="{% static 'img/logo-evenza.png' %}" alt="" width="40" height="36"><span>Évenza</span></div>
+  <div class="bg-id"><div class="bg-id-in">
+    {% if i.badge_photo %}<div class="bg-photo"><img src="{% url 'participants:badge_photo' i.pk %}?v={{ i.badge_photo.name|slice:'-12:' }}" alt="Photo de {{ i.participant.get_full_name|default:i.participant.username }}"></div>{% endif %}
+    {% if i.badge_nom %}<div class="bg-prenom">{{ i.badge_nom }}</div>
+    {% elif i.participant.first_name or i.participant.last_name %}<div class="bg-prenom">{{ i.participant.first_name|default:i.participant.username }}</div><div class="bg-nom">{{ i.participant.last_name }}</div>
+    {% else %}<div class="bg-prenom">{{ i.participant.username }}</div>{% endif %}
+    {% if i.badge_organisation %}<div class="bg-org">{{ i.badge_organisation }}</div>{% endif %}
+  </div></div>
+  <div class="bg-sep"></div>
+  <div class="bg-evt">{{ i.evenement.titre }}</div>
+  <div class="bg-meta"><span>{{ i.evenement.date_debut|date:"d/m/Y · H:i" }}</span><span>{{ i.evenement.lieu.nom }}</span></div>
+  <div class="bg-foot"><div class="bg-qrbox"><div class="bg-qr" data-code="{{ i.code_billet }}"></div></div><span class="bg-code">{{ i.code_court }}</span></div>
+</div>

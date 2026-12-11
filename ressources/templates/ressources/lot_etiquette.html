@@ -1,0 +1,17 @@
+{% extends "ressources/base.html" %}
+{% block title %}Étiquette du lot · Ressources{% endblock %}
+{% block eyebrow %}Ressources · Étiquette{% endblock %}
+{% block heading %}Étiquette du lot{% endblock %}
+{% block page_actions %}
+  <button class="btn primary" type="button" onclick="window.print()">Imprimer</button>
+  <a class="btn ghost" href="{% url 'ressources:lot' lot.code_qr %}">Ouvrir la page du lot</a>
+  <a class="btn ghost" href="{% url 'ressources:detail' lot.ressource.pk %}">← Fiche</a>
+{% endblock %}
+{% block content %}
+<section class="card res-etiquette">
+  <h2 style="margin:0;font-size:26px">{{ lot.quantite }} × {{ lot.ressource.nom }}</h2>
+  <p class="muted" style="margin:8px 0 0">{{ lot.evenement.titre }}<br>{{ lot.evenement.date_debut|date:"d/m/Y H:i" }}</p>
+  <img src="{% url 'ressources:lot_qr' lot.code_qr %}" alt="QR code du lot">
+  <p class="res-code">{{ lot.code_qr }}</p>
+</section>
+{% endblock %}

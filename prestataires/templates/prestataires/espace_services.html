@@ -1,0 +1,72 @@
+{% extends "prestataires/espace_base.html" %}{% block title %}Mes services{% endblock %}
+{% block ariane_page %}Mes services{% endblock %}
+{% block surtitre %}Gérer ses services{% endblock %}
+{% block titre %}Mes <em>services</em>.{% endblock %}
+{% block intro %}Ce que vous proposez aux organisateurs : {{ services_max }} services au maximum. Un service désactivé reste sur votre fiche mais ne peut plus être réservé.{% endblock %}
+{% block espace %}
+<ul class="pr-esp-grille" role="list">
+  {% for o in offres %}
+  <li><article class="pr-esp-service{% if not o.actif %} est-inactif{% endif %}" data-pr-offre aria-labelledby="pr-svc-{{ o.pk }}">
+    <div class="pr-esp-service-couv" aria-hidden="true"><img src="{{ o.service.couverture_url }}" alt="" width="600" height="300" loading="lazy" decoding="async"></div>
+    <div class="pr-esp-service-corps">
+      <div class="pr-esp-service-haut">
+        <div>
+          <span class="pr-esp-surtitre">{{ o.service.get_type_display }}</span>
+          <h2 id="pr-svc-{{ o.pk }}" class="pr-esp-service-nom">{{ o.service.nom }}</h2>
+        </div>
+        {# Interrupteur actif / inactif : formulaire normal sans JavaScript, envoi AJAX avec prestataire-espace.js #}
+        <form method="post" class="pr-esp-switch-form" data-pr-switch>{% csrf_token %}
+          <input type="hidden" name="action" value="basculer"><input type="hidden" name="offre" value="{{ o.pk }}">
+          <input type="hidden" name="actif" value="{% if o.actif %}0{% else %}1{% endif %}">
+          <button type="submit" class="pr-esp-switch" role="switch" aria-checked="{% if o.actif %}true{% else %}false{% endif %}" aria-label="{{ o.service.nom }} : service actif" data-cal="non">
+            <span class="pr-esp-switch-piste" aria-hidden="true"><span class="pr-esp-switch-bille"></span></span>
+            <span class="pr-esp-switch-txt" data-on="Actif" data-off="Inactif">{% if o.actif %}Actif{% else %}Inactif{% endif %}</span>
+          </button>
+        </form>
+      </div>
+      <p class="pr-esp-service-desc">{% if o.description %}{{ o.description }}{% else %}<span class="pr-esp-muet">Aucune description.</span>{% endif %}</p>
+      <p class="pr-esp-service-tarif">{% if o.tarif_existant %}<b>{{ o.tarif.prix_base|floatformat:"0g" }} DT</b> · {{ o.tarif.get_unite_display|lower }}{% if o.tarif.majoration_weekend %} · +{{ o.tarif.majoration_weekend }} % le week-end{% endif %}
+        {% else %}<a href="{% url 'prestataires:espace_tarifs' %}?service={{ o.pk }}">Définir le tarif →</a>{% endif %}</p>
+      {% if o.nb_futures %}<p class="pr-esp-service-futur"><span aria-hidden="true">◆</span> {{ o.nb_futures }} réservation{{ o.nb_futures|pluralize }} à venir</p>{% endif %}
+      <details class="pr-esp-details">
+        <summary>Modifier la description</summary>
+        <form method="post" class="pr-esp-form-ligne">{% csrf_token %}
+          <input type="hidden" name="action" value="modifier"><input type="hidden" name="offre" value="{{ o.pk }}">
+          <label class="sr-only" for="pr-desc-{{ o.pk }}">Description de {{ o.service.nom }}</label>
+          <input id="pr-desc-{{ o.pk }}" type="text" name="description" maxlength="160" value="{{ o.description }}" placeholder="Une phrase pour les organisateurs">
+          <button class="btn ghost sm" type="submit">Enregistrer</button>
+        </form>
+      </details>
+      <div class="pr-esp-service-bas">
+        {% if o.nb_futures %}
+        <p class="pr-esp-note">Réservation à venir : ce service ne peut pas être supprimé. <strong>Désactivez-le</strong> à la place.</p>
+        {% else %}
+        <form method="post" onsubmit="return confirm('Supprimer « {{ o.service.nom|escapejs }} » de vos services ? Son tarif sera supprimé aussi.');">{% csrf_token %}
+          <input type="hidden" name="action" value="supprimer"><input type="hidden" name="offre" value="{{ o.pk }}">
+          <button class="btn ghost sm danger-text" type="submit" aria-label="Supprimer le service {{ o.service.nom }}">Supprimer</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </article></li>
+  {% endfor %}
+
+  {% if not complet %}
+  <li><article class="pr-esp-ajout{% if ouvrir_ajout %} est-ouvert{% endif %}" aria-labelledby="pr-ajout-titre">
+    <span class="pr-esp-ajout-plus" aria-hidden="true">+</span>
+    <h2 id="pr-ajout-titre" class="pr-esp-service-nom">Ajouter un service</h2>
+    <p class="pr-esp-muet">Encore {{ places|length }} place{{ places|length|pluralize }} sur {{ services_max }}.</p>
+    <form method="post" class="pr-esp-form-ajout" novalidate>{% csrf_token %}
+      <input type="hidden" name="action" value="ajouter">
+      {% if form_ajout.non_field_errors %}<div class="pr-form-erreurs" role="alert">{{ form_ajout.non_field_errors|join:" " }}</div>{% endif %}
+      {% include "prestataires/_champ.html" with champ=form_ajout.service %}
+      {% include "prestataires/_champ.html" with champ=form_ajout.description %}
+      <button class="btn primary" type="submit">Ajouter ce service</button>
+    </form>
+  </article></li>
+  {% else %}
+  <li><div class="pr-esp-ajout est-complet"><span class="pr-esp-ajout-plus" aria-hidden="true">✓</span><p>{{ services_max }} services : c'est le maximum. Supprimez ou désactivez-en un pour en proposer un autre.</p></div></li>
+  {% endif %}
+</ul>
+<p class="pr-esp-statut" role="status" aria-live="polite" data-pr-annonce></p>
+{% endblock %}

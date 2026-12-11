@@ -1,0 +1,9 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Choisissez un nouveau mot de passe pour votre compte Évenza.{% endblock %}
+{% block surtitre %}Mot de passe{% endblock %}
+{% block titre %}Un nouveau mot de passe, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ user.first_name|default:user.username }}</em>{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 20px 0;">{% if par_agence %}L'agence Évenza vous envoie un lien pour choisir un nouveau mot de passe.{% else %}Vous avez demandé à réinitialiser votre mot de passe Évenza.{% endif %} Ce lien ne sert qu'une fois.</p>
+{% endblock %}
+{% block bouton %}{% url 'utilisateurs:password_reset_confirm' uidb64=uid token=token as chemin %}{% with lien=protocol|add:"://"|add:domain|add:chemin %}{% include "emails/_bouton.html" with url=lien texte="Choisir un mot de passe" %}{% endwith %}{% endblock %}
+{% block raison %}Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe actuel reste valable.{% endblock %}

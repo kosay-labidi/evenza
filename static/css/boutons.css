@@ -1,0 +1,34 @@
+/* =====================================================================
+   Évenza · effet « calligraphie » de tous les boutons (découpe des lettres : static/js/boutons.js)
+   Chargé par base.html, auth_base.html et base_minimal.html (page de connexion).
+   Au survol / focus : les lettres montent et disparaissent une à une (25 ms d'écart) pendant que le même mot
+   réapparaît par en dessous en Bodoni Moda italique. Le mot italique est superposé (position absolue) :
+   la largeur du bouton ne change pas ; les icônes et flèches ne sont pas découpées.
+   ===================================================================== */
+.cal-btn{--cal-e:cubic-bezier(.65,.05,0,1);--cal-c:var(--bronze,#A58A68);position:relative;overflow:hidden}
+.cal-btn.cal-sombre{--cal-c:var(--sand,#E5D5C3)}          /* bouton foncé : italique sable */
+.cal-btn.cal-moyen{--cal-c:var(--ink,#38302C)}            /* bouton or : italique encre (lisible) */
+.cal{position:relative;display:inline-block;white-space:nowrap}
+.cal-groupe{display:inline-block;white-space:nowrap}   /* mot découpé + flèche ou symbole restés en place */
+.cal-n,.cal-i{display:inline-block;white-space:nowrap}
+.cal .ch{display:inline-block;white-space:pre;transition:transform .45s var(--cal-e),opacity .45s var(--cal-e);transition-delay:calc(var(--i,0) * 25ms)}
+.cal-i{position:absolute;left:50%;top:50%;translate:-50% -50%;font-family:var(--font-display,"Bodoni Moda",Georgia,serif);font-style:italic;font-weight:400;font-size:19px;letter-spacing:0;text-transform:none;line-height:1;color:var(--cal-c);pointer-events:none}
+.cal-i .ch{opacity:0;transform:translateY(90%)}
+.cal-btn:focus-visible{outline:2px solid var(--bronze,#A58A68);outline-offset:4px}
+.cal-btn:focus-visible{border-color:var(--bronze,#A58A68)}
+.cal-btn.cal-sansbord:focus-visible{box-shadow:inset 0 0 0 1px var(--bronze,#A58A68)}
+.cal-btn:focus-visible .cal-n .ch{opacity:0;transform:translateY(-90%)}
+.cal-btn:focus-visible .cal-i .ch{opacity:1;transform:none}
+@media (hover:hover) and (pointer:fine){
+  .cal-btn:hover{border-color:var(--bronze,#A58A68)}
+  .cal-btn.cal-sansbord:hover{box-shadow:inset 0 0 0 1px var(--bronze,#A58A68)}   /* pas de bordure : liseré dessiné sans changer la taille */
+  .cal-btn:hover .cal-n .ch{opacity:0;transform:translateY(-90%)}
+  .cal-btn:hover .cal-i .ch{opacity:1;transform:none}
+}
+/* « réduire les animations » : pas de lettres qui bougent, seulement la couleur qui passe au bronze */
+@media (prefers-reduced-motion:reduce){
+  .cal-i{display:none}
+  .cal-btn:hover .cal-n .ch,.cal-btn:focus-visible .cal-n .ch{opacity:1;transform:none}
+  .cal-btn:hover,.cal-btn:focus-visible{color:var(--bronze,#A58A68)!important}
+  .cal-btn.cal-sombre:hover,.cal-btn.cal-sombre:focus-visible{color:var(--sand,#E5D5C3)!important}
+}

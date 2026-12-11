@@ -1,0 +1,7 @@
+{% comment %} « Évaluer » (organisateur de l'événement, réservation confirmée, événement terminé, pas encore d'avis)
+   ou « Avis scellé ». Variable : r (Reservation). « Évaluer » ouvre l'onglet « Après l'événement » de
+   « Mon événement » ; la page « La lettre » (route evaluer) reste accessible pour relire un avis scellé. {% endcomment %}
+{% if r.evenement.organisateur_id == user.id %}{% with avis=r.avis_existant %}
+{% if avis %}<a class="pr-esp-avis-lien" href="{% url 'prestataires:evaluer' r.pk %}" aria-label="Voir l'avis scellé sur {{ r.prestataire }}"><span aria-hidden="true">✦</span> Avis scellé · ★ {{ avis.note_moyenne|floatformat:1 }}</a>
+{% elif r.peut_etre_evaluee %}<a class="btn ghost sm pr-esp-btn-evaluer" href="{% url 'prestataires:evenement_suivi' r.evenement_id %}?onglet=apres" aria-label="Évaluer {{ r.prestataire }}">Évaluer</a>{% endif %}
+{% endwith %}{% endif %}

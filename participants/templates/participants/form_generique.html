@@ -1,0 +1,4 @@
+{% extends "form_base.html" %}{% block title %}{{ titre }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}{% block heading %}{{ titre }}{% endblock %}
+{% block submit %}{{ submit_label|default:"Enregistrer" }}{% endblock %}
+{% block cancel %}{{ annuler_url|default:"javascript:history.back()" }}{% endblock %}

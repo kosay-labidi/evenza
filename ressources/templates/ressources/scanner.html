@@ -1,0 +1,40 @@
+{% extends "ressources/base.html" %}{% load static %}
+{% block title %}Scanner un lot · Ressources{% endblock %}
+{% block eyebrow %}Ressources · QR code{% endblock %}
+{% block heading %}Scanner un lot{% endblock %}
+{% block intro_wrap %}<p>Présentez l’étiquette à la caméra, ou saisissez le code imprimé dessous.</p>{% endblock %}
+{% block page_actions %}<a class="btn ghost" href="{% url 'ressources:liste' %}">← Liste</a>{% endblock %}
+{% block content %}
+<section class="card form-card res-panneau-form">
+  <div id="lecteur"></div>
+  <form class="form" id="saisie">
+    <div class="field">
+      <label for="code">Code du lot</label>
+      <input id="code" type="text" autocomplete="off" required>
+      <small class="muted">La caméra fonctionne sur localhost ou en HTTPS.</small>
+    </div>
+    <p class="msg error" id="erreur" hidden>Ce code n’est pas un lot de matériel.</p>
+    <div class="actions"><button class="btn primary" type="submit">Ouvrir</button></div>
+  </form>
+</section>
+<script src="{% static 'vendor/html5-qrcode.min.js' %}"></script>
+<script>
+(() => {
+  const base = "{% url 'ressources:liste' %}lots/";
+  const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  let fait = false;
+  // on ne garde que l'identifiant : jamais de redirection vers une adresse lue dans un QR
+  function ouvrir(texte) {
+    const m = texte.match(uuid);
+    document.getElementById("erreur").hidden = !!m;
+    if (m && !fait) { fait = true; location.href = base + m[0].toLowerCase() + "/"; }
+  }
+  document.getElementById("saisie").addEventListener("submit", e => {
+    e.preventDefault(); ouvrir(document.getElementById("code").value);
+  });
+  if (window.Html5QrcodeScanner) {
+    new Html5QrcodeScanner("lecteur", { fps: 10, qrbox: 250 }).render(ouvrir);
+  }
+})();
+</script>
+{% endblock %}

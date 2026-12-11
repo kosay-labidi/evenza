@@ -1,0 +1,109 @@
+{% extends "base.html" %}{% load static %}
+{% comment %} Maison des prestataires en 3D (organisateur). Page plein écran : base.html est réutilisée par ses blocs,
+   sans barre de navigation ni pied de page. Données : json_script « vz-maison » (vitrine.donnees_maison) ;
+   la sélection est envoyée à vitrine/envoyer/ (POST JSON + CSRF). Toutes les classes sont préfixées « vz- ».
+   Sans WebGL, les prestataires s'affichent en cartes (mêmes données). {% endcomment %}
+{% block title %}{% if evenement %}{{ evenement.titre }} · la maison des prestataires{% else %}Maison des prestataires{% endif %}{% endblock %}
+{% block body_class %}vz-page{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&display=swap">
+<link rel="stylesheet" href="{% static 'prestataires/vitrine.css' %}?v=3">
+{% endblock %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block main %}
+{% if maison %}
+<div class="vz-chargement" id="vzCharge" aria-hidden="true"><div>On allume les bougies…<i></i></div></div>
+<canvas id="vzScene" class="vz-scene" aria-label="Maison des prestataires en 3D" role="img"></canvas>
+
+<div class="vz-ui vz-haut-g">
+  <a class="vz-retour" href="{% url 'prestataires:liste' %}?evenement={{ evenement.pk }}" title="Retour à la liste des prestataires" aria-label="Retour à la liste des prestataires">←</a>
+  <span class="vz-mono" aria-hidden="true">E</span><b class="vz-marque">ÉVENZA</b>
+</div>
+<div class="vz-ui vz-haut-d">
+  {% if evenements_vitrine|length > 1 %}
+  <label class="vz-evt"><span class="vz-sr">Événement</span>
+    <select id="vzEvt">{% for e in evenements_vitrine %}<option value="{{ e.id }}"{% if e.actif %} selected{% endif %}>{{ e.nom }} · {{ e.date }}</option>{% endfor %}</select>
+  </label>
+  {% endif %}
+  <button type="button" class="vz-rond" id="vzMoment" aria-pressed="false" title="Mode nuit" aria-label="Passer en mode nuit">☾</button>
+  <button type="button" class="vz-rond" id="vzOuvreSac" aria-controls="vzSac" aria-expanded="false" title="Ma sélection" aria-label="Ma sélection, 0 prestataire">♡<sup id="vzNb" aria-hidden="true">0</sup></button>
+</div>
+
+<div class="vz-ui vz-titre vz-cache" id="vzTitre" aria-hidden="true"><small id="vzTiSur"></small><h2 id="vzTiH"></h2></div>
+
+<section class="vz-ui vz-hero" id="vzHero" aria-labelledby="vzHeroH">
+  <span class="vz-hero-sur">{{ maison.evenement.date }} · {{ maison.evenement.invites|default:"0" }} invités{% if maison.evenement.ville %} · {{ maison.evenement.ville }}{% endif %}</span>
+  <h1 id="vzHeroH">{{ evenement.titre }},<br><em>ses prestataires.</em></h1>
+  <p>Promène-toi de salle en salle : traiteurs, musiciens, lumières, fleurs, photographes, sécurité. Ouvre l'étiquette d'un portant et garde ceux qui te plaisent.</p>
+  <button type="button" class="vz-go" id="vzEntrer">Entrer dans la maison <i aria-hidden="true">→</i></button>
+</section>
+
+<p class="vz-ui vz-astuce vz-cache" id="vzAstuce" aria-hidden="true">glisse pour tourner</p>
+
+<nav class="vz-ui vz-nav" id="vzNav" aria-label="Salles de la maison">
+  <span id="contenu" tabindex="-1"></span>
+  <button type="button" data-i="-1" class="vz-nav-patio"><span aria-hidden="true">⟲</span> Patio</button>
+  {% for s in maison.salles %}<button type="button" data-i="{{ forloop.counter0 }}">{{ s.nom }}<span class="vz-nb" aria-label="{{ s.items|length }} prestataire{{ s.items|length|pluralize }}">{{ s.items|length }}</span></button>{% endfor %}
+</nav>
+
+<main class="vz-cartes" id="vzCartes" hidden>
+  <p class="vz-sans3d-msg" role="note">Ton navigateur n'affiche pas la 3D : voici les mêmes prestataires, en cartes.</p>
+  <div id="vzCartesL"></div>
+</main>
+
+<button type="button" class="vz-fleche" id="vzFg" aria-label="Prestataire précédent de la salle">‹</button>
+<button type="button" class="vz-fleche" id="vzFd" aria-label="Prestataire suivant de la salle">›</button>
+<aside class="vz-ui vz-tag" id="vzTag" aria-labelledby="vzTNom" aria-hidden="true" tabindex="-1">
+  <button type="button" class="vz-x" id="vzTagX" aria-label="Fermer l'étiquette">✕</button>
+  <small class="vz-tag-sur" id="vzTSur"></small>
+  <h3 id="vzTNom"></h3>
+  <div class="vz-tag-meta"><span id="vzTNote"></span><span class="vz-pastille" id="vzTStatut"></span></div>
+  <p class="vz-tag-spec" id="vzTSpec"></p>
+  <div class="vz-tag-px"><b id="vzTPx"></b><span id="vzTPxD"></span></div>
+  <span class="vz-lab" id="vzTFormL">Formule</span>
+  <div class="vz-formules" id="vzTForm" role="radiogroup" aria-labelledby="vzTFormL"></div>
+  <span class="vz-lab" id="vzTCrL">Créneau</span>
+  <div class="vz-cr" id="vzTCr" role="radiogroup" aria-labelledby="vzTCrL"></div>
+  <div class="vz-qte" id="vzTQteZ"><span class="vz-lab" id="vzTQteL">Invités</span>
+    <div><button type="button" id="vzMoins" aria-label="Diminuer">−</button><input id="vzTQte" type="number" inputmode="numeric" min="1" max="10000" aria-labelledby="vzTQteL"><button type="button" id="vzPlus" aria-label="Augmenter">+</button></div></div>
+  <button type="button" class="vz-ajout" id="vzAjout"></button>
+  <a class="vz-fiche-lien" id="vzTLien" href="#">Voir la fiche complète →</a>
+  <div class="vz-pied"><span id="vzTCode"></span><span class="vz-code-barre" aria-hidden="true"></span></div>
+</aside>
+
+<div class="vz-voile" id="vzVoile"></div>
+<aside class="vz-ui vz-sac" id="vzSac" aria-labelledby="vzSacH" aria-hidden="true" tabindex="-1">
+  <button type="button" class="vz-x" id="vzSacX" aria-label="Fermer ma sélection">✕</button>
+  <h3 id="vzSacH">Ma sélection<span id="vzSacN"></span></h3>
+  <div id="vzSacL" class="vz-sac-l"></div>
+  <div class="vz-bas">
+    <div class="vz-tot"><span>Total estimé</span><b id="vzSacT">0 DT</b></div>
+    {% if peut_envoyer %}
+    <p>Chaque prestataire confirme ensuite sa formule et son créneau.</p>
+    <button type="button" class="vz-ajout" id="vzEnvoyer">Envoyer les demandes</button>
+    {% else %}
+    <p>Consultation seulement : seul l'organisateur de l'événement envoie les demandes.</p>
+    {% endif %}
+  </div>
+</aside>
+<div class="vz-toast" id="vzToast" role="status" aria-live="polite" aria-atomic="true"></div>
+<p class="vz-sr" id="vzAnnonce" aria-live="polite" aria-atomic="true"></p>
+<noscript><p class="vz-noscript">La maison des prestataires a besoin de JavaScript. <a href="{% url 'prestataires:liste' %}?evenement={{ evenement.pk }}">Retour à la liste des prestataires</a>.</p></noscript>
+
+{{ maison|json_script:"vz-maison" }}
+{{ evenements_vitrine|json_script:"vz-evenements" }}
+<div id="vzConfig" hidden data-envoyer="{% url 'prestataires:vitrine_envoyer' %}" data-vitrine="{% url 'prestataires:vitrine' %}">{% csrf_token %}</div>
+{% else %}
+<main class="vz-sans-evt" id="contenu">
+  <a class="vz-retour" href="{% url 'prestataires:liste' %}" aria-label="Retour à la liste des prestataires">←</a>
+  <h1>La maison des prestataires<br><em>attend ton événement.</em></h1>
+  <p>Crée d'abord un événement : la maison s'ouvre avec sa date et son nombre d'invités.</p>
+  <a class="vz-go" href="{% url 'prestataires:liste' %}">Retour aux prestataires <i aria-hidden="true">→</i></a>
+</main>
+{% endif %}
+{% endblock %}
+{% block extra_js %}{% if maison %}
+<script type="importmap">{"imports":{"three":"{% static 'prestataires/vendor/three.module.min.js' %}"}}</script>
+<script type="module" src="{% static 'prestataires/vitrine.js' %}?v=3"></script>
+{% endif %}{% endblock %}

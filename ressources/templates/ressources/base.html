@@ -1,0 +1,13 @@
+{% extends "app_base.html" %}{% load static %}
+{% comment %} Base du module Ressources : même coquille que le reste de l'espace (barre latérale, barre du haut,
+   messages), via app_base.html. Blocs : title, eyebrow, heading, intro_wrap, page_actions, content.
+   Styles propres au module : ressources/static/ressources/ressources.css (couleurs de la plateforme uniquement). {% endcomment %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'ressources/ressources.css' %}?v=1">{% endblock %}
+{% block banner %}
+<section class="page-banner">
+  <div><span class="eyebrow">{% block eyebrow %}Ressources{% endblock %}</span>
+    <h1>{% block heading %}Ressources{% endblock %}</h1>
+    {% block intro_wrap %}{% endblock %}</div>
+  <div class="actions">{% block page_actions %}{% endblock %}</div>
+</section>
+{% endblock %}

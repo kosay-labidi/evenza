@@ -1,0 +1,37 @@
+{% extends "ressources/base.html" %}
+{% block title %}Conflits · Ressources{% endblock %}
+{% block heading %}Conflits de ressources{% endblock %}
+{% block intro_wrap %}<p>Affectations en cours ou à venir qui ne sont plus réalisables.</p>{% endblock %}
+{% block page_actions %}<a class="btn ghost" href="{% url 'ressources:liste' %}">← Liste</a>{% endblock %}
+{% block content %}
+<div class="dash-grid one">
+{% for c in conflits %}
+  <section class="panel">
+    <div class="panel-head"><h2>{{ c.ressource.nom }}</h2><a href="{% url 'ressources:detail' c.ressource.pk %}">Ouvrir la ressource</a></div>
+    <p class="msg error"><strong>{{ c.titre }}</strong></p>
+    <div class="table-wrap" style="margin:16px 0"><table class="table">
+      <thead><tr><th>Événement</th><th>Début</th><th>Fin</th><th>Quantité</th></tr></thead>
+      <tbody>
+      {% for a in c.affectations %}
+        <tr>
+          <td><b>{{ a.evenement.titre }}</b></td>
+          <td>{{ a.evenement.date_debut|date:"d/m/Y H:i" }}</td>
+          <td>{{ a.evenement.date_fin|date:"d/m/Y H:i" }}</td>
+          <td>{{ a.quantite }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="msg"><div><strong>Solutions possibles</strong>
+      <ul>{% for s in c.solutions %}<li>{{ s }}</li>{% endfor %}</ul></div>
+    </div>
+  </section>
+{% empty %}
+  <div class="empty-state">
+    <span class="empty-ico">{% include "partials/icon.html" with nom="coche" taille=26 %}</span>
+    <h3>Aucun conflit</h3>
+    <p>Aucun conflit détecté : toutes les affectations sont réalisables.</p>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

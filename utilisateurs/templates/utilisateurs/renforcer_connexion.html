@@ -1,0 +1,13 @@
+{% extends "auth_base.html" %}{% block title %}Renforcez votre connexion{% endblock %}
+{% block card %}
+<div class="auth-head"><div class="icon-badge" aria-hidden="true">{% include "partials/icon.html" with nom="cadenas" taille=26 %}</div>
+  <h1>Renforcez votre connexion</h1>
+  <p class="muted">Votre compte administrateur donne accès à toute l'agence. Avant d'entrer dans l'espace professionnel, activez l'une de ces deux protections.</p></div>
+<form method="post" action="{% url 'utilisateurs:double_auth_activer' %}" class="aform">{% csrf_token %}
+  <button class="btn primary full" type="submit">Activer la double authentification</button>
+  <p class="muted">Un code à 6 chiffres vous sera envoyé par e-mail à chaque connexion.</p>
+</form>
+<p class="auth-alt"><a class="btn ghost full" href="{% url 'utilisateurs:profil' %}?onglet=securite#appareils">Activer Face ID</a></p>
+<p class="muted">Face ID, Touch ID, empreinte ou Windows Hello : connexion en un geste, sans code.</p>
+<form method="post" action="{% url 'utilisateurs:logout' %}">{% csrf_token %}<button class="btn ghost full" type="submit">Me déconnecter</button></form>
+{% endblock %}

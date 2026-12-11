@@ -1,0 +1,18 @@
+{% extends "auth_base.html" %}{% block title %}Connexion par lien{% endblock %}
+{% block card %}
+{% if erreur %}
+<div class="auth-head"><div class="icon-badge" aria-hidden="true">{% include "partials/icon.html" with nom="alerte" taille=26 %}</div>
+  <h1>Lien non valable</h1>
+  <p class="muted" role="alert">{{ erreur }}</p></div>
+<p class="auth-alt"><a class="btn primary full" href="{% url 'utilisateurs:lien_demander' %}">Demander un nouveau lien</a></p>
+<p class="auth-alt"><a href="{% url 'utilisateurs:login' %}">← Retour à la connexion</a></p>
+{% else %}
+<div class="auth-head"><div class="icon-badge" aria-hidden="true">{% include "partials/icon.html" with nom="enveloppe" taille=26 %}</div>
+  <h1>Connexion par lien</h1>
+  <p class="muted">Vous allez vous connecter à Évenza. Ce lien ne servira qu'une fois.</p></div>
+<form method="post" class="aform">{% csrf_token %}
+  <button class="btn primary full" type="submit">Me connecter</button>
+</form>
+<p class="auth-alt"><a href="{% url 'utilisateurs:login' %}">Ce n'est pas vous ? Retour à la connexion</a></p>
+{% endif %}
+{% endblock %}
