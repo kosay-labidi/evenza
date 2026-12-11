@@ -1324,7 +1324,7 @@ class PositionListeAttenteTests(GestionBase):
 
 
 # =====================================================================================
-# Améliorations : transfert, .ics, e-mail de promotion, check-in caméra, tableau de bord,
+# Améliorations : transfert, e-mail de promotion, check-in caméra, tableau de bord,
 # export CSV, badge « Plus que X places »
 # =====================================================================================
 import csv as _csv  # noqa: E402
@@ -1334,7 +1334,6 @@ from decimal import Decimal  # noqa: E402
 from django.core import mail  # noqa: E402
 from django.test import Client  # noqa: E402
 
-from .calendrier import echapper, ics_inscription  # noqa: E402
 from .templatetags.participants_badges import badge_places  # noqa: E402
 
 
@@ -1455,55 +1454,6 @@ class TransfertVueTests(GestionBase):
 
     def test_bouton_dans_mes_inscriptions(self):
         self.login("a")
-        self.assertContains(self.client.get(reverse("participants:mes_inscriptions")), self.url)
-
-
-class CalendrierIcsTests(GestionBase):
-    def setUp(self):
-        super().setUp()
-        self.ia = Inscription.inscrire(self.e, self.a, self.vip, 1)
-        self.url = reverse("participants:billet_ics", args=[self.ia.code_billet])
-
-    def test_contenu_et_en_tetes(self):
-        from datetime import timezone as dt_tz
-        self.login("a")
-        r = self.client.get(self.url)
-        self.assertEqual(r.status_code, 200)
-        self.assertTrue(r["Content-Type"].startswith("text/calendar"))
-        self.assertIn("attachment;", r["Content-Disposition"])
-        self.assertIn(".ics", r["Content-Disposition"])
-        texte = r.content.decode("utf-8")
-        self.assertTrue(texte.startswith("BEGIN:VCALENDAR\r\n"))
-        self.assertTrue(texte.endswith("END:VCALENDAR\r\n"))
-        self.assertNotIn("\n", texte.replace("\r\n", ""))                       # uniquement des CRLF
-        debut = self.e.date_debut.astimezone(dt_tz.utc).strftime("%Y%m%dT%H%M%SZ")
-        for attendu in ("VERSION:2.0", "BEGIN:VEVENT", f"UID:{self.ia.code_billet}@evenza", f"DTSTART:{debut}",
-                        "DTEND:", "DTSTAMP:", "SUMMARY:Festival", "LOCATION:L\\, a\\, Tunis", "END:VEVENT"):
-            self.assertIn(attendu, texte)
-
-    def test_caracteres_speciaux_et_lignes_repliees(self):
-        self.assertEqual(echapper("Gala; jazz, rock \\ nuit\nfin"), "Gala\\; jazz\\, rock \\\\ nuit\\nfin")
-        Evenement.objects.filter(pk=self.e.pk).update(titre="Soirée « été » ; jazz, " + "très long titre " * 8)
-        self.ia = Inscription.objects.select_related("evenement", "evenement__lieu").get(pk=self.ia.pk)
-        texte = ics_inscription(self.ia)
-        for ligne in texte.split("\r\n"):
-            self.assertLessEqual(len(ligne.encode("utf-8")), 75)
-        deplie = texte.replace("\r\n ", "")                                     # dépliage RFC 5545
-        self.assertIn("SUMMARY:Soirée « été » \\; jazz\\, " + "très long titre " * 3, deplie)
-
-    def test_refus_autre_annulee_anonyme_organisateur(self):
-        self.assertEqual(self.client.get(self.url).status_code, 302)
-        for nom in ("b", "org", "adm"):
-            self.login(nom)
-            self.assertEqual(self.client.get(self.url).status_code, 404)
-            self.client.logout()
-        self.ia.annuler()
-        self.login("a")
-        self.assertEqual(self.client.get(self.url).status_code, 404)
-
-    def test_boutons_billet_et_mes_inscriptions(self):
-        self.login("a")
-        self.assertContains(self.client.get(self.ia.get_absolute_url()), self.url)
         self.assertContains(self.client.get(reverse("participants:mes_inscriptions")), self.url)
 
 

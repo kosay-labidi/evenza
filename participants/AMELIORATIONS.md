@@ -42,11 +42,7 @@ Usage : « Lis participants/AMELIORATIONS.md et fais l'amélioration N ».
 - Fichiers : `models.py`, `forms.py` (formulaire de recherche du destinataire), `views.py`, `urls.py` (`inscription_transferer`), `templates/participants/inscription_transfert.html`, bouton dans `mes_inscriptions.html`.
 - Tests : succès (nouveau code, ancien code introuvable sur `billet`), destinataire inconnu, soi-même, déjà inscrit, ligne annulée du destinataire remplacée, billet scanné, événement commencé, réservation annulée ou en attente, réservation d'un autre (404), anonyme.
 
-### [x] 3. Ajouter au calendrier (.ics)
-- Objectif : télécharger un fichier .ics de l'événement depuis le billet et depuis Mes inscriptions.
-- Règles : contenu = titre, début, fin, lieu (nom, adresse, ville), identifiant stable basé sur le code du billet. Dates en UTC, fins de ligne CRLF, caractères spéciaux échappés selon la norme. Aucune bibliothèque. Seulement les réservations du participant connecté, non annulées (404 sinon, y compris pour l'organisateur et l'admin).
-- Fichiers : `views.py` (réponse `text/calendar` avec téléchargement), `urls.py` (`billet_ics`), boutons dans `billet.html` et `mes_inscriptions.html`.
-- Tests : contenu et en-têtes, caractères spéciaux dans le titre, réservation d'un autre (404), annulée (404), anonyme.
+### ~~3. Ajouter au calendrier (.ics)~~ — retiré
 
 ### [x] 4. Notification de la liste d'attente
 - Objectif : quand une réservation passe de `ATTENTE` à `CONFIRMEE`, le participant reçoit un e-mail.

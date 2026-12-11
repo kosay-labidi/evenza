@@ -150,3 +150,41 @@ class EmailsTests(GestionBase):
         with self.captureOnCommitCallbacks(execute=True):
             self.inviter()
         self.assertIn("https://evenza.example" + reverse("participants:mes_invitations"), mail.outbox[0].body)
+
+    def attente_sur_quota(self):
+        """Quota « VIP » d'une seule place, prise par « b » ; « a » en liste d'attente sur ce type."""
+        self.vip.quota = 1
+        self.vip.save(update_fields=["quota"])
+        Inscription.objects.create(evenement=self.e, participant=self.b, type_billet=self.vip)
+        return Inscription.objects.create(evenement=self.e, participant=self.a, type_billet=self.vip, statut="ATTENTE")
+
+    def modifier_quota(self, quota):
+        self.login("org")
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self.client.post(reverse("participants:typebillet_modifier", args=[self.vip.pk]),
+                                 {"nom": "VIP", "prix": "50", "quota": quota})
+        self.assertEqual(r.status_code, 302)
+
+    def test_hausse_du_quota(self):
+        en_attente = self.attente_sur_quota()
+        self.modifier_quota("2")
+        self.verifier_promotion(en_attente)
+        self.assertIn(en_attente.get_absolute_url(), mail.outbox[0].body)
+
+    def test_quota_devenu_illimite(self):
+        en_attente = self.attente_sur_quota()
+        self.modifier_quota("")
+        self.verifier_promotion(en_attente)
+
+    def test_quota_inchange_sans_promotion(self):
+        en_attente = self.attente_sur_quota()
+        self.modifier_quota("1")
+        en_attente.refresh_from_db()
+        self.assertEqual((en_attente.statut, mail.outbox), ("ATTENTE", []))
+
+    def test_echec_d_envoi_ne_bloque_pas_l_invitation(self):
+        with mock.patch("participants.notifications.send_mail", side_effect=OSError("SMTP indisponible")), \
+                self.assertLogs("participants.notifications", "ERROR"), \
+                self.captureOnCommitCallbacks(execute=True):
+            inv = self.inviter()
+        self.assertTrue(Invitation.objects.filter(pk=inv.pk, statut="EN_ATTENTE").exists())

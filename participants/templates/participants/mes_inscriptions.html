@@ -10,7 +10,6 @@
     {% if i.piece_identite_manquante %}<br><a class="badge attente" href="{% url 'participants:documents' i.pk %}" title="Déposez votre pièce d'identité">Document obligatoire</a>{% endif %}</td>
   <td class="row-actions">
     {% if i.statut != "ANNULEE" %}<a class="btn ghost sm" href="{{ i.get_absolute_url }}">Billet</a>
-    <a class="btn ghost sm" href="{% url 'participants:billet_ics' i.code_billet %}" download>Ajouter au calendrier</a>
     {% if i.modifiable %}<a class="btn ghost sm" href="{% url 'participants:inscription_modifier' i.pk %}">Modifier</a>{% endif %}
     {% if i.transferable %}<a class="btn ghost sm" href="{% url 'participants:inscription_transferer' i.pk %}">Transférer</a>{% endif %}
     {% if i.statut == "CONFIRMEE" %}<a class="btn ghost sm" href="{% url 'participants:badge' i.pk %}">Badge</a>{% endif %}

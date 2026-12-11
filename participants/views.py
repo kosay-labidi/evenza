@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.messages.views import SuccessMessageMixin
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Q, Sum
 from django.db.models.functions import Coalesce, TruncDate
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
@@ -24,7 +24,6 @@ from core.mixins import (BilletterieMixin, ModuleRequiredMixin, PermissionRequis
 from core.permissions import est_administrateur, evenements_geres, peut_gerer_evenement
 from evenements.models import Evenement
 
-from .calendrier import ics_inscription
 from .forms import (AvisForm, BadgeForm, CheckinForm, DocumentForm, DocumentVerificationForm, InvitationForm,
                     ModificationReservationForm, ParticipationAjoutForm, ParticipationModificationForm, ReclamationForm,
                     ReclamationTraitementForm, ReservationForm, TransfertForm, TypeBilletForm)
@@ -179,20 +178,6 @@ class TransfertInscriptionView(BilletterieMixin, FormView):
             return self.form_invalid(form)
         messages.success(self.request, f"Billet transféré à {dest}. Votre ancien QR code n'est plus valable.")
         return redirect("participants:mes_inscriptions")
-
-
-class BilletIcsView(BilletterieMixin, View):
-    """Fichier .ics (« Ajouter au calendrier ») d'une réservation non annulée du participant connecté (404 sinon,
-    y compris pour l'organisateur et l'admin)."""
-
-    def get(self, request, code_billet):
-        insc = get_object_or_404(Inscription.objects.select_related("evenement", "evenement__lieu", "type_billet")
-                                 .exclude(statut=Inscription.Statut.ANNULEE),
-                                 code_billet=code_billet, participant=request.user)
-        contenu = ics_inscription(insc, request.build_absolute_uri(insc.get_absolute_url()))
-        reponse = HttpResponse(contenu, content_type="text/calendar; charset=utf-8")
-        reponse["Content-Disposition"] = f'attachment; filename="evenza-{insc.code_court}.ics"'
-        return reponse
 
 
 class MesInscriptionsView(BilletterieMixin, ListView):
@@ -587,6 +572,17 @@ class TypeBilletUpdateView(ProprietaireEvenementMixin, SuccessMessageMixin, Upda
 
     def get_evenement(self):
         return self.get_object().evenement
+
+    def form_valid(self, form):
+        """Si le quota augmente (ou devient illimité), la liste d'attente est servie, sous le verrou de l'événement."""
+        with transaction.atomic():
+            evenement = Evenement.objects.select_for_update().get(pk=self.object.evenement_id)
+            ancien = TypeBillet.objects.get(pk=self.object.pk).quota
+            reponse = super().form_valid(form)
+            nouveau = self.object.quota
+            if ancien is not None and (nouveau is None or nouveau > ancien):
+                Inscription._promouvoir_liste_attente(evenement)
+        return reponse
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(evenement=self.object.evenement, **kwargs)
