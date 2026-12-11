@@ -1,23 +1,33 @@
+from decimal import Decimal
+
 from django import forms
 from django.core.files.uploadedfile import UploadedFile
 
 from . import telephone
-from .models import SERVICES_MAX, Avis, Prestataire, PrestataireService, Reservation, Service, Tarif
+from .models import (CRENEAUX_RESERVATION, SERVICES_MAX, Avis, Formule, Prestataire, PrestataireService,
+                     Reservation, Service, Tarif)
 
 PHOTO_TAILLE_MAX = 3 * 1024 * 1024          # 3 Mo
 PHOTO_EXTENSIONS = ("jpg", "jpeg", "png", "webp")
 
 
 class ReservationForm(forms.ModelForm):
-    """Réservation d'un prestataire (US 4.3).
+    """Réservation d'un prestataire (US 4.3, US-P03).
 
-    Les règles métier (montant > 0, service proposé par le prestataire) sont dans
-    ``Reservation.clean()`` : elles s'appliquent aussi dans l'admin Django.
+    Les règles métier (montant > 0, service proposé par le prestataire, prestataire libre sur le créneau choisi)
+    sont dans ``Reservation.clean()`` : elles s'appliquent aussi dans l'admin Django. Formule et quantité ne
+    sont pas enregistrées : elles calculent le montant (prix de la formule × quantité, 1 pour un forfait).
     """
+    QTE_MAX = 10000
+    formule = forms.ModelChoiceField(queryset=Formule.objects.none(), required=False, label="Formule",
+                                     empty_label="Sans formule (montant libre)",
+                                     help_text="Le montant est alors calculé : prix de la formule × quantité.")
+    quantite = forms.IntegerField(label="Quantité", required=False, initial=1, min_value=1, max_value=QTE_MAX,
+                                  help_text="Invités, agents… (ignorée pour un forfait).")
 
     class Meta:
         model = Reservation
-        fields = ("prestataire", "service", "montant")
+        fields = ("prestataire", "service", "formule", "quantite", "creneau", "montant")
         widgets = {"montant": forms.NumberInput(attrs={"min": "0.01", "step": "0.01"})}
         labels = {"prestataire": "Prestataire", "service": "Service", "montant": "Montant (DT)"}
         help_texts = {"service": "Le prestataire choisi doit proposer ce service.",
@@ -30,6 +40,30 @@ class ReservationForm(forms.ModelForm):
         self.fields["prestataire"].queryset = Prestataire.objects.approuves()
         self.fields["prestataire"].error_messages["invalid_choice"] = (
             "Ce prestataire n'est pas approuvé par l'administrateur : il ne peut pas être réservé.")
+        # Formules : celles du prestataire choisi (POST ou ?prestataire=) ; la cohérence est revérifiée dans clean()
+        pid = str(self.data.get("prestataire") or self.initial.get("prestataire") or "")
+        formules = Formule.objects.select_related("service").order_by("service__nom", "ordre", "pk")
+        self.fields["formule"].queryset = formules.filter(prestataire_id=pid) if pid.isdigit() else formules
+        self.fields["formule"].label_from_instance = (
+            lambda f: f"{f.service.nom} · {f.nom} — {f.prix:.0f} DT ({f.get_unite_display().lower()})")
+        cr = self.fields["creneau"]
+        cr.choices = [("", "Toute la durée de l'événement")] + list(CRENEAUX_RESERVATION)
+        cr.label = "Créneau"
+        cr.help_text = "Le prestataire doit être libre sur ce créneau, le jour de l'événement."
+        self.fields["montant"].required = False          # calculé si une formule est choisie
+
+    def clean(self):
+        cd = super().clean()
+        f, p, s = cd.get("formule"), cd.get("prestataire"), cd.get("service")
+        if f is not None:
+            if (p and f.prestataire_id != p.pk) or (s and f.service_id != s.pk):
+                self.add_error("formule", "Cette formule n'appartient pas à ce prestataire pour ce service.")
+            else:
+                qte = 1 if f.unite == Formule.Unite.FORFAIT else (cd.get("quantite") or 1)
+                cd["montant"] = (f.prix * qte).quantize(Decimal("0.01"))
+        elif cd.get("montant") is None and "montant" not in self.errors:
+            self.add_error("montant", "Indiquez un montant, ou choisissez une formule.")
+        return cd
 
 
 class PrestataireForm(forms.ModelForm):

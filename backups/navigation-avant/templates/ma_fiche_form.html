@@ -1,0 +1,26 @@
+{% extends "prestataires/base_prestataires.html" %}{% block title %}{% if object %}Modifier ma fiche{% else %}Créer ma fiche{% endif %}{% endblock %}
+{% block ariane %}<li><a href="{% url 'prestataires:ma_fiche' %}">Ma fiche</a></li><li><span aria-current="page">{% if object %}Modifier{% else %}Créer{% endif %}</span></li>{% endblock %}
+{% block page %}
+<header class="pr-head"><div><span class="pr-eyebrow">Espace prestataire</span><h1>{% if object %}Modifier ma fiche{% else %}Créer ma fiche{% endif %}</h1>
+  <p>Les champs marqués d'un <span class="pr-requis" aria-hidden="true">*</span> sont obligatoires.
+  {% if object and not object.est_en_attente %}Un changement de nom ou de services renvoie votre fiche en validation par l'agence.{% elif not object %}Votre fiche sera vérifiée par l'agence avant d'apparaître dans le catalogue.{% endif %}</p></div></header>
+<section class="pr-form-card">
+  <form method="post" class="pr-form" enctype="multipart/form-data" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="pr-form-erreurs" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    <fieldset class="pr-section"><legend>Identité<small>Comment votre entreprise apparaît aux organisateurs.</small></legend>
+      {% include "prestataires/_champ.html" with champ=form.nom %}
+      {% include "prestataires/_photo.html" with champ=form.photo photo_actuelle=object.photo %}
+    </fieldset>
+    <fieldset class="pr-section"><legend>Contact<small>Pour que l'agence puisse vous joindre.</small></legend>
+      <div class="pr-row">{% include "prestataires/_champ.html" with champ=form.telephone %}{% include "prestataires/_champ.html" with champ=form.email %}</div>
+    </fieldset>
+    <fieldset class="pr-section"><legend>Services<small>Ce que vous pouvez assurer pour les événements.</small></legend>
+      {% include "prestataires/_services.html" with champ=form.services %}
+    </fieldset>
+    <div class="pr-form-actions">
+      <button class="btn primary" type="submit">{% if object %}Enregistrer{% else %}Créer ma fiche{% endif %}</button>
+      <a class="btn ghost" href="{% url 'prestataires:ma_fiche' %}">Annuler</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

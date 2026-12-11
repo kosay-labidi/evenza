@@ -1,5 +1,5 @@
 {% extends "list_base.html" %}{% load static %}{% block title %}Mes réservations{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'css/prestataire-espace.css' %}?v=1">{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'css/prestataire-espace.css' %}?v=1"><link rel="stylesheet" href="{% static 'prestataires/ma-fiche.css' %}">{% endblock %}
 {% block kpis %}{% if fiche %}{% include "prestataires/_espace_nav.html" with onglet="reservations" %}{% endif %}{% endblock %}
 {% block eyebrow %}Espace prestataire{% endblock %}
 {% block heading %}Mes réservations{% endblock %}
@@ -19,15 +19,15 @@
 {% elif reservations %}
 <div class="table-wrap"><table class="table"><thead><tr><th>Événement</th><th>Dates</th><th>Lieu</th><th>Service</th>{% if not fiche %}<th>Prestataire</th>{% endif %}<th>Montant</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
 {% for r in reservations %}<tr>
-  <td>{{ r.evenement }}</td>
+  <td><a href="{% url 'prestataires:reservation_detail' r.pk %}{% if statut_actif %}?statut={{ statut_actif }}{% endif %}">{{ r.evenement }}</a></td>
   <td>{{ r.evenement.date_debut|date:"d/m/Y H:i" }}<br><small class="muted">→ {{ r.evenement.date_fin|date:"d/m/Y H:i" }}</small></td>
   <td>{{ r.evenement.lieu }}</td><td>{{ r.service }}</td>{% if not fiche %}<td>{{ r.prestataire }}</td>{% endif %}
   <td>{{ r.montant|floatformat:2 }} DT</td>
   <td><span class="badge {{ r.statut|lower }}">{{ r.get_statut_display }}</span></td>
   <td>{% if fiche and r.peut_confirmer %}
-    <form method="post" action="{% url 'prestataires:reservation_statut' r.pk 'CONFIRMEE' %}" class="inline">{% csrf_token %}<button class="btn primary sm" type="submit">Confirmer</button></form>
-    <form method="post" action="{% url 'prestataires:reservation_statut' r.pk 'ANNULEE' %}" class="inline" onsubmit="return confirm('Refuser cette réservation ?');">{% csrf_token %}<button class="btn ghost sm" type="submit">Refuser</button></form>
-  {% else %}<span class="muted small">—</span>{% endif %}</td>
+    <form method="post" action="{% url 'prestataires:reservation_statut' r.pk 'CONFIRMEE' %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn primary sm" type="submit">Confirmer</button></form>
+    <form method="post" action="{% url 'prestataires:reservation_statut' r.pk 'ANNULEE' %}" class="inline" onsubmit="return confirm('Refuser cette réservation ?');">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn ghost sm" type="submit">Refuser</button></form>
+  {% endif %}<a class="btn ghost sm" href="{% url 'prestataires:reservation_detail' r.pk %}{% if statut_actif %}?statut={{ statut_actif }}{% endif %}">Détail</a></td>
 </tr>{% endfor %}
 </tbody></table></div>
 {% else %}

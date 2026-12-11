@@ -88,6 +88,54 @@ class PrestataireQuerySet(models.QuerySet):
         return self.filter(models.Q(statut_validation=Prestataire.Validation.APPROUVE) | models.Q(cree_par=user))
 
 
+# ---- Vitrine 3D : objet signature de chaque prestataire (un objet 3D par type de service) ----
+class ObjetSignature(models.TextChoices):
+    # traiteur
+    PIECE = "piece", "Pièce montée"
+    COUSCOUS = "couscous", "Couscous"
+    BUFFET = "buffet", "Buffet de fruits"
+    CLOCHE = "cloche", "Cloche"
+    MACARONS = "macarons", "Tour de macarons"
+    PATISSERIE = "patisserie", "Plateau de pâtisseries"
+    # son
+    PLATINE = "platine", "Platine de DJ"
+    DARBOUKA = "darbouka", "Darbouka"
+    MICRO = "micro", "Micro"
+    ENCEINTE = "enceinte", "Enceinte"
+    BATTERIE = "batterie", "Batterie"
+    # lumière
+    BOUGIES = "bougies", "Bougies"
+    LANTERNE = "lanterne", "Lanterne"
+    LUSTRE = "lustre", "Lustre"
+    PROJECTEUR = "projecteur", "Projecteur"
+    # décor
+    BOUQUET = "bouquet", "Bouquet"
+    ARCHE = "arche", "Arche fleurie"
+    MIROIR = "miroir", "Miroir doré"
+    SUSPENSION = "suspension", "Suspension végétale"
+    VASE = "vase", "Vases"
+    # photo
+    APPAREIL = "appareil", "Appareil photo"
+    CAMERA = "camera", "Caméra"
+    POLAROID = "polaroid", "Polaroid"
+    OBJECTIF = "objectif", "Objectif"
+    # sécurité
+    BOUCLIER = "bouclier", "Bouclier"
+    BARRIERE = "barriere", "Barrière"
+    TALKIE = "talkie", "Talkie-walkie"
+    CLE = "cle", "Clé de voiturier"
+
+
+OBJETS_PAR_TYPE = {
+    "TRAITEUR": ("piece", "couscous", "buffet", "cloche", "macarons", "patisserie"),
+    "SON": ("platine", "darbouka", "micro", "enceinte", "batterie"),
+    "LUMIERE": ("bougies", "lanterne", "lustre", "projecteur"),
+    "DECOR": ("bouquet", "arche", "miroir", "suspension", "vase"),
+    "PHOTO": ("appareil", "camera", "polaroid", "objectif"),
+    "SECURITE": ("bouclier", "barriere", "talkie", "cle"),
+}
+
+
 class Prestataire(models.Model):
     class Validation(models.TextChoices):
         EN_ATTENTE = "EN_ATTENTE", "En attente de validation"
@@ -113,6 +161,17 @@ class Prestataire(models.Model):
                                    null=True, blank=True, related_name="prestataires_valides")
     date_validation = models.DateTimeField("date de validation", null=True, blank=True)
     motif_refus = models.TextField("motif de refus", blank=True)
+
+    # ---- Vitrine 3D (consultation par l'organisateur) ----
+    ville = models.CharField(max_length=80, blank=True)
+    # Position (carte + matching) ; vide : coordonnées de la ville (prestataires/geo.py)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    specialite = models.TextField("spécialité", max_length=300, blank=True,
+                                  help_text="Une phrase : ce qui rend ce prestataire unique.")
+    objet_signature = models.CharField("objet signature (vitrine 3D)", max_length=12, blank=True,
+                                       choices=ObjetSignature.choices,
+                                       help_text="Vide : choisi automatiquement selon le service.")
 
     objects = PrestataireQuerySet.as_manager()
 
@@ -169,6 +228,18 @@ class Prestataire(models.Model):
     def get_absolute_url(self):
         return reverse("prestataires:detail", args=[self.pk])
 
+    def objet_vitrine(self, type_service=None):
+        """Objet 3D de la vitrine pour un type de service (par défaut : celui du service principal).
+
+        L'objet signature est gardé s'il appartient à ce type ; sinon, choix automatique stable (selon le pk)."""
+        if type_service is None:
+            svc = self.service_principal
+            type_service = svc.type if svc else Service.Type.TRAITEUR
+        choix = OBJETS_PAR_TYPE.get(type_service, OBJETS_PAR_TYPE["TRAITEUR"])
+        if self.objet_signature in choix:
+            return self.objet_signature
+        return choix[(self.pk or 0) % len(choix)]
+
     @property
     def initiales(self):
         """Deux premières initiales du nom (ex. « Sound & Light Tunis » → « SL »), pour l'avatar."""
@@ -205,7 +276,7 @@ class Prestataire(models.Model):
             resas = resas.exclude(pk=exclure_reservation.pk)
         occupes = {}
         for r in resas:
-            for cle in creneaux_occupes(r.evenement.date_debut, r.evenement.date_fin):
+            for cle in creneaux_de_reservation(r.evenement, r.creneau):
                 if debut <= cle[0] <= fin:
                     occupes.setdefault(cle, r.evenement.titre)
         return occupes
@@ -216,8 +287,17 @@ class Prestataire(models.Model):
                 for i in self.indisponibilites.filter(date__gte=debut, date__lte=fin)}
 
 
+class AnnuleePar(models.TextChoices):
+    ORGANISATEUR = "ORGANISATEUR", "Organisateur"
+    PRESTATAIRE = "PRESTATAIRE", "Prestataire"
+
+
+CRENEAUX_RESERVATION = [("MATIN", "Matin"), ("APRES_MIDI", "Après-midi"), ("SOIR", "Soir")]
+
+
 class Reservation(models.Model):
     """Association Événement–Prestataire, porteuse d'attributs (montant, statut)."""
+    AnnuleePar = AnnuleePar
 
     class Statut(models.TextChoices):
         DEMANDEE = "DEMANDEE", "Demandée"
@@ -238,6 +318,11 @@ class Reservation(models.Model):
     montant = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0)])
     statut = models.CharField(max_length=10, choices=Statut.choices, default=Statut.DEMANDEE)
     date_demande = models.DateTimeField(auto_now_add=True)
+    date_relance = models.DateTimeField("dernière relance", null=True, blank=True)
+    # Qui a annulé (null : réservation annulée avant l'ajout du champ, ou pas annulée)
+    annulee_par = models.CharField("annulée par", max_length=12, choices=AnnuleePar.choices, null=True, blank=True)
+    # Créneau du jour J choisi à la réservation (vitrine) ; null : non précisé (réservations plus anciennes)
+    creneau = models.CharField("créneau", max_length=10, choices=CRENEAUX_RESERVATION, null=True, blank=True)
 
     class Meta:
         verbose_name = "réservation"
@@ -284,9 +369,9 @@ class Reservation(models.Model):
 
     def conflit_disponibilite(self):
         """Message d'erreur si le prestataire est indisponible ou déjà réservé (CONFIRMÉE, autre événement)
-        sur l'un des créneaux de l'événement ; sinon chaîne vide."""
+        sur le créneau choisi (sinon sur l'un des créneaux de l'événement) ; sinon chaîne vide (US-P03)."""
         evt = self.evenement
-        cles = creneaux_occupes(evt.date_debut, evt.date_fin)
+        cles = creneaux_de_reservation(evt, self.creneau)
         if not cles:
             return ""
         debut, fin = min(c[0] for c in cles), max(c[0] for c in cles)
@@ -302,11 +387,11 @@ class Reservation(models.Model):
         if self.pk:
             autres = autres.exclude(pk=self.pk)
         for r in autres:
-            communs = cles & creneaux_occupes(r.evenement.date_debut, r.evenement.date_fin)
+            communs = cles & creneaux_de_reservation(r.evenement, r.creneau)
             if communs:
-                jour = min(communs)[0]
+                jour, code = min(communs)
                 return (f"{self.prestataire} est déjà réservé le {jour:%d/%m/%Y} "
-                        f"(événement « {r.evenement.titre} »).")
+                        f"({Indisponibilite.Creneau(code).label.lower()}, événement « {r.evenement.titre} »).")
         return ""
 
     def _prestataire_change(self):
@@ -327,8 +412,9 @@ class Reservation(models.Model):
     def peut_annuler(self):
         return self.peut_passer_a(self.Statut.ANNULEE)
 
-    def changer_statut(self, statut):
-        """Applique la transition si elle est autorisée, sinon lève ValidationError."""
+    def changer_statut(self, statut, par=None):
+        """Applique la transition si elle est autorisée, sinon lève ValidationError.
+        ``par`` (AnnuleePar) : qui annule, enregistré quand le statut devient ANNULÉE."""
         if not self.peut_passer_a(statut):
             libelle = dict(self.Statut.choices).get(statut, statut)
             raise ValidationError(f"Impossible de passer une réservation « {self.get_statut_display()} » "
@@ -338,7 +424,11 @@ class Reservation(models.Model):
             if conflit:
                 raise ValidationError(f"Confirmation impossible : {conflit}")
         self.statut = statut
-        self.save(update_fields=["statut"])
+        champs = ["statut"]
+        if statut == self.Statut.ANNULEE and par in AnnuleePar.values:
+            self.annulee_par = par
+            champs.append("annulee_par")
+        self.save(update_fields=champs)
 
     # ---- Évaluation (Avis) ----
     @property
@@ -514,6 +604,19 @@ def creneaux_occupes(debut, fin):
     return cles
 
 
+def creneaux_de_reservation(evenement, creneau=None):
+    """{(date, créneau)} pris par une réservation : le créneau choisi (MATIN / APRES_MIDI / SOIR) sur chaque jour
+    de l'événement ; sans créneau choisi (anciennes réservations), tous les créneaux couverts par l'événement."""
+    cles = creneaux_occupes(evenement.date_debut, evenement.date_fin)
+    if not creneau:
+        return cles
+    jours = {c[0] for c in cles}
+    if not jours and evenement.date_debut is not None:
+        d = evenement.date_debut
+        jours = {(timezone.localtime(d) if timezone.is_aware(d) else d).date()}
+    return {(j, creneau) for j in jours}
+
+
 class Indisponibilite(models.Model):
     """Créneau fermé par le prestataire. Un créneau réservé (réservation CONFIRMÉE) ne peut pas être fermé."""
 
@@ -587,3 +690,111 @@ class Avis(models.Model):
         if not self._state.adding:
             raise ValidationError("Un avis scellé ne peut plus être modifié.")
         super().save(*args, **kwargs)
+
+
+# ---- Vitrine 3D : formules d'un service du prestataire ----
+class Formule(models.Model):
+    """Formule proposée par un prestataire pour l'un de ses services (en général 3 : de la plus simple à la plus
+    complète). Le Tarif reste le prix de base du service ; sans formule, la vitrine en déduit une du Tarif."""
+
+    class Unite(models.TextChoices):
+        PAR_PERSONNE = "PAR_PERSONNE", "Par personne"
+        FORFAIT = "FORFAIT", "Forfait"
+        PAR_AGENT = "PAR_AGENT", "Par agent"
+
+    prestataire = models.ForeignKey(Prestataire, on_delete=models.CASCADE, related_name="formules")
+    service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="formules")
+    nom = models.CharField(max_length=60)
+    description = models.CharField(max_length=200, blank=True)
+    prix = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+    unite = models.CharField("unité", max_length=12, choices=Unite.choices, default=Unite.FORFAIT)
+    ordre = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["prestataire", "service", "ordre", "pk"]
+        verbose_name = "formule"
+
+    def __str__(self):
+        return f"{self.prestataire} · {self.service.nom} · {self.nom}"
+
+    def clean(self):
+        erreurs = {}
+        if self.prix is not None and self.prix <= 0:
+            erreurs["prix"] = "Le prix doit être strictement supérieur à 0."
+        if self.prestataire_id and self.service_id and not PrestataireService.objects.filter(
+                prestataire_id=self.prestataire_id, service_id=self.service_id).exists():
+            erreurs["service"] = f"{self.prestataire} ne propose pas ce service."
+        if erreurs:
+            raise ValidationError(erreurs)
+
+
+# =====================================================================================================
+#  « Mon événement » (suivi côté organisateur) : budget, notes privées, prestataires masqués
+# =====================================================================================================
+class BudgetEvenement(models.Model):
+    """Budget maximum que l'organisateur s'accorde pour les prestataires d'un événement."""
+    evenement = models.OneToOneField(Evenement, on_delete=models.CASCADE, related_name="budget_prestataires")
+    organisateur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                     related_name="budgets_prestataires")
+    montant_max = models.DecimalField("budget maximum", max_digits=12, decimal_places=2,
+                                      validators=[MinValueValidator(0)])
+    maj = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "budget prestataires d'un événement"
+
+    def __str__(self):
+        return f"Budget de {self.evenement} : {self.montant_max} DT"
+
+
+class NotePrivee(models.Model):
+    """Note privée d'un organisateur sur un prestataire (visible par lui seul)."""
+    organisateur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                     related_name="notes_prestataires")
+    prestataire = models.ForeignKey(Prestataire, on_delete=models.CASCADE, related_name="notes_privees")
+    texte = models.TextField(blank=True, max_length=3000)
+    maj = models.DateTimeField("mise à jour", auto_now=True)
+
+    class Meta:
+        verbose_name = "note privée"
+        constraints = [models.UniqueConstraint(fields=("organisateur", "prestataire"),
+                                               name="note_privee_unique_par_organisateur")]
+
+    def __str__(self):
+        return f"Note de {self.organisateur} sur {self.prestataire}"
+
+
+class PrestataireMasque(models.Model):
+    """Liste noire d'un organisateur : le prestataire n'apparaît plus dans sa liste ni dans sa vitrine."""
+    organisateur = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                     related_name="prestataires_masques")
+    prestataire = models.ForeignKey(Prestataire, on_delete=models.CASCADE, related_name="masques")
+    raison = models.CharField("raison privée", max_length=200, blank=True)
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "prestataire masqué"
+        verbose_name_plural = "prestataires masqués"
+        ordering = ["-cree_le"]
+        constraints = [models.UniqueConstraint(fields=("organisateur", "prestataire"),
+                                               name="prestataire_masque_unique_par_organisateur")]
+
+    def __str__(self):
+        return f"{self.prestataire} masqué par {self.organisateur}"
+
+
+class LieuEvenement(models.Model):
+    """Lieu choisi par l'organisateur sur la carte du matching (Evenement reste en lecture seule)."""
+    evenement = models.OneToOneField(Evenement, on_delete=models.CASCADE, related_name="lieu_carte")
+    nom = models.CharField(max_length=120, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    rayon_km = models.PositiveSmallIntegerField("rayon (km)", default=80,
+                                                validators=[MinValueValidator(10), MaxValueValidator(250)])
+    maj = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "lieu de l'événement (carte)"
+
+    def __str__(self):
+        return f"{self.evenement} · {self.nom or 'lieu'} ({self.rayon_km} km)"

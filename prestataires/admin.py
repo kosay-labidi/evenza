@@ -5,7 +5,7 @@ from django.template.response import TemplateResponse
 from django.utils import timezone
 
 from .forms import PrestataireAdminForm, RefusPrestataireForm
-from .models import (Avis, HistoriqueTarif, Indisponibilite, Prestataire, PrestataireService, Reservation, Service,
+from .models import (Avis, Formule, HistoriqueTarif, Indisponibilite, Prestataire, PrestataireService, Reservation, Service,
                      Tarif, desactiver_comptes)
 
 
@@ -34,6 +34,13 @@ class PrestataireServiceInline(admin.TabularInline):
     fields = ("service", "actif", "description")
 
 
+class FormuleInline(admin.TabularInline):
+    """Formules de la vitrine 3D (en général 3 par service)."""
+    model = Formule
+    extra = 0
+    fields = ("service", "nom", "description", "prix", "unite", "ordre")
+
+
 @admin.register(Prestataire)
 class PrestataireAdmin(admin.ModelAdmin):
     """US 4.6 : liste, filtre par service, sélection des services ; e-mail unique (formulaire).
@@ -45,7 +52,7 @@ class PrestataireAdmin(admin.ModelAdmin):
     list_display = ("nom", "telephone", "email", "statut_validation", "cree_par", "date_validation")
     list_filter = ("statut_validation", "services__type", "services")
     search_fields = ("nom", "email", "telephone")
-    inlines = (PrestataireServiceInline,)
+    inlines = (PrestataireServiceInline, FormuleInline)
     # compte : rattaché seulement par l'inscription publique ou « Inviter le prestataire » (jamais à la main,
     # pour qu'aucun compte prestataire ne se retrouve sans fiche)
     readonly_fields = ("compte", "cree_par", "valide_par", "date_validation")
@@ -53,6 +60,7 @@ class PrestataireAdmin(admin.ModelAdmin):
     actions = ("approuver", "refuser")
     fieldsets = (
         (None, {"fields": ("nom", "photo", "telephone", "email", "compte")}),
+        ("Vitrine 3D", {"fields": ("ville", "specialite", "objet_signature")}),
         ("Validation", {"fields": ("statut_validation", "motif_refus", "cree_par", "valide_par", "date_validation")}),
     )
 

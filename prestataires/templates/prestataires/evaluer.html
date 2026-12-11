@@ -1,6 +1,6 @@
 {% extends "prestataires/base_prestataires.html" %}{% load static %}{% block title %}Évaluer · {{ reservation.prestataire }}{% endblock %}
 {% block app_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/prestataire-espace.css' %}?v=1">{% endblock %}
-{% block ariane %}<li><a href="{% url 'prestataires:liste' %}">Prestataires</a></li><li><a href="{% url 'prestataires:reservations_evenement' reservation.evenement_id %}">{{ reservation.evenement.titre }}</a></li><li><span aria-current="page">Évaluer</span></li>{% endblock %}
+{% block ariane %}<li><a href="{% url 'prestataires:liste' %}">Prestataires</a></li><li><a href="{% url 'prestataires:evenement_suivi' reservation.evenement_id %}?onglet=apres">{{ reservation.evenement.titre }}</a></li><li><span aria-current="page">Évaluer</span></li>{% endblock %}
 {% block page %}
 <header class="pr-esp-tete">
   <span class="pr-esp-surtitre">Évaluer un prestataire</span>
@@ -52,6 +52,6 @@
   <p class="pr-esp-lettre-attente">{% if reservation.statut != "CONFIRMEE" %}Seule une réservation confirmée peut être évaluée.{% else %}L'évaluation s'ouvrira après la fin de l'événement, le {{ reservation.evenement.date_fin|date:"j F Y à H:i" }}.{% endif %}</p>
   {% endif %}
 </article>
-<p><a class="btn ghost" href="{{ retour }}">← Retour aux réservations</a></p>
+<p><a class="btn ghost" href="{{ retour }}">← Retour</a></p>
 {% endblock %}
 {% block extra_js %}{{ block.super }}<script src="{% static 'js/prestataire-espace.js' %}?v=1" defer></script>{% endblock %}

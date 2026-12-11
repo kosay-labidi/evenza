@@ -159,8 +159,8 @@ class ListeRechercheFiltrePaginationTests(BaseTests):
     def test_pastille_active_et_etat_vide(self):
         r = self.client.get(reverse("prestataires:liste"), {"service": "LUMIERE", "q": "zzz"})
         self.assertContains(r, 'href="?service=LUMIERE&amp;q=zzz" aria-current="true"')
-        self.assertContains(r, "Aucun prestataire ne correspond à ta recherche")
-        self.assertContains(r, "Réinitialiser les filtres")
+        self.assertContains(r, "Aucun prestataire ne correspond")
+        self.assertContains(r, "Effacer les filtres")
 
     def test_compteurs_reservations_par_carte(self):
         self.reserver(statut="DEMANDEE")
@@ -176,10 +176,11 @@ class ListeRechercheFiltrePaginationTests(BaseTests):
             Prestataire.objects.create(nom=f"Son {i:02d}", email=f"son{i}@ex.tn").services.add(self.son)
         r = self.client.get(reverse("prestataires:liste"), {"q": "son", "service": "SON"})
         self.assertEqual(len(r.context["object_list"]), 9)
-        self.assertEqual(r.context["paginator"].count, 11)   # 10 « Son xx » + « Sono Plus »
+        # 10 « Son xx » + « Sono Plus » + « Éclat » (la recherche porte aussi sur le type de service : « Son »)
+        self.assertEqual(r.context["paginator"].count, 12)
         self.assertContains(r, "?page=2&amp;q=son&amp;service=SON")
         r2 = self.client.get(reverse("prestataires:liste"), {"q": "son", "service": "SON", "page": 2})
-        self.assertEqual(len(r2.context["object_list"]), 2)
+        self.assertEqual(len(r2.context["object_list"]), 3)
 
     def test_bouton_reserver_preremplit_le_prestataire(self):
         r = self.client.get(reverse("prestataires:reserver_prestataire", args=[self.sono.pk]))
@@ -493,7 +494,8 @@ class ImagesEtPagesTests(BaseTests):
     def test_liste_bandeau_cartes_et_script(self):
         self.login(self.org)
         r = self.client.get(reverse("prestataires:liste"))
-        self.assertContains(r, "pr-bandeau")
+        self.assertContains(r, "pl-tete")                  # l'en-tête simple remplace le bandeau photo
+        self.assertNotContains(r, "pr-bandeau")
         self.assertContains(r, 'data-count="1"')
         self.assertContains(r, "data-pr-tilt")
         self.assertContains(r, "prestataires/js/prestataires.js")
@@ -633,7 +635,7 @@ class ValidationPrestatairesTests(BaseTests):
         b.refuser(self.admin, "Doublon")
         self.login(self.org)
         r = self.client.get(reverse("prestataires:liste"))
-        self.assertEqual([p.nom for p in r.context["object_list"]], ["Mien", "P"])
+        self.assertEqual([p.nom for p in r.context["object_list"]], ["P", "Mien"])   # en attente : en dernier
         self.assertContains(r, 'class="pr-badge en_attente"')
         self.assertNotContains(r, reverse("prestataires:reserver_prestataire", args=[a.pk]))
         self.assertContains(r, reverse("prestataires:reserver_prestataire", args=[self.p.pk]))
@@ -835,7 +837,7 @@ class TelephoneTests(BaseTests):
                                                          "services": [self.traiteur.pk]})
         p = Prestataire.objects.get(nom="Format")
         self.assertEqual(p.telephone, "98 765 432")
-        self.assertContains(self.client.get(reverse("prestataires:liste")), "98 765 432")
+        self.assertContains(self.client.get(p.get_absolute_url()), "98 765 432")   # la carte montre la ville
         self.assertContains(self.client.get(reverse("prestataires:modifier", args=[p.pk])),
                             '<p class="pr-card-meta" data-pr-apercu-tel>98 765 432</p>', html=False)
 
@@ -1005,6 +1007,96 @@ class EspaceBase(BaseTests):
 
     def creneaux_evt(self, evt=None):
         return sorted(creneaux_occupes((evt or self.evt).date_debut, (evt or self.evt).date_fin))
+
+
+class MaFicheEspaceTests(EspaceBase):
+    def setUp(self):
+        super().setUp()
+        self.login(self.compte)
+        self.url = reverse("prestataires:ma_fiche")
+        self.renvoyer = reverse("prestataires:ma_fiche_renvoyer", args=[self.p.pk])
+
+    def test_checklist_et_liens(self):
+        self.offre.actif = False
+        self.offre.description = "   "
+        self.offre.save()
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["pourcentage"], 0)
+        self.assertEqual(len(response.context["checklist"]), 6)
+        for point in response.context["checklist"]:
+            self.assertFalse(point["complet"])
+            self.assertContains(response, f'href="{point["url"]}"')
+
+        self.p.telephone = "22 123 456"
+        self.p.photo = "prestataires/test.jpg"
+        self.p.save()
+        self.assertEqual(self.client.get(self.url).context["pourcentage"], 33)
+
+        self.offre.actif = True
+        self.offre.description = "Buffet de saison"
+        self.offre.save()
+        Tarif.objects.create(prestataire_service=self.offre, prix_base=120)
+        self.p.indisponibilites.create(date=timezone.localdate(), creneau="MATIN")
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["pourcentage"], 100)
+        self.assertContains(response, "120 DT")
+
+    def test_bouton_et_voile_selon_le_statut(self):
+        for statut, voile in (
+            (Prestataire.Validation.APPROUVE, None),
+            (Prestataire.Validation.EN_ATTENTE, "Invisible jusqu'à la validation"),
+            (Prestataire.Validation.REFUSE, "Invisible : fiche refusée"),
+        ):
+            with self.subTest(statut=statut):
+                Prestataire.objects.filter(pk=self.p.pk).update(statut_validation=statut)
+                response = self.client.get(self.url)
+                self.assertContains(response, 'class="mf-voile"', count=int(voile is not None))
+                if voile:
+                    self.assertContains(response, voile)
+                self.assertContains(response, "Renvoyer pour validation",
+                                    count=int(statut == Prestataire.Validation.REFUSE))
+
+    def test_renvoi_est_reserve_au_proprietaire_d_une_fiche_refusee(self):
+        self.assertEqual(self.client.get(self.renvoyer).status_code, 405)
+        self.assertEqual(self.client.post(self.renvoyer).status_code, 403)
+        self.p.refuser(self.admin, "Photo floue")
+        autre = Utilisateur.objects.create_user("autre_prestataire", role="PRESTATAIRE")
+        for utilisateur in (autre, self.admin):
+            self.login(utilisateur)
+            self.assertEqual(self.client.post(self.renvoyer).status_code, 403)
+        self.p.refresh_from_db()
+        self.assertTrue(self.p.est_refuse)
+
+        self.login(self.compte)
+        self.assertRedirects(self.client.post(self.renvoyer), self.url)
+        self.p.refresh_from_db()
+        self.assertTrue(self.p.est_en_attente)
+        self.assertEqual(self.p.motif_refus, "")
+        self.assertIsNone(self.p.date_validation)
+        self.assertIsNone(self.p.valide_par_id)
+        self.assertEqual(self.client.post(self.renvoyer).status_code, 403)
+
+    def test_nom_en_minuscules_capitalise_uniquement_a_l_affichage(self):
+        self.p.nom = "maison du jasmin"
+        self.p.save(update_fields=["nom"])
+        self.assertContains(self.client.get(self.url), "<h1>Maison Du Jasmin</h1>", html=True)
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.nom, "maison du jasmin")
+
+    def test_navigation_commune_aux_cinq_pages(self):
+        onglets = {
+            "ma_fiche": "Ma fiche",
+            "mes_reservations": "Mes réservations",
+            "espace_services": "Mes services",
+            "espace_tarifs": "Mes tarifs",
+            "espace_disponibilites": "Mes disponibilités",
+        }
+        for route, libelle in onglets.items():
+            with self.subTest(route=route):
+                url = reverse(f"prestataires:{route}")
+                response = self.client.get(url)
+                self.assertTemplateUsed(response, "prestataires/_espace_nav.html")
+                self.assertContains(response, f'<a href="{url}" aria-current="page">{libelle}</a>', html=True)
 
 
 class MesServicesTests(EspaceBase):
@@ -1268,7 +1360,8 @@ class EvaluationTests(EspaceBase):
     def test_bouton_evaluer_dans_les_reservations(self):
         self.login(self.org)
         r = self.client.get(reverse("prestataires:reservations_evenement", args=[self.evt_passe.pk]))
-        self.assertContains(r, self.url(self.resa_passee))
+        # « Évaluer » ouvre l'onglet « Après l'événement » de « Mon événement » (la route evaluer reste)
+        self.assertContains(r, reverse("prestataires:evenement_suivi", args=[self.evt_passe.pk]) + "?onglet=apres")
 
 
 class AccesEspacePrestataireTests(EspaceBase):
@@ -1296,3 +1389,547 @@ class AccesEspacePrestataireTests(EspaceBase):
         self.login(sans)
         r = self.client.get(reverse("prestataires:espace_services"))
         self.assertEqual(r.url, reverse("prestataires:ma_fiche"))
+
+
+# =====================================================================================================
+#  Vitrine 3D (consultation des prestataires par l'organisateur)
+# =====================================================================================================
+class VitrineBase(BaseTests):
+    """Un prestataire traiteur avec deux formules (par personne) ; aides pour le JSON et l'envoi."""
+
+    def setUp(self):
+        super().setUp()
+        from .models import Formule
+        self.Formule = Formule
+        self.f1 = Formule.objects.create(prestataire=self.p, service=self.traiteur, nom="Classique",
+                                         description="Entrée · plat · dessert", prix=Decimal("19"),
+                                         unite=Formule.Unite.PAR_PERSONNE, ordre=0)
+        Formule.objects.create(prestataire=self.p, service=self.traiteur, nom="Prestige", prix=Decimal("38"),
+                               unite=Formule.Unite.PAR_PERSONNE, ordre=1)
+
+    def donnees(self, evenement=None):
+        r = self.client.get(reverse("prestataires:vitrine_donnees"), {"evenement": (evenement or self.evt).pk})
+        self.assertEqual(r.status_code, 200)
+        return r.json()
+
+    def item(self, data, pk=None, type_service="TRAITEUR"):
+        svc = next(s for s in data["services"] if s["type"] == type_service)
+        return next((i for i in svc["items"] if i["id"] == (pk or self.p.pk)), None)
+
+    def envoyer(self, evenement=None, **ligne):
+        import json
+        corps = {"evenement": (evenement or self.evt).pk,
+                 "selection": [{"prestataire": self.p.pk, "service": self.traiteur.pk, "formule": self.f1.pk,
+                                "quantite": 10, **ligne}]}
+        return self.client.post(reverse("prestataires:vitrine_envoyer"), json.dumps(corps),
+                                content_type="application/json")
+
+
+class VitrineTests(VitrineBase):
+    # ---- accès ----
+    def test_page_organisateur(self):
+        self.login(self.org)
+        r = self.client.get(reverse("prestataires:vitrine"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "prestataires/vendor/three.module.min.js")
+        self.assertContains(r, "vz-evenements")
+
+    def test_participant_client_et_prestataire_refuses(self):
+        client = Utilisateur.objects.create_user("cli", password=MDP, role="CLIENT")
+        presta = Utilisateur.objects.create_user("pre", password=MDP, role="PRESTATAIRE")
+        for u in (self.participant, client, presta):
+            self.login(u)
+            for nom in ("vitrine", "vitrine_donnees"):
+                self.assertEqual(self.client.get(reverse(f"prestataires:{nom}")).status_code, 403, (u, nom))
+            self.assertEqual(self.envoyer().status_code, 403)
+
+    def test_anonyme_redirige_vers_connexion(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("prestataires:vitrine")).status_code, 302)
+
+    def test_bouton_vitrine_sur_la_liste(self):
+        self.login(self.org)
+        self.assertContains(self.client.get(reverse("prestataires:liste")), reverse("prestataires:vitrine"))
+
+    def test_organisateur_ne_voit_que_ses_evenements(self):
+        self.login(self.org)
+        r = self.client.get(reverse("prestataires:vitrine"))
+        self.assertContains(r, '"nom": "E"')
+        self.assertNotContains(r, '"nom": "E2"')
+        r = self.client.get(reverse("prestataires:vitrine_donnees"), {"evenement": self.evt_autre.pk})
+        self.assertEqual(r.status_code, 404)
+
+    # ---- données ----
+    def test_json_ne_contient_que_les_approuves(self):
+        attente = Prestataire.objects.create(nom="En attente", email="att@ex.tn",
+                                             statut_validation=Prestataire.Validation.EN_ATTENTE)
+        attente.services.add(self.traiteur)
+        refuse = Prestataire.objects.create(nom="Refusé", email="ref@ex.tn", motif_refus="non",
+                                            statut_validation=Prestataire.Validation.REFUSE)
+        refuse.services.add(self.traiteur)
+        for p in (attente, refuse):
+            self.Formule.objects.create(prestataire=p, service=self.traiteur, nom="F", prix=10)
+        self.login(self.org)
+        ids = {i["id"] for s in self.donnees()["services"] for i in s["items"]}
+        self.assertEqual(ids, {self.p.pk})
+
+    def test_six_services_et_infos_evenement(self):
+        self.login(self.org)
+        data = self.donnees()
+        self.assertEqual([s["type"] for s in data["services"]],
+                         ["TRAITEUR", "SON", "LUMIERE", "DECOR", "PHOTO", "SECURITE"])
+        self.assertEqual(data["evenement"]["id"], self.evt.pk)
+        self.assertEqual(data["evenement"]["invites"], 10)
+        it = self.item(data)
+        self.assertEqual([f["nom"] for f in it["formules"]], ["Classique", "Prestige"])
+        self.assertEqual(it["quantite"], 10)                       # par personne : capacité de l'événement
+        self.assertIn(it["objet"], ("piece", "couscous", "buffet", "cloche", "macarons", "patisserie"))
+        self.assertTrue(it["photos"])
+
+    def test_statut_libre_option_complet(self):
+        self.login(self.org)
+        self.assertEqual(self.item(self.donnees())["statut"], "libre")
+        r = self.reserver(evenement=self.evt_autre, statut="DEMANDEE")      # même jour, autre événement
+        self.assertEqual(self.item(self.donnees())["statut"], "option")
+        r.statut = "CONFIRMEE"
+        r.save()
+        self.assertEqual(self.item(self.donnees())["statut"], "complet")
+        r.statut = "ANNULEE"
+        r.save()
+        self.assertEqual(self.item(self.donnees())["statut"], "libre")
+
+    def test_indisponibilite_rend_complet(self):
+        from .models import Indisponibilite
+        jour = timezone.localtime(self.evt.date_debut).date()
+        Indisponibilite.objects.create(prestataire=self.p, date=jour, creneau="SOIR")
+        self.login(self.org)
+        self.assertEqual(self.item(self.donnees())["statut"], "complet")
+
+    def test_quantite_par_agent(self):
+        from .vitrine import quantite_defaut
+        self.evt.capacite = 220
+        self.assertEqual(quantite_defaut(self.Formule.Unite.PAR_AGENT, self.evt), 4)
+        self.evt.capacite = 30
+        self.assertEqual(quantite_defaut(self.Formule.Unite.PAR_AGENT, self.evt), 2)
+        self.assertEqual(quantite_defaut(self.Formule.Unite.FORFAIT, self.evt), 1)
+        self.assertEqual(quantite_defaut(self.Formule.Unite.PAR_PERSONNE, self.evt), 30)
+
+    def test_amis_et_mieux_note(self):
+        dj = Prestataire.objects.create(nom="DJ", email="dj@ex.tn")
+        dj.services.add(self.son)
+        self.Formule.objects.create(prestataire=dj, service=self.son, nom="Soirée", prix=800)
+        Reservation.objects.create(evenement=self.evt, prestataire=self.p, service=self.traiteur, montant=1)
+        Reservation.objects.create(evenement=self.evt, prestataire=dj, service=self.son, montant=1)
+        self.login(self.org)
+        data = self.donnees()
+        self.assertEqual(self.item(data)["amis"], [{"id": dj.pk, "type": "SON", "communs": 1}])
+        self.assertFalse(self.item(data)["meilleur"])              # pas d'avis : pas de badge
+
+    def test_sans_formule_le_tarif_sert_de_formule(self):
+        from .models import PrestataireService, Tarif
+        self.Formule.objects.all().delete()
+        offre = PrestataireService.objects.get(prestataire=self.p, service=self.traiteur)
+        Tarif.objects.create(prestataire_service=offre, prix_base=Decimal("20"), unite=Tarif.Unite.PAR_PERSONNE)
+        self.login(self.org)
+        it = self.item(self.donnees())
+        self.assertEqual(it["formules"][0]["id"], "tarif")
+        r = self.envoyer(formule="tarif", quantite=5)
+        self.assertEqual(r.json()["crees"][0]["montant"], float(Tarif.objects.get().prix_pour(self.evt.date_debut)) * 5)
+
+    # ---- envoi ----
+    def test_envoyer_cree_reservation_demandee_avec_le_bon_montant(self):
+        self.login(self.org)
+        r = self.envoyer(quantite=12)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.json()["crees"]), 1)
+        resa = Reservation.objects.get(evenement=self.evt, prestataire=self.p)
+        self.assertEqual(resa.statut, Reservation.Statut.DEMANDEE)
+        self.assertEqual(resa.montant, Decimal("228.00"))          # 19 × 12
+        # renvoyer la même sélection : refusé (déjà une réservation pour cet événement)
+        self.assertEqual(len(self.envoyer().json()["refuses"]), 1)
+        self.assertEqual(Reservation.objects.filter(evenement=self.evt).count(), 1)
+
+    def test_envoyer_refuse_un_prestataire_complet(self):
+        self.reserver(evenement=self.evt_autre, statut="CONFIRMEE")
+        self.login(self.org)
+        data = self.envoyer().json()
+        self.assertEqual(data["crees"], [])
+        self.assertIn("file d'attente", data["refuses"][0]["raison"])
+        self.assertFalse(Reservation.objects.filter(evenement=self.evt).exists())
+
+    def test_envoyer_option_on_te_previent(self):
+        self.reserver(evenement=self.evt_autre, statut="DEMANDEE")
+        self.login(self.org)
+        data = self.envoyer().json()
+        self.assertEqual(data["crees"], [])
+        self.assertIn("on te prévient", data["refuses"][0]["raison"])
+
+    def test_envoyer_refuse_evenement_d_un_autre_organisateur(self):
+        self.login(self.org)
+        r = self.envoyer(evenement=self.evt_autre)
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(Reservation.objects.filter(evenement=self.evt_autre).exists())
+
+    def test_admin_ni_vitrine_d_un_autre_ni_envoi(self):
+        # décision : la vitrine est réservée à l'organisateur de l'événement (admin non propriétaire → 403)
+        self.login(self.admin)
+        self.assertEqual(self.client.get(reverse("prestataires:vitrine")).status_code, 200)   # sans événement
+        r = self.client.get(reverse("prestataires:vitrine_donnees"), {"evenement": self.evt_autre.pk})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.envoyer().status_code, 403)
+
+    def test_envoyer_refuse_prestataire_non_approuve_et_formule_d_un_autre(self):
+        self.p.statut_validation = Prestataire.Validation.EN_ATTENTE
+        self.p.save()
+        self.login(self.org)
+        self.assertIn("approuvé", self.envoyer().json()["refuses"][0]["raison"])
+        self.p.statut_validation = Prestataire.Validation.APPROUVE
+        self.p.save()
+        autre = Prestataire.objects.create(nom="Autre", email="autre@ex.tn")
+        autre.services.add(self.traiteur)
+        f = self.Formule.objects.create(prestataire=autre, service=self.traiteur, nom="X", prix=1)
+        self.assertIn("Formule inconnue", self.envoyer(formule=f.pk).json()["refuses"][0]["raison"])
+
+    def test_envoyer_quantite_invalide(self):
+        self.login(self.org)
+        self.assertIn("Quantité invalide", self.envoyer(quantite=0).json()["refuses"][0]["raison"])
+        self.assertIn("Quantité invalide", self.envoyer(quantite="abc").json()["refuses"][0]["raison"])
+
+    def test_envoyer_exige_le_csrf(self):
+        from django.test import Client
+        c = Client(enforce_csrf_checks=True)
+        c.force_login(self.org)
+        r = c.post(reverse("prestataires:vitrine_envoyer"), "{}", content_type="application/json")
+        self.assertEqual(r.status_code, 403)
+
+    # ---- objet signature et commande demo_vitrine ----
+    def test_objet_signature_automatique_selon_le_service(self):
+        self.assertIn(self.p.objet_vitrine("SON"), ("platine", "darbouka", "micro", "enceinte", "batterie"))
+        self.p.objet_signature = "cloche"
+        self.assertEqual(self.p.objet_vitrine("TRAITEUR"), "cloche")
+        self.assertNotEqual(self.p.objet_vitrine("SON"), "cloche")     # objet d'un autre service : ignoré
+
+    def test_demo_vitrine_ne_modifie_pas_un_prestataire_deja_rempli(self):
+        from django.core.management import call_command
+        self.p.ville, self.p.specialite, self.p.objet_signature = "Bizerte", "Ma spécialité", "cloche"
+        self.p.save()
+        vide = Prestataire.objects.create(nom="Vide", email="vide@ex.tn")
+        vide.services.add(self.son)
+        call_command("demo_vitrine", stdout=__import__("io").StringIO())
+        self.p.refresh_from_db()
+        self.assertEqual((self.p.ville, self.p.specialite, self.p.objet_signature),
+                         ("Bizerte", "Ma spécialité", "cloche"))
+        self.assertEqual(self.Formule.objects.filter(prestataire=self.p).count(), 2)   # inchangé
+        vide.refresh_from_db()
+        self.assertTrue(vide.ville and vide.specialite and vide.objet_signature)
+        self.assertEqual(self.Formule.objects.filter(prestataire=vide, service=self.son).count(), 3)
+        # relancée : rien ne change
+        call_command("demo_vitrine", stdout=__import__("io").StringIO())
+        self.assertEqual(self.Formule.objects.filter(prestataire=vide).count(), 3)
+
+
+# =====================================================================================================
+#  Maison des prestataires en 3D (vitrine/?evenement=PK) : données passées par json_script
+# =====================================================================================================
+class MaisonPrestatairesTests(VitrineBase):
+    def page(self, evenement=None):
+        r = self.client.get(reverse("prestataires:vitrine"), {"evenement": (evenement or self.evt).pk})
+        self.assertEqual(r.status_code, 200)
+        return r
+
+    def maison(self, evenement=None):
+        return self.page(evenement).context["maison"]
+
+    def item_maison(self, maison, pk=None, type_service="TRAITEUR"):
+        salle = next(s for s in maison["salles"] if s["type"] == type_service)
+        return next((i for i in salle["items"] if i["id"] == (pk or self.p.pk)), None)
+
+    # ---- accès ----
+    def test_organisateur_ouvre_la_maison_de_son_evenement(self):
+        self.login(self.org)
+        r = self.page()
+        self.assertContains(r, 'id="vz-maison"')
+        self.assertContains(r, "prestataires/vendor/three.module.min.js")
+        self.assertContains(r, "ses prestataires.")
+        self.assertContains(r, 'id="vzNav"')
+        maison = r.context["maison"]
+        self.assertEqual([s["id"] for s in maison["salles"]],
+                         ["traiteur", "son", "lumiere", "decor", "photo", "securite"])
+        self.assertEqual(maison["evenement"]["id"], self.evt.pk)
+        self.assertTrue(maison["peut_envoyer"])
+        it = self.item_maison(maison)
+        self.assertEqual(it["statut"], "libre")
+        self.assertEqual([f["nom"] for f in it["formules"]], ["Classique", "Prestige"])
+        self.assertEqual(it["formules"][0]["quantite"], 10)          # quantite_defaut : capacité (par personne)
+        self.assertEqual(it["des"], 190.0)                           # sans tarif : 19 DT × 10 invités
+        self.assertIsNone(it["note"])                                # « pas encore d'avis »
+
+    def test_evenement_d_un_autre_organisateur_404(self):
+        self.login(self.org)
+        r = self.client.get(reverse("prestataires:vitrine"), {"evenement": self.evt_autre.pk})
+        self.assertEqual(r.status_code, 404)
+
+    def test_participant_refuse(self):
+        self.login(self.participant)
+        r = self.client.get(reverse("prestataires:vitrine"), {"evenement": self.evt.pk})
+        self.assertEqual(r.status_code, 403)
+
+    # ---- données ----
+    def test_prestataire_en_attente_absent_meme_s_il_l_a_propose(self):
+        attente = Prestataire.objects.create(nom="En attente", email="att@ex.tn", cree_par=self.org,
+                                             statut_validation=Prestataire.Validation.EN_ATTENTE)
+        attente.services.add(self.traiteur)
+        self.Formule.objects.create(prestataire=attente, service=self.traiteur, nom="F", prix=10)
+        self.login(self.org)
+        maison = self.maison()
+        ids = {i["id"] for s in maison["salles"] for i in s["items"]}
+        self.assertEqual(ids, {self.p.pk})
+        self.assertNotContains(self.page(), "En attente")
+
+    def test_service_inactif_absent(self):
+        from .models import PrestataireService
+        PrestataireService.objects.filter(prestataire=self.p, service=self.traiteur).update(actif=False)
+        self.login(self.org)
+        self.assertIsNone(self.item_maison(self.maison()))
+
+    def test_creneau_indisponible_desactive(self):
+        from .models import Indisponibilite
+        jour = timezone.localtime(self.evt.date_debut).date()
+        Indisponibilite.objects.create(prestataire=self.p, date=jour, creneau="SOIR")
+        self.login(self.org)
+        maison = self.maison()
+        it = self.item_maison(maison)
+        self.assertEqual(it["creneaux"], [True, True, False])        # matin, après-midi libres ; soir barré
+        self.assertEqual(maison["creneaux"], ["Matin", "Après-midi", "Soir"])
+        self.assertEqual(it["statut"], "complet")                    # statuts_pour : indisponible ce jour-là
+
+    def test_prix_des_avec_le_tarif_et_le_nombre_d_invites(self):
+        from .models import PrestataireService, Tarif
+        offre = PrestataireService.objects.get(prestataire=self.p, service=self.traiteur)
+        tarif = Tarif.objects.create(prestataire_service=offre, prix_base=Decimal("20"),
+                                     unite=Tarif.Unite.PAR_PERSONNE, majoration_weekend=10)
+        self.login(self.org)
+        attendu = tarif.prix_pour(self.evt.date_debut, nb_personnes=10)
+        self.assertEqual(self.item_maison(self.maison())["des"], float(attendu))
+
+    def test_note_moyenne_des_avis(self):
+        from .models import Avis
+        d = timezone.now() - timedelta(days=10)
+        passe = Evenement.objects.create(titre="Passé", categorie=self.evt.categorie, lieu=self.evt.lieu,
+                                         organisateur=self.org, date_debut=d, date_fin=d + timedelta(hours=2),
+                                         capacite=10)
+        r = self.reserver(evenement=passe, statut="CONFIRMEE")
+        Avis.objects.create(reservation=r, note_qualite=5, note_ponctualite=4, note_elegance=3)
+        self.login(self.org)
+        it = self.item_maison(self.maison())
+        self.assertEqual((it["note"], it["nb_avis"]), (4.0, 1))
+
+    def test_deja_reserve_pour_cet_evenement_confirme(self):
+        self.reserver(statut="CONFIRMEE")
+        self.login(self.org)
+        self.assertEqual(self.item_maison(self.maison())["statut"], "confirme")
+
+    def test_nombre_de_requetes_constant(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from .vitrine import donnees_maison
+
+        def compte():
+            with CaptureQueriesContext(connection) as ctx:
+                donnees_maison(self.evt, self.org)
+            return len(ctx.captured_queries)
+
+        avant = compte()
+        for k in range(4):
+            p = Prestataire.objects.create(nom=f"Extra {k}", email=f"x{k}@ex.tn")
+            p.services.add(self.son)
+            self.Formule.objects.create(prestataire=p, service=self.son, nom="F", prix=100)
+        self.assertEqual(compte(), avant)
+
+    # ---- envoi ----
+    def test_envoi_cree_des_reservations_demandees(self):
+        self.login(self.org)
+        r = self.envoyer(quantite=10, creneau="Soir")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.json()["crees"]), 1)
+        resa = Reservation.objects.get(evenement=self.evt, prestataire=self.p)
+        self.assertEqual(resa.statut, Reservation.Statut.DEMANDEE)
+        self.assertEqual(resa.montant, Decimal("190.00"))
+        self.assertEqual(self.item_maison(self.maison())["statut"], "demande")   # la maison s'en souvient
+
+    def test_envoi_refuse_un_conflit_de_disponibilite(self):
+        from .models import Indisponibilite
+        jour = timezone.localtime(self.evt.date_debut).date()
+        for creneau in ("MATIN", "APRES_MIDI", "SOIR"):
+            Indisponibilite.objects.create(prestataire=self.p, date=jour, creneau=creneau)
+        self.login(self.org)
+        data = self.envoyer().json()
+        self.assertEqual(data["crees"], [])
+        self.assertEqual(data["refuses"][0]["prestataire"], self.p.pk)
+        self.assertTrue(data["refuses"][0]["raison"])
+        self.assertFalse(Reservation.objects.filter(evenement=self.evt).exists())
+
+    def test_conflit_reservation_confirmee_ailleurs_refuse_par_clean(self):
+        """Le même refus que Reservation.clean / conflit_disponibilite : réservé (CONFIRMÉE) le même jour."""
+        self.reserver(evenement=self.evt_autre, statut="CONFIRMEE")
+        conflit = Reservation(evenement=self.evt, prestataire=self.p, service=self.traiteur, montant=10)
+        self.assertTrue(conflit.conflit_disponibilite())
+        self.login(self.org)
+        data = self.envoyer().json()
+        self.assertEqual(data["crees"], [])
+        self.assertFalse(Reservation.objects.filter(evenement=self.evt).exists())
+
+
+# =====================================================================================================
+#  Liste des prestataires : disponibilités pour un événement, prix de départ, en attente en dernier
+# =====================================================================================================
+class ListeDisponibilitesTests(BaseTests):
+    def setUp(self):
+        super().setUp()
+        from .models import Formule, PrestataireService, Tarif
+        # self.p : CONFIRMÉ le jour de self.evt (sur l'événement d'un autre organisateur) → complet
+        self.reserver(evenement=self.evt_autre, statut="CONFIRMEE")
+        # q : seulement DEMANDÉ ce jour-là → en option ; tarif de base 600 DT
+        self.q = Prestataire.objects.create(nom="Quartet", email="q@ex.tn", ville="Sousse")
+        offre = PrestataireService.objects.create(prestataire=self.q, service=self.son)
+        Tarif.objects.create(prestataire_service=offre, prix_base=Decimal("600"))
+        Reservation.objects.create(evenement=self.evt_autre, prestataire=self.q, service=self.son, montant=10)
+        # r : libre ; formule 15 DT par personne (moins chère que la suivante)
+        self.r = Prestataire.objects.create(nom="Régal", email="r@ex.tn", ville="Carthage")
+        self.r.services.add(self.traiteur)
+        Formule.objects.create(prestataire=self.r, service=self.traiteur, nom="Simple", prix=Decimal("15"),
+                               unite=Formule.Unite.PAR_PERSONNE)
+        Formule.objects.create(prestataire=self.r, service=self.traiteur, nom="Riche", prix=Decimal("40"),
+                               unite=Formule.Unite.PAR_PERSONNE)
+        d = timezone.now() + timedelta(days=30)
+        self.evt_loin = Evenement.objects.create(titre="Loin", categorie=self.evt.categorie, lieu=self.evt.lieu,
+                                                 organisateur=self.org, date_debut=d,
+                                                 date_fin=d + timedelta(hours=2), capacite=50)
+        self.login(self.org)
+
+    def page(self, **params):
+        r = self.client.get(reverse("prestataires:liste"), params)
+        self.assertEqual(r.status_code, 200)
+        return r
+
+    def statuts(self, r):
+        return {p.nom: p.statut for p in r.context["object_list"]}
+
+    # ---- pile d'invitations ----
+    def test_pile_d_invitations_un_carton_par_evenement(self):
+        from evenements.models import Evenement as E
+        E.objects.filter(pk=self.evt_loin.pk).update(statut=E.Statut.PUBLIE)
+        E.objects.filter(pk=self.evt.pk).update(statut=E.Statut.BROUILLON)
+        r = self.page(evenement=self.evt_loin.pk)
+        html = r.content.decode()
+        self.assertEqual(html.count("data-pl-inv="), 2)
+        self.assertNotIn("pl-billets-z", html)
+        self.assertContains(r, f'data-pl-inv="{self.evt_loin.pk}"')
+        suivi = reverse("prestataires:evenement_suivi", args=[self.evt_loin.pk])
+        self.assertContains(r, f'href="{suivi}" aria-current="true"')     # l'actif, devant → « Mon événement »
+        self.assertContains(r, f'data-pl-filtre="?evenement={self.evt_loin.pk}"')
+        self.assertContains(r, "Disponibilités pour")
+        self.assertContains(r, "1/2")
+        self.assertContains(r, "2/2")
+        self.assertEqual(html.count('class="pl-tampon"'), 1)                 # seul le brouillon est tamponné
+        self.assertContains(r, "<em>3</em> prestataires libres ce jour")
+        self.assertContains(r, "data-pl-prec")
+        self.assertContains(r, "❚❚ pause")
+        for zone in ("kpis", "outils", "resultats"):                           # zones rechargées en fetch
+            self.assertContains(r, f'data-pl-zone="{zone}"')
+        self.assertContains(r, f'{reverse("prestataires:vitrine")}?evenement={self.evt_loin.pk}')
+
+    def test_pile_sans_fleches_avec_un_seul_evenement(self):
+        self.evt_loin.delete()
+        r = self.page()
+        self.assertContains(r, "1/1")
+        self.assertNotContains(r, "data-pl-prec")
+
+    def test_statut_par_evenement(self):
+        r = self.page(evenement=self.evt.pk)
+        self.assertEqual(r.context["evenement_actif"], self.evt)
+        self.assertEqual(self.statuts(r), {"P": "complet", "Quartet": "option", "Régal": "libre"})
+        self.assertEqual(r.context["stats"]["nb_libres"], 1)
+        self.assertContains(r, f'data-pl-filtre="?evenement={self.evt.pk}"')
+        self.assertContains(r, f'href="{reverse("prestataires:evenement_suivi", args=[self.evt.pk])}" aria-current="true"')
+        self.assertContains(r, "Réserver quand même")
+        self.assertContains(r, "m'alerter")
+        # complet : bouton grisé, sans lien de réservation
+        self.assertNotContains(r, reverse("prestataires:reserver_prestataire", args=[self.p.pk]))
+        self.assertContains(r, reverse("prestataires:reserver_prestataire", args=[self.r.pk])
+                            + f"?evenement={self.evt.pk}")
+        # un autre jour : tout le monde est libre
+        r = self.page(evenement=self.evt_loin.pk)
+        self.assertEqual(self.statuts(r), {"P": "libre", "Quartet": "libre", "Régal": "libre"})
+        self.assertEqual(r.context["stats"]["nb_libres"], 3)
+        self.assertNotContains(r, "Réserver quand même")
+
+    def test_tri_disponibles_d_abord_et_evenement_d_un_autre_ignore(self):
+        r = self.page(evenement=self.evt_autre.pk)        # pas le sien : on revient au premier événement
+        self.assertEqual(r.context["evenement_actif"], self.evt)
+        self.assertEqual([p.nom for p in r.context["object_list"]], ["Régal", "Quartet", "P"])
+
+    def test_prix_de_depart_reserve_n_fois_et_nouveau(self):
+        r = self.page(evenement=self.evt.pk)
+        cartes = {p.nom: p for p in r.context["object_list"]}
+        self.assertEqual((cartes["Régal"].prix_depart, cartes["Régal"].prix_unite), (Decimal("15"), "/ pers."))
+        self.assertEqual((cartes["Quartet"].prix_depart, cartes["Quartet"].prix_unite), (Decimal("600"), ""))
+        self.assertIsNone(cartes["P"].prix_depart)
+        self.assertContains(r, "réservé 1 fois")
+        self.assertContains(r, "Nouveau")
+        self.assertContains(r, "Carthage")
+        self.assertEqual([p.nom for p in self.page(tri="prix").context["object_list"]], ["Régal", "Quartet", "P"])
+        # une photo de couverture différente par carte
+        couvertures = [p.couverture_carte for p in r.context["object_list"]]
+        self.assertEqual(len(set(couvertures)), len(couvertures))
+
+    def test_prestataire_en_attente_toujours_en_dernier(self):
+        attente = Prestataire.objects.create(nom="Aaa Proposé", email="a@ex.tn", cree_par=self.org,
+                                             statut_validation=Prestataire.Validation.EN_ATTENTE)
+        attente.services.add(self.son)
+        for tri in ("dispo", "note", "prix", "pop"):
+            noms = [p.nom for p in self.page(evenement=self.evt.pk, tri=tri).context["object_list"]]
+            self.assertEqual(noms[-1], "Aaa Proposé", tri)
+            self.assertEqual(len(noms), 4, tri)
+        r = self.page()
+        self.assertIsNone(next(p for p in r.context["object_list"] if p.pk == attente.pk).statut)
+        self.assertContains(r, "pl-carte attente")
+        self.assertContains(r, "Réservable après validation par l'admin")
+
+    def test_reserver_avec_evenement_va_au_formulaire(self):
+        url = reverse("prestataires:reserver_prestataire", args=[self.r.pk])
+        r = self.client.get(url, {"evenement": self.evt.pk})
+        self.assertRedirects(r, reverse("prestataires:reserver", args=[self.evt.pk]) + f"?prestataire={self.r.pk}")
+        # événement d'un autre organisateur : on reste sur le choix de l'événement
+        self.assertEqual(self.client.get(url, {"evenement": self.evt_autre.pk}).status_code, 200)
+
+    def test_etat_vide_effacer_les_filtres(self):
+        r = self.page(q="introuvable", evenement=self.evt.pk)
+        self.assertContains(r, "Effacer les filtres")
+        self.assertContains(r, f'href="?evenement={self.evt.pk}" data-pl-effacer')
+
+    # ---- améliorations : favoris sur toutes les pages, demande déjà envoyée, libres par billet ----
+    def test_favoris_filtres_par_le_serveur_et_gardes_dans_les_liens(self):
+        r = self.page(evenement=self.evt.pk, favoris=f"{self.r.pk},{self.q.pk},x")
+        self.assertEqual({p.nom for p in r.context["object_list"]}, {"Régal", "Quartet"})
+        self.assertTrue(r.context["seul_favoris"])
+        self.assertContains(r, f"favoris={self.r.pk}%2C{self.q.pk}")          # pastilles, billets, pagination
+        self.assertContains(r, 'data-pl-seul-fav aria-pressed="true"')
+        vide = self.page(favoris="")
+        self.assertContains(vide, "Aucun coup de cœur ici")
+        self.assertContains(vide, "Effacer les filtres")
+
+    def test_demande_deja_envoyee_remplace_reserver(self):
+        Reservation.objects.create(evenement=self.evt, prestataire=self.r, service=self.traiteur, montant=10)
+        r = self.page(evenement=self.evt.pk)
+        regal = next(p for p in r.context["object_list"] if p.pk == self.r.pk)
+        self.assertEqual(regal.deja, "DEMANDEE")
+        self.assertContains(r, "Demande envoyée")
+        self.assertNotContains(r, reverse("prestataires:reserver_prestataire", args=[self.r.pk]))
+
+    def test_nombre_de_libres_sur_chaque_billet(self):
+        r = self.page(evenement=self.evt.pk)
+        libres = {b["evt"].pk: b["libres"] for b in r.context["billets"]}
+        self.assertEqual(libres, {self.evt.pk: 1, self.evt_loin.pk: 3})
+        self.assertContains(r, "<em>3</em> prestataires libres ce jour")

@@ -3,9 +3,9 @@
 <section class="pr-panel pr-esp-dispo" id="disponibilites" aria-labelledby="pr-dispo-titre" data-pr-dispo>
   <span class="pr-esp-surtitre">Consulter ses disponibilités</span>
   <div class="pr-esp-mois-tete">
-    <a class="pr-esp-fleche" href="?mois={{ dispo_precedent|date:'Y-m' }}#disponibilites" aria-label="Mois précédent">←</a>
+    <a class="pr-esp-fleche" href="?mois={{ dispo_precedent|date:'Y-m' }}{% if evenement_choisi %}&amp;evenement={{ evenement_choisi.pk }}{% endif %}#disponibilites" aria-label="Mois précédent">←</a>
     <h2 id="pr-dispo-titre" class="pr-esp-h2">{{ dispo_mois_nom|capfirst }}</h2>
-    <a class="pr-esp-fleche" href="?mois={{ dispo_suivant|date:'Y-m' }}#disponibilites" aria-label="Mois suivant">→</a>
+    <a class="pr-esp-fleche" href="?mois={{ dispo_suivant|date:'Y-m' }}{% if evenement_choisi %}&amp;evenement={{ evenement_choisi.pk }}{% endif %}#disponibilites" aria-label="Mois suivant">→</a>
   </div>
   <table class="pr-esp-cal pr-esp-cal-dispo">
     <caption class="sr-only">Jours libres et jours pris en {{ dispo_mois_nom }}. Choisissez un jour pour voir ses créneaux.</caption>

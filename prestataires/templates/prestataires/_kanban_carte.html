@@ -7,7 +7,7 @@
     {% if r.prestataire.photo %}<img class="pr-kvignette" src="{{ r.prestataire.photo.url }}" alt="" width="44" height="44" loading="lazy">
     {% else %}<img class="pr-kvignette" src="{{ r.service.couverture_url }}" alt="" width="44" height="44" loading="lazy">{% endif %}
     <div class="pr-kcarte-txt">
-      <a href="{{ r.prestataire.get_absolute_url }}">{{ r.prestataire.nom }}</a>
+      <a href="{{ r.prestataire.get_absolute_url }}?evenement={{ r.evenement_id }}">{{ r.prestataire.nom }}</a>
       <small>{{ r.service.nom }} · demandée le {{ r.date_demande|date:"d/m/Y" }}</small>
     </div>
   </div>
