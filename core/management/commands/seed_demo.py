@@ -11,6 +11,7 @@ from participants.models import Inscription, TypeBillet
 from prestataires.models import Prestataire, Reservation, Service
 from programmes.models import Seance
 from ressources.models import Affectation, Ressource
+from utilisateurs.identifiants import enregistrer_nouveau_compte
 from utilisateurs.models import Utilisateur
 
 MDP = "Demo12345!"
@@ -31,16 +32,18 @@ class Command(BaseCommand):
             Utilisateur.objects.exclude(is_superuser=True).delete()
 
         # --- utilisateurs ---
-        admin, created = Utilisateur.objects.get_or_create(username="admin", defaults={
-            "email": "admin@evenza.tn", "role": "ADMIN", "is_staff": True, "is_superuser": True, "first_name": "Admin"})
-        if created:
-            admin.set_password("Admin12345!"); admin.save()
-        def user(username, role, prenom, nom):
-            u, c = Utilisateur.objects.get_or_create(username=username, defaults={
-                "role": role, "first_name": prenom, "last_name": nom, "email": f"{username}@evenza.tn"})
-            if c:
-                u.set_password(MDP); u.save()
+        # Tâche 20 : un compte de démonstration déjà présent (retrouvé par son e-mail, ou l'ancien identifiant)
+        # est réutilisé tel quel, sans renommage ; seul un NOUVEAU compte reçoit un identifiant généré.
+        def user(cle, role, prenom, nom, mdp=MDP, **extra):
+            email = f"{cle}@evenza.tn"
+            u = (Utilisateur.objects.filter(email__iexact=email).first()
+                 or Utilisateur.objects.filter(username=cle).first())
+            if u is None:
+                u = Utilisateur(role=role, first_name=prenom, last_name=nom, email=email, **extra)
+                u.set_password(mdp)
+                enregistrer_nouveau_compte(u)
             return u
+        admin = user("admin", "ADMIN", "Admin", "", mdp="Admin12345!", is_staff=True, is_superuser=True)
         org = user("organisateur", "ORGANISATEUR", "Koussay", "Organisateur")
         parts = [user("participant", "PARTICIPANT", "Sara", "Ben Ali")] + [
             user(f"participant{i}", "PARTICIPANT", p, n) for i, (p, n) in enumerate(
@@ -140,11 +143,11 @@ class Command(BaseCommand):
         self._demandes(client, org, cats, lieux, now)
 
         self.stdout.write(self.style.SUCCESS("Données de démonstration créées."))
-        self.stdout.write("  admin        / Admin12345!   (superutilisateur, /admin/)")
-        self.stdout.write(f"  organisateur / {MDP}")
-        self.stdout.write(f"  participant  / {MDP}")
-        self.stdout.write(f"  client       / {MDP}   (une demande d'organisation de chaque statut)")
-        self.stdout.write(f"  prestataire  / {MDP}   (fiche « Délices de Carthage »)")
+        # identifiant réel de chaque compte (généré pour un compte neuf) ; l'e-mail permet aussi de se connecter
+        for compte, mdp, note in ((admin, "Admin12345!", "(superutilisateur, /admin/)"), (org, MDP, ""),
+                                  (parts[0], MDP, ""), (client, MDP, "(une demande d'organisation de chaque statut)"),
+                                  (presta, MDP, "(fiche « Délices de Carthage »)")):
+            self.stdout.write(f"  {compte.username:<22} ou {compte.email:<26} / {mdp}   {note}".rstrip())
 
     @staticmethod
     def _demandes(client, org, cats, lieux, now):

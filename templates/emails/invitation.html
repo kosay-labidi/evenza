@@ -4,7 +4,7 @@
 {% block titre %}Bienvenue, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
 {% block contenu %}
 <p style="margin:0 0 16px 0;">L'équipe Évenza vous a créé un compte {{ role_libelle|lower }}{% if fiche %} pour « {{ fiche.nom }} »{% endif %}. Il ne vous reste qu'à choisir votre mot de passe.</p>
-<p style="margin:0 0 20px 0;">Votre identifiant de connexion : <strong>{{ compte.username }}</strong> (ou votre adresse e-mail).</p>
+<p style="margin:0 0 20px 0;">Votre identifiant : <strong>{{ compte.username }}</strong> (vous pouvez aussi vous connecter avec votre adresse e-mail).</p>
 {% endblock %}
 {% block bouton %}{% include "emails/_bouton.html" with url=lien texte="Choisir mon mot de passe" %}{% endblock %}
 {% block raison %}Ce lien est personnel et expire dans {{ jours }} jour{{ jours|pluralize }}. Si vous n'attendiez pas cette invitation, ignorez simplement cet e-mail.{% endblock %}

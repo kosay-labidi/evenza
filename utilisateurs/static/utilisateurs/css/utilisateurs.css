@@ -178,3 +178,7 @@
 .u-confirmation h2{margin:0 0 10px;font-size:22px}
 .u-roles-fleche{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 12px;font-weight:600}
 .u-confirmation .actions{margin-top:14px}
+
+/* identifiant en lecture seule (modification d'un compte) */
+.u-champ-lecture input[readonly]{background:transparent;border-style:dashed;color:var(--color-text-muted);cursor:default}
+.u-champ-lecture input[readonly]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}

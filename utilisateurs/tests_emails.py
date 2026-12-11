@@ -265,7 +265,7 @@ class InvitationCompteTests(EmailsTestMixin, TestCase):
         import re
         from django.urls import reverse
         r = self.creer()
-        u = Utilisateur.objects.get(username="karim")
+        u = Utilisateur.objects.get(username="karim.b")         # Tâche 20 : généré depuis « Karim B »
         self.assertRedirects(r, reverse("utilisateurs:utilisateur_detail", args=[u.pk]), fetch_redirect_response=False)
         self.assertFalse(u.has_usable_password())
         self.assertTrue(u.is_active)
@@ -282,12 +282,12 @@ class InvitationCompteTests(EmailsTestMixin, TestCase):
         r = self.client.get(lien, follow=True)
         r = self.client.post(r.redirect_chain[-1][0], {"new_password1": "Lune-Orage-71", "new_password2": "Lune-Orage-71"})
         self.assertRedirects(r, reverse("utilisateurs:password_reset_complete"), fetch_redirect_response=False)
-        self.assertTrue(self.client.login(username="karim", password="Lune-Orage-71"))
+        self.assertTrue(self.client.login(username="karim.b", password="Lune-Orage-71"))
 
     def test_mot_de_passe_force_en_post_ignore(self):
         self.creer(password1="Tres-Secret-42", password2="Tres-Secret-42", password="x", is_superuser="on",
                    is_staff="on")
-        u = Utilisateur.objects.get(username="karim")
+        u = Utilisateur.objects.get(email="karim@ex.tn")
         self.assertFalse(u.has_usable_password())
         self.assertFalse(u.check_password("Tres-Secret-42"))
         self.assertFalse(u.is_staff or u.is_superuser)
@@ -296,7 +296,7 @@ class InvitationCompteTests(EmailsTestMixin, TestCase):
         r = self.creer(email="")
         self.assertEqual(r.status_code, 200)
         self.assertIn("email", r.context["form"].errors)
-        self.assertFalse(Utilisateur.objects.filter(username="karim").exists())
+        self.assertFalse(Utilisateur.objects.filter(first_name="Karim").exists())
 
     def test_echec_d_envoi_le_compte_reste_cree(self):
         """Sous TestCase l'envoi est différé après la réponse : on simule l'Envoi en échec que la vue reçoit."""
@@ -307,7 +307,7 @@ class InvitationCompteTests(EmailsTestMixin, TestCase):
             faux.return_value.echoue = True
             r = self.client.post(reverse("utilisateurs:utilisateur_creer"),
                                  {"username": "karim", "email": "karim@ex.tn", "role": "CLIENT"})
-        self.assertTrue(Utilisateur.objects.filter(username="karim").exists())
+        self.assertTrue(Utilisateur.objects.filter(email="karim@ex.tn").exists())
         self.assertIn("Le compte est créé, mais l'invitation n'a pas pu être envoyée : utilisez « Renvoyer "
                       "l'invitation ».", [str(m) for m in get_messages(r.wsgi_request)])
 

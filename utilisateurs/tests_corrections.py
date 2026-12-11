@@ -171,7 +171,7 @@ class P03CguTests(Base):
         self.assertEqual(r.context["form"].errors["cgu"],
                          ["Vous devez accepter les conditions d'utilisation pour créer un compte."])
         self.assertContains(r, 'id="cgu-err"')
-        self.assertFalse(Utilisateur.objects.filter(username="sara").exists())
+        self.assertFalse(Utilisateur.objects.filter(first_name="Sara").exists())
 
     def test_case_reelle_et_obligatoire_dans_le_html(self):
         html = self.client.get(REG).content.decode()
@@ -190,18 +190,22 @@ class P04IdentifiantTests(Base):
     MSG = "L'identifiant ne peut pas contenir « @ »"
 
     def test_inscription_refuse_arobase(self):
+        # Tâche 20 : l'identifiant n'est plus saisi ; celui envoyé de force est ignoré, le généré n'a jamais « @ »
         r = self.client.post(REG, donnees_inscription(username="part@ex.tn", email="autre@ex.tn"))
-        self.assertTrue(any(self.MSG in e for e in r.context["form"].errors["username"]))
+        self.assertEqual(r.status_code, 302)
+        self.assertNotIn("@", Utilisateur.objects.get(email="autre@ex.tn").username)
 
     def test_admin_refuse_arobase_creation_et_renommage(self):
         self.client.force_login(self.admin)
-        r = self.client.post(reverse("utilisateurs:utilisateur_creer"), {
+        self.client.post(reverse("utilisateurs:utilisateur_creer"), {
             "username": "a@b", "email": "ab@ex.tn", "role": "CLIENT", "is_active": "on",
             "password1": "Tres-Secret-42", "password2": "Tres-Secret-42"})
-        self.assertTrue(any(self.MSG in e for e in r.context["form"].errors["username"]))
-        r = self.client.post(reverse("utilisateurs:utilisateur_modifier", args=[self.part.pk]),
-                             {"username": "part@x", "email": "part@ex.tn", "role": "PARTICIPANT"})
-        self.assertTrue(any(self.MSG in e for e in r.context["form"].errors["username"]))
+        self.assertEqual(Utilisateur.objects.get(email="ab@ex.tn").username, "ab")        # Tâche 20 : généré
+        # l'identifiant n'est plus modifiable par l'admin : la valeur envoyée de force est ignorée
+        self.client.post(reverse("utilisateurs:utilisateur_modifier", args=[self.part.pk]),
+                         {"username": "part@x", "email": "part@ex.tn", "role": "PARTICIPANT"})
+        self.part.refresh_from_db()
+        self.assertEqual(self.part.username, "part")
 
     def test_ancien_identifiant_conserve_et_connexion_preservee(self):
         """Compte existant dont l'identifiant est l'e-mail d'un autre : il garde son identifiant et se connecte."""
@@ -268,16 +272,17 @@ class P11P14Tests(Base):
         self.client.force_login(self.part)
         self.assertRedirects(self.client.get(REG), reverse("core:dashboard"))
         self.client.post(REG, donnees_inscription(username="second", email="second@ex.tn"))
-        self.assertFalse(Utilisateur.objects.filter(username="second").exists())
+        self.assertFalse(Utilisateur.objects.filter(email="second@ex.tn").exists())
         self.assertEqual(int(self.client.session[SESSION_KEY]), self.part.pk)
 
     def test_email_obligatoire_creation_admin(self):
         self.client.force_login(self.admin)
+        avant = Utilisateur.objects.count()
         r = self.client.post(reverse("utilisateurs:utilisateur_creer"), {
             "username": "sansmail", "email": "", "role": "PRESTATAIRE", "is_active": "on",
             "password1": "Tres-Secret-42", "password2": "Tres-Secret-42"})
         self.assertEqual(r.context["form"].errors["email"], ["L'adresse e-mail est obligatoire."])
-        self.assertFalse(Utilisateur.objects.filter(username="sansmail").exists())
+        self.assertEqual(Utilisateur.objects.count(), avant)                     # aucun compte créé
 
     def test_ancien_compte_sans_email_reste_modifiable_mais_adresse_non_effacable(self):
         ancien = Utilisateur.objects.create_user("ancien", "", MDP)
@@ -481,7 +486,7 @@ class P15UxTests(Base):
         r = self.client.post(REG, donnees_inscription(email="pas-un-email"))
         html = r.content.decode()
         self.assertIn('value="Sara"', html)
-        self.assertIn('value="sara"', html)
+        self.assertIn('value="Ben Ali"', html)                 # Tâche 20 : plus de champ identifiant
         self.assertNotIn("Tres-Secret-42", html)
         self.assertContains(r, 'role="alert"')
 

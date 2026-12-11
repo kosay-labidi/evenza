@@ -61,6 +61,11 @@ fieldset.step legend{font-family:var(--font-display);font-size:28px;font-weight:
 @media (max-width:480px){.two{grid-template-columns:1fr}}
 .meter{height:4px;border-radius:4px;background:var(--color-border);overflow:hidden;margin-top:-8px}
 .meter i{display:block;height:100%;width:0;border-radius:4px;transition:width .4s var(--ease-out),background .3s}
+/* force du mot de passe, de faible à fort (DESIGN.md : aucun vert) ; niveau posé par register.html */
+.meter i[data-niveau="0"],.meter i[data-niveau="1"]{background:var(--err)}
+.meter i[data-niveau="2"]{background:var(--warn)}
+.meter i[data-niveau="3"]{background:var(--bronze)}
+.meter i[data-niveau="4"]{background:var(--gold)}
 .auth-card .stepper{margin-bottom:24px}
 .auth-card .actions{justify-content:space-between}
 

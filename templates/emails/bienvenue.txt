@@ -1,6 +1,8 @@
 {% autoescape off %}Bonjour {{ prenom }},
 
 {{ intro }}
+
+Votre identifiant : {{ compte.username }} (vous pouvez aussi vous connecter avec votre adresse e-mail).
 {% if badge %}
 Statut de votre fiche : {{ badge }}. {{ promesse }}
 {% endif %}

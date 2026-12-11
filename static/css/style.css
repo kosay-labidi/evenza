@@ -690,3 +690,7 @@ html.film-on,html.film-on body{overflow:hidden}
 .auth-ou{display:flex;align-items:center;gap:12px;margin:18px 0;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--color-text-muted)}
 .auth-ou::before,.auth-ou::after{content:"";flex:1;height:1px;background:var(--color-border)}
 @media (prefers-reduced-motion:reduce){.bouton-google{transition:none}}
+
+/* Tâche 20 : aperçu de l'identifiant généré (création d'un compte) */
+.identifiant-apercu{margin:-4px 0 4px;font-size:13px;line-height:1.4;color:var(--color-text-muted)}
+.identifiant-apercu em{font-family:var(--font-display);font-style:italic;font-size:15px;color:var(--bronze);overflow-wrap:anywhere}

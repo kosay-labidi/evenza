@@ -66,11 +66,12 @@ class CrudUtilisateursTests(BaseUtilisateursTests):
         r = self.client.post(reverse("utilisateurs:utilisateur_creer"), {
             "username": "nouveau", "first_name": "Ali", "last_name": "B", "email": "n@ex.tn", "telephone": "",
             "role": "CLIENT", "is_active": "on", "password1": "Tres-Secret-42", "password2": "Tres-Secret-42"})
-        u = Utilisateur.objects.get(username="nouveau")
+        u = Utilisateur.objects.get(email="n@ex.tn")
+        self.assertEqual(u.username, "ali.b")                  # Tâche 20 : identifiant généré, « nouveau » ignoré
         self.assertRedirects(r, reverse("utilisateurs:utilisateur_detail", args=[u.pk]))
         # Tâche 14 : plus de mot de passe saisi par l'admin (champs envoyés de force ignorés), invitation envoyée
         self.assertEqual(u.role, "CLIENT"); self.assertFalse(u.has_usable_password())
-        self.assertTrue(any(m.startswith("Le compte « nouveau » a été créé.") for m in self.msgs(r)))
+        self.assertTrue(any(m.startswith("Le compte « ali.b » a été créé.") for m in self.msgs(r)))
 
     def test_email_unique(self):
         self.client.force_login(self.admin)
@@ -138,13 +139,14 @@ class InscriptionTests(BaseUtilisateursTests):
         r = self.client.get(self.url)
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'data-step="3"')
-        for nom in ("role", "first_name", "last_name", "username", "email", "telephone", "password1", "password2"):
+        for nom in ("role", "first_name", "last_name", "email", "telephone", "password1", "password2"):
             self.assertContains(r, f'name="{nom}"')
+        self.assertNotContains(r, 'name="username"')            # Tâche 20 : identifiant généré
 
     def test_inscription_valide_hachage_et_connexion_automatique(self):
         r = self.client.post(self.url, donnees_inscription())
         self.assertRedirects(r, reverse("core:dashboard"))      # suit la redirection : page 200, toujours connecté
-        u = Utilisateur.objects.get(username="sara")
+        u = Utilisateur.objects.get(username="sara.ben.ali")    # Tâche 20 : généré depuis « Sara Ben Ali »
         self.assertNotEqual(u.password, "Tres-Secret-42")
         self.assertTrue(u.password.startswith("pbkdf2_sha256$"))
         self.assertTrue(u.check_password("Tres-Secret-42"))
@@ -156,15 +158,18 @@ class InscriptionTests(BaseUtilisateursTests):
         for email in ("pas-un-email", ""):
             r = self.client.post(self.url, donnees_inscription(email=email))
             self.assertTrue(r.context["form"].errors.get("email"), email)
-        self.assertFalse(Utilisateur.objects.filter(username="sara").exists())
+        self.assertFalse(Utilisateur.objects.filter(first_name="Sara").exists())
 
     def test_doublons_email_et_identifiant(self):
         r = self.client.post(self.url, donnees_inscription(email="PART@EX.TN"))
         self.assertIn("Un compte utilise déjà cette adresse e-mail.", r.context["form"].errors["email"])
-        for ident in ("part", "PART"):
-            r = self.client.post(self.url, donnees_inscription(username=ident, email="x@ex.tn"))
-            self.assertTrue(r.context["form"].errors.get("username"), ident)
         self.assertEqual(Utilisateur.objects.count(), 3)
+        # Tâche 20 : un identifiant déjà pris (quelle que soit la casse) n'est plus une erreur : il est ignoré
+        # et le compte reçoit son identifiant généré
+        r = self.client.post(self.url, donnees_inscription(username="PART", email="x@ex.tn"))
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(Utilisateur.objects.get(email="x@ex.tn").username, "sara.ben.ali")
+        self.assertEqual(Utilisateur.objects.filter(username__iexact="part").count(), 1)
 
     def test_participant_client_et_prestataire_proposes(self):
         from .forms import ROLES_INSCRIPTION_PUBLIQUE
@@ -180,7 +185,7 @@ class InscriptionTests(BaseUtilisateursTests):
             c = Client()
             r = c.post(self.url, donnees_inscription(role=role, username=f"u{i}", email=f"u{i}@ex.tn"))
             self.assertRedirects(r, reverse("core:dashboard"))
-            u = Utilisateur.objects.get(username=f"u{i}")
+            u = Utilisateur.objects.get(email=f"u{i}@ex.tn")       # Tâche 20 : identifiant généré
             self.assertEqual(u.role, role)
             self.assertEqual(int(c.session[SESSION_KEY]), u.pk)
 
@@ -197,7 +202,7 @@ class InscriptionTests(BaseUtilisateursTests):
 
     def test_privileges_ignores(self):
         self.client.post(self.url, donnees_inscription(is_staff="on", is_superuser="on"))
-        u = Utilisateur.objects.get(username="sara")
+        u = Utilisateur.objects.get(email="sara@ex.tn")
         self.assertFalse(u.is_staff or u.is_superuser)
 
     def test_mot_de_passe_faible_ou_different(self):
@@ -218,20 +223,20 @@ class ComptesReservesAdminTests(BaseUtilisateursTests):
         self.client.force_login(self.admin)
         for role in ("ORGANISATEUR", "ADMIN"):
             r = self.client.post(reverse("utilisateurs:utilisateur_creer"), self.donnees(role, 1))
-            u = Utilisateur.objects.get(username=f"{role.lower()}1")
+            u = Utilisateur.objects.get(email=f"{role.lower()}1@ex.tn")
             self.assertRedirects(r, reverse("utilisateurs:utilisateur_detail", args=[u.pk]))
             self.assertEqual(u.role, role)
         # un compte prestataire naît de sa fiche (inscription ou invitation) : jamais créé ici
         r = self.client.post(reverse("utilisateurs:utilisateur_creer"), self.donnees("PRESTATAIRE", 1))
         self.assertEqual(r.status_code, 200)
-        self.assertFalse(Utilisateur.objects.filter(username="prestataire1").exists())
+        self.assertFalse(Utilisateur.objects.filter(email="prestataire1@ex.tn").exists())
 
     def test_non_admin_ne_peut_pas_creer_de_compte(self):
         for u in (self.orga, self.part):
             self.client.force_login(u)
             r = self.client.post(reverse("utilisateurs:utilisateur_creer"), self.donnees("ORGANISATEUR", 2))
             self.assertEqual(r.status_code, 403)
-        self.assertFalse(Utilisateur.objects.filter(username="organisateur2").exists())
+        self.assertFalse(Utilisateur.objects.filter(email="organisateur2@ex.tn").exists())
 
     def test_organisateurs_existants_inchanges(self):
         self.orga.refresh_from_db()
@@ -900,13 +905,13 @@ class PhotoProfilTests(BaseUtilisateursTests):
     def test_inscription_avec_photo(self):
         r = self.client.post(reverse("utilisateurs:register"), donnees_inscription(photo=image_test()))
         self.assertEqual(r.status_code, 302)
-        u = Utilisateur.objects.get(username="sara")
+        u = Utilisateur.objects.get(email="sara@ex.tn")
         self.assertRegex(u.photo.name, r"^utilisateurs/[0-9a-f]{32}\.png$")   # nom d'origine non conservé
         self.assertTrue(self.fichier_existe(u.photo.name))
 
     def test_inscription_sans_photo_reste_possible(self):
         self.client.post(reverse("utilisateurs:register"), donnees_inscription())
-        self.assertFalse(Utilisateur.objects.get(username="sara").photo)
+        self.assertFalse(Utilisateur.objects.get(email="sara@ex.tn").photo)
 
     def test_remplacer_puis_supprimer_depuis_le_profil(self):
         self.client.force_login(self.part)

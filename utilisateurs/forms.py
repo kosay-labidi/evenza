@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth import forms as auth_forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 
+from .identifiants import generer_identifiant
 from .models import Utilisateur
 from .securite import motif_refus_changement
 from .validateurs import valider_identifiant, valider_mdp_infos_personnelles, valider_nom, valider_telephone
@@ -94,6 +95,19 @@ class IdentifiantMixin:
         return username
 
 
+class IdentifiantGenereMixin:
+    """Tâche 20 : pas de champ « Identifiant » à la création ; il est généré (utilisateurs.identifiants). Un
+    ``username`` envoyé de force en POST est ignoré (champ absent du formulaire). L'aperçu calculé ici sert aussi
+    aux contrôles du mot de passe ; l'identifiant définitif est attribué à l'enregistrement
+    (enregistrer_nouveau_compte), qui ajoute un numéro si besoin."""
+
+    def clean(self):
+        cleaned = super().clean()
+        self.instance.username = generer_identifiant(cleaned.get("first_name", ""), cleaned.get("last_name", ""),
+                                                     cleaned.get("email", ""))
+        return cleaned
+
+
 class MotDePasseCreationMixin:
     """Création de compte : règles Django de settings.py, PUIS « ne contient pas vos informations »."""
 
@@ -134,7 +148,8 @@ MSG_ROLE_RESERVE = ("Ce rôle n'est pas disponible à l'inscription. Les comptes
                     "sont créés par l'agence Évenza.")
 
 
-class InscriptionCompteForm(CoordonneesMixin, IdentifiantMixin, MotDePasseCreationMixin, auth_forms.UserCreationForm):
+class InscriptionCompteForm(CoordonneesMixin, IdentifiantGenereMixin, MotDePasseCreationMixin,
+                            auth_forms.UserCreationForm):
     """Création de compte publique : Participant, Client ou Prestataire (contrôlé côté serveur)."""
     noms_obligatoires = True
     role = forms.ChoiceField(choices=[(r.value, r.label) for r in ROLES_INSCRIPTION_PUBLIQUE],
@@ -146,17 +161,17 @@ class InscriptionCompteForm(CoordonneesMixin, IdentifiantMixin, MotDePasseCreati
 
     class Meta(auth_forms.UserCreationForm.Meta):
         model = Utilisateur
-        fields = ("username", "first_name", "last_name", "email", "telephone", "role", "photo")
+        fields = ("first_name", "last_name", "email", "telephone", "role", "photo")   # identifiant : généré
         widgets = WIDGETS_PHOTO
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.preparer_coordonnees()
-        ph = {"username": "ex. sara.benali", "email": "vous@exemple.tn", "telephone": "ex. 22 123 456",
+        ph = {"email": "vous@exemple.tn", "telephone": "ex. 22 123 456",
               "first_name": "Sara", "last_name": "Ben Ali"}
         for k, v in ph.items():
             self.fields[k].widget.attrs["placeholder"] = v
-        for k in ("first_name", "last_name", "username", "email", "password1", "password2", "cgu"):
+        for k in ("first_name", "last_name", "email", "password1", "password2", "cgu"):
             self.fields[k].widget.attrs["required"] = True
         for k in ("password1", "password2"):
             self.fields[k].widget.attrs["autocomplete"] = "new-password"
@@ -212,7 +227,7 @@ def exclure_role_prestataire(champ):
     champ.error_messages["invalid_choice"] = MSG_CREATION_PRESTATAIRE
 
 
-class UtilisateurCreationAdminForm(CoordonneesMixin, IdentifiantMixin, forms.ModelForm):
+class UtilisateurCreationAdminForm(CoordonneesMixin, IdentifiantGenereMixin, forms.ModelForm):
     """Ajout d'un compte par l'admin : identité, e-mail (obligatoire), téléphone, rôle et photo. AUCUN mot de passe :
     le compte est créé avec un mot de passe inutilisable et son titulaire reçoit une invitation pour le choisir
     (utilisateurs.invitations). Un champ de mot de passe envoyé de force en POST est ignoré.
@@ -221,8 +236,8 @@ class UtilisateurCreationAdminForm(CoordonneesMixin, IdentifiantMixin, forms.Mod
 
     class Meta:
         model = Utilisateur
-        fields = ("username", "first_name", "last_name", "email", "telephone", "role", "photo")
-        labels = {"username": "Identifiant", "photo": "Photo de profil"}
+        fields = ("first_name", "last_name", "email", "telephone", "role", "photo")   # identifiant : généré
+        labels = {"photo": "Photo de profil"}
         widgets = WIDGETS_PHOTO
 
     def __init__(self, *args, **kwargs):
@@ -230,14 +245,8 @@ class UtilisateurCreationAdminForm(CoordonneesMixin, IdentifiantMixin, forms.Mod
         self.preparer_coordonnees()
         exclure_role_prestataire(self.fields["role"])
 
-    def clean_username(self):
-        username = super().clean_username()
-        if Utilisateur.objects.filter(username__iexact=username).exists():   # même règle que l'inscription
-            raise ValidationError("Ce nom d'utilisateur est déjà pris.")
-        return username
 
-
-class UtilisateurAdminForm(CoordonneesMixin, IdentifiantMixin, forms.ModelForm):
+class UtilisateurAdminForm(CoordonneesMixin, forms.ModelForm):
     """Modification d'un compte par l'admin (le mot de passe se change via « Mot de passe oublié »).
 
     Le statut actif / désactivé n'est pas modifiable ici : il passe par les actions dédiées
@@ -246,7 +255,9 @@ class UtilisateurAdminForm(CoordonneesMixin, IdentifiantMixin, forms.ModelForm):
 
     class Meta:
         model = Utilisateur
-        fields = ("photo", "username", "first_name", "last_name", "email", "telephone", "role")
+        # identifiant : affiché en lecture seule par le gabarit, jamais modifiable (un « username » envoyé de force
+        # est ignoré, le champ n'étant pas dans le formulaire)
+        fields = ("photo", "first_name", "last_name", "email", "telephone", "role")
         labels = {"first_name": "Prénom", "last_name": "Nom", "photo": "Photo de profil"}
         widgets = WIDGETS_PHOTO
 

@@ -73,7 +73,7 @@ class InscriptionPrestataireTests(Base):
     def test_inscription_valide_cree_compte_et_fiche_en_attente(self):
         r = self.poster()
         self.assertRedirects(r, reverse("core:dashboard"), fetch_redirect_response=False)
-        u = Utilisateur.objects.get(username="amel")
+        u = Utilisateur.objects.get(username="amel.trabelsi")   # Tâche 20 : généré depuis « Amel Trabelsi »
         self.assertEqual(u.role, "PRESTATAIRE")
         self.assertEqual(int(self.client.session[SESSION_KEY]), u.pk)          # connecté
         f = Prestataire.objects.get(compte=u)
@@ -95,7 +95,7 @@ class InscriptionPrestataireTests(Base):
                 r = self.poster(**cas)
                 self.assertEqual(r.status_code, 200)
                 self.assertTrue(r.context["fiche_form"].errors)
-                self.assertFalse(Utilisateur.objects.filter(username="amel").exists())
+                self.assertFalse(Utilisateur.objects.filter(email="amel@ex.tn").exists())
                 self.assertFalse(Prestataire.objects.filter(nom="Saveurs d'Amel").exists())
                 self.assertNotIn(SESSION_KEY, self.client.session)
 
@@ -109,7 +109,7 @@ class InscriptionPrestataireTests(Base):
             self.client.logout()
             r = self.poster(role=role, username=f"u{i}", email=f"u{i}@ex.tn", **{"fiche-nom": "Ignoré"})
             self.assertRedirects(r, reverse("core:dashboard"), fetch_redirect_response=False)
-            u = Utilisateur.objects.get(username=f"u{i}")
+            u = Utilisateur.objects.get(email=f"u{i}@ex.tn")
             self.assertEqual(u.role, role)
             self.assertFalse(Prestataire.objects.filter(compte=u).exists())
         self.assertFalse(Prestataire.objects.filter(nom="Ignoré").exists())
@@ -119,7 +119,7 @@ class InscriptionPrestataireTests(Base):
             r = self.poster(role=role)
             self.assertEqual(r.status_code, 200, role)
             self.assertTrue(r.context["form"].errors.get("role"), role)
-        self.assertFalse(Utilisateur.objects.filter(username="amel").exists())
+        self.assertFalse(Utilisateur.objects.filter(email="amel@ex.tn").exists())
         self.assertFalse(Prestataire.objects.filter(nom="Saveurs d'Amel").exists())
 
 
@@ -147,7 +147,7 @@ class InvitationTests(Base):
         compte = self.f.compte
         self.assertIsNotNone(compte)
         self.assertEqual((compte.role, compte.email, compte.username, compte.is_active),
-                         ("PRESTATAIRE", "contact@delices.tn", "delices", True))
+                         ("PRESTATAIRE", "contact@delices.tn", "sami.k", True))    # Tâche 20 : prénom.nom
         self.assertFalse(compte.has_usable_password())
         self.assertEqual(len(mail.outbox), 1)
         m = mail.outbox[0]
@@ -163,7 +163,7 @@ class InvitationTests(Base):
         self.assertRedirects(r, reverse("utilisateurs:password_reset_complete"), fetch_redirect_response=False)
         compte.refresh_from_db()
         self.assertTrue(compte.check_password("Nouveau-Mdp-77"))
-        self.assertTrue(self.client.login(username="delices", password="Nouveau-Mdp-77"))
+        self.assertTrue(self.client.login(username="sami.k", password="Nouveau-Mdp-77"))
 
     def test_renvoyer_tant_que_non_active(self):
         self.client.force_login(self.admin)
@@ -229,7 +229,7 @@ class ComptesOrphelinsTests(Base):
         r = self.client.post(url, {"username": "force", "email": "force@ex.tn", "role": "PRESTATAIRE",
                                    "is_active": "on", "password1": "Tres-Secret-42", "password2": "Tres-Secret-42"})
         self.assertEqual(r.status_code, 200)
-        self.assertFalse(Utilisateur.objects.filter(username="force").exists())
+        self.assertFalse(Utilisateur.objects.filter(email="force@ex.tn").exists())
 
     def modifier_role(self, compte, role):
         self.client.force_login(self.admin)

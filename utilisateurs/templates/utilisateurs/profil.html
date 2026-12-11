@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}{% load static %}{% block title %}Mon profil{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=11"><link rel="stylesheet" href="{% static 'utilisateurs/css/profil.css' %}?v=1"><link rel="stylesheet" href="{% static 'utilisateurs/css/securite.css' %}?v=4"><link rel="stylesheet" href="{% static 'css/cles_acces.css' %}?v=3"><link rel="stylesheet" href="{% static 'utilisateurs/css/carte_membre.css' %}?v=1">{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=11"><link rel="stylesheet" href="{% static 'utilisateurs/css/profil.css' %}?v=2"><link rel="stylesheet" href="{% static 'utilisateurs/css/securite.css' %}?v=4"><link rel="stylesheet" href="{% static 'css/cles_acces.css' %}?v=3"><link rel="stylesheet" href="{% static 'utilisateurs/css/carte_membre.css' %}?v=1">{% endblock %}
 {% comment %} « Mon profil » (Tâche 15). Sans JavaScript : barre d'onglets masquée, les trois sections l'une sous
    l'autre, champ photo dans le formulaire Informations, formulaire de mot de passe déplié. profil.js active les
    onglets (tablist, flèches, ?onglet= dans l'URL), le menu de la photo et l'aide du mot de passe. {% endcomment %}
@@ -70,6 +70,13 @@
           {% for e in champ.errors %}<small class="err" id="{{ champ.auto_id }}-err">{{ e }}</small>{% endfor %}
         </div>
         {% endif %}{% endfor %}
+        {% comment %}Tâche 20 : identifiant généré à la création, en lecture seule (aucun « name » : jamais envoyé ;
+           ProfilForm n'a pas ce champ, un POST forcé est donc ignoré).{% endcomment %}
+        <div class="pf-champ pf-champ-lecture">
+          <label class="pf-label" for="pf-identifiant">Identifiant</label>
+          <input type="text" id="pf-identifiant" value="{{ user.username }}" readonly aria-describedby="pf-identifiant-aide">
+          <small class="muted" id="pf-identifiant-aide">Votre identifiant ne se modifie pas. Vous pouvez aussi vous connecter avec votre adresse e-mail.</small>
+        </div>
       </div>
       <p class="pf-note">Le rôle et les droits d'accès sont gérés par l'agence.</p>
       <div class="pf-actions"><button class="btn primary" type="submit">Enregistrer</button></div>

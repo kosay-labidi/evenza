@@ -106,4 +106,9 @@ Serveur de développement, Edge sans interface. Captures dans le dossier tempora
 
 ## Tests
 
-RESULTATS
+suite complète relancée après les retouches (même exécution que la Tâche 19) : 851 tests, les 7 échecs connus, et eux seuls :
+`EvenementTests` et `ScenePageTests.test_menu_accueil_sans_programmes_conserve_les_autres_modules`,
+`RechercheTests.test_accueil_maison_editoriale`, `CrudUtilisateursTests.test_modification`,
+`DesactivationTests.test_le_dernier_admin_actif_garde_ses_droits`,
+`ProfilTests.test_email_obligatoire_invalide_ou_deja_pris`,
+`P01HierarchieTests.test_admin_metier_gere_toujours_les_comptes_ordinaires`

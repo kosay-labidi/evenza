@@ -1,6 +1,6 @@
 {% extends "app_base.html" %}{% load static %}
 {% block title %}{% if compte %}Modifier un utilisateur{% else %}Nouvel utilisateur{% endif %}{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=11">{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=12">{% endblock %}
 {# Même structure que templates/form_base.html, avec l'aperçu du rôle et l'étape de confirmation du changement de rôle. #}
 {% block banner %}
 <section class="page-banner"><div class="container"><span class="eyebrow">Utilisateurs</span><h1>{% if compte %}Modifier « {{ compte.username }} »{% else %}Nouvel utilisateur{% endif %}</h1></div></section>
@@ -32,7 +32,19 @@
       </div>
     </div>
     {% endwith %}{% endif %}
+    {% if compte %}
+    {% comment %}Identifiant en lecture seule : pas de « name », il n'est jamais envoyé ; le formulaire n'a pas ce
+       champ, donc une valeur envoyée de force est ignorée.{% endcomment %}
+    <div class="field u-champ-lecture">
+      <label for="u-identifiant">Identifiant</label>
+      <input type="text" id="u-identifiant" value="{{ compte.username }}" readonly aria-describedby="u-identifiant-aide">
+      <small class="muted" id="u-identifiant-aide">L'identifiant ne se modifie pas.</small>
+    </div>
+    {% endif %}
     {% include "partials/form_fields.html" %}
+    {% if not compte %}{% comment %}Tâche 20 : aperçu de l'identifiant généré, placé sous Prénom et Nom et tenu à jour par
+       identifiant_apercu.js (caché sans JavaScript : l'identifiant final est annoncé après la création).{% endcomment %}
+    <p class="identifiant-apercu" data-identifiant-apercu hidden aria-live="polite">Identifiant : <em data-identifiant-valeur></em></p>{% endif %}
     <div class="actions">
       {% if not confirmation %}<button class="btn primary" type="submit">Enregistrer</button>{% endif %}
       <a class="btn ghost" href="{% if compte %}{% url 'utilisateurs:utilisateur_detail' compte.pk %}{% else %}{% url 'utilisateurs:utilisateur_liste' %}{% endif %}">Annuler</a>
@@ -55,4 +67,4 @@
 </div>
 {{ catalogue_roles|json_script:"catalogue-roles" }}
 {% endblock %}
-{% block extra_js %}<script src="{% static 'utilisateurs/js/utilisateurs.js' %}" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'utilisateurs/js/utilisateurs.js' %}" defer></script>{% if not compte %}<script src="{% static 'js/identifiant_apercu.js' %}?v=1" defer></script>{% endif %}{% endblock %}

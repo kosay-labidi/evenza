@@ -247,8 +247,8 @@ class InviterPrestataireView(InvitationMixin, FormView):
         return super().get_context_data(fiche=self.fiche, **kwargs)
 
     def form_valid(self, form):
-        from utilisateurs.invitations import (MSG_ENVOI_ECHOUE, envoyer_invitation, identifiant_unique,
-                                              invitation_impossible)
+        from utilisateurs.identifiants import enregistrer_nouveau_compte
+        from utilisateurs.invitations import MSG_ENVOI_ECHOUE, envoyer_invitation, invitation_impossible
         from utilisateurs.journal import journaliser
         from utilisateurs.models import Utilisateur
 
@@ -263,9 +263,11 @@ class InviterPrestataireView(InvitationMixin, FormView):
                 if not peut_inviter_prestataire(self.request.user, fiche):
                     messages.error(self.request, self.refus.format(fiche=fiche))
                     return redirect(fiche.get_absolute_url())
-                compte = Utilisateur.objects.create_user(       # password=None → mot de passe inutilisable
-                    identifiant_unique(fiche.nom), d["email"], None, role=Utilisateur.Role.PRESTATAIRE,
-                    first_name=d["first_name"], last_name=d["last_name"])
+                compte = Utilisateur(email=Utilisateur.objects.normalize_email(d["email"]),
+                                     role=Utilisateur.Role.PRESTATAIRE,
+                                     first_name=d["first_name"], last_name=d["last_name"])
+                compte.set_unusable_password()                  # choisi par le prestataire via l'invitation
+                enregistrer_nouveau_compte(compte)              # Tâche 20 : identifiant généré
                 fiche.compte = compte
                 fiche.save(update_fields=["compte"])
                 journaliser(self.request.user, compte, "CREATION", role=compte.role, fiche=fiche.nom)

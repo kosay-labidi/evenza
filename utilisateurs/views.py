@@ -37,6 +37,7 @@ from .emails import envoyer
 from . import anonymisation, carte_membre, centre_securite, double_auth, journal, sessions_actives
 from .connexion import ATTRIBUT_METHODE
 from core.permissions import est_administrateur
+from .identifiants import enregistrer_nouveau_compte
 from .journal import champs_modifies, journaliser
 from .models import JournalAction, SessionActive
 from .invitations import MSG_ENVOI_ECHOUE, envoyer_invitation
@@ -96,7 +97,8 @@ def erreur_unicite(form):
     username = form.cleaned_data.get("username")
     if email and email_deja_utilise(email, sauf_pk=pk):
         form.add_error("email", MSG_EMAIL_PRIS)
-    elif username and Utilisateur.objects.filter(username__iexact=username).exclude(pk=pk).exists():
+    elif "username" in form.fields and username and \
+            Utilisateur.objects.filter(username__iexact=username).exclude(pk=pk).exists():
         form.add_error("username", "Ce nom d'utilisateur vient d'être pris. Choisissez-en un autre.")
     else:
         form.add_error(None, "L'enregistrement a échoué car les données ont changé entre-temps. Réessayez.")
@@ -172,6 +174,10 @@ class ConnexionView(auth_views.LoginView):
         return reponse
 
 
+MSG_IDENTIFIANT = ("Votre identifiant : {identifiant} (vous pouvez aussi vous connecter avec votre adresse "
+                   "e-mail).")                                                  # Tâche 20
+
+
 class InscriptionCompteView(CreateView):
     """Inscription en 3 étapes (profil, coordonnées, sécurité) dans un seul formulaire ; 4 pour un prestataire,
     qui remplit aussi sa fiche (étape « Mon entreprise »). Compte et fiche sont créés ensemble ou pas du tout."""
@@ -214,7 +220,9 @@ class InscriptionCompteView(CreateView):
         from prestataires.models import Prestataire
         try:
             with transaction.atomic():                   # compte et fiche : tout ou rien
-                self.object = form.save()
+                self.object = form.save(commit=False)        # mot de passe défini, pas encore enregistré
+                enregistrer_nouveau_compte(self.object)      # Tâche 20 : identifiant généré
+                form.save_m2m()
                 if fiche_form is not None:
                     fiche = fiche_form.save(commit=False)
                     fiche.compte = fiche.cree_par = self.object
@@ -228,8 +236,9 @@ class InscriptionCompteView(CreateView):
             erreur_unicite(form)
             return self.render_to_response(self.get_context_data(form=form, fiche_form=fiche_form))
         login(self.request, self.object, backend=BACKEND_CONNEXION)
-        messages.success(self.request, MSG_INSCRIPTION_PRESTATAIRE if fiche_form is not None
-                         else "Bienvenue sur Évenza ! Votre compte est créé.")
+        messages.success(self.request, (MSG_INSCRIPTION_PRESTATAIRE if fiche_form is not None
+                                        else "Bienvenue sur Évenza ! Votre compte est créé.")
+                         + " " + MSG_IDENTIFIANT.format(identifiant=self.object.username))
         return redirect(self.get_success_url())
 
 
@@ -659,7 +668,7 @@ class UtilisateurCreateView(AdminRequiredMixin, CreateView):
             with transaction.atomic():
                 self.object = form.save(commit=False)
                 self.object.set_unusable_password()
-                self.object.save()
+                enregistrer_nouveau_compte(self.object)      # Tâche 20 : identifiant généré
                 form.save_m2m()
                 journaliser(self.request.user, self.object, JournalAction.Action.CREATION, role=self.object.role)
                 envoi = envoyer_invitation(self.request, self.object)
@@ -751,6 +760,10 @@ class UtilisateurUpdateView(GestionCompteMixin, SuccessMessageMixin, UpdateView)
     template_name = "utilisateurs/utilisateur_form.html"
     context_object_name = "compte"
     success_message = "Le compte « %(username)s » a été modifié."
+
+    def get_success_message(self, cleaned_data):
+        # l'identifiant n'est plus un champ du formulaire (lecture seule) : il vient du compte
+        return self.success_message % {"username": self.object.username}
 
     def get_form_kwargs(self):
         return {**super().get_form_kwargs(), "acteur": self.request.user}

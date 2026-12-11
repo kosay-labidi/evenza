@@ -11,10 +11,8 @@ from django.contrib.auth.tokens import default_token_generator
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
-from django.utils.text import slugify
 
 from .emails import Envoi, envoyer, prenom_ou_identifiant
-from .models import Utilisateur
 from .securite import origine_de_confiance
 
 SUJET_INVITATION = "Évenza : activez votre compte"
@@ -22,15 +20,6 @@ MSG_ORIGINE_INDISPONIBLE = ("L'invitation ne peut pas être envoyée : l'adresse
                             "(variable EVENZA_URL_PUBLIQUE).")
 MSG_ENVOI_ECHOUE = ("Le compte est créé, mais l'invitation n'a pas pu être envoyée : "
                     "utilisez « Renvoyer l'invitation ».")
-
-
-def identifiant_unique(nom):
-    """Identifiant tiré d'un nom (« Délices de Carthage » → « delices-de-carthage »), rendu unique."""
-    base = slugify(nom)[:140] or "prestataire"
-    identifiant, n = base, 2
-    while Utilisateur.objects.filter(username__iexact=identifiant).exists():
-        identifiant, n = f"{base}-{n}", n + 1
-    return identifiant
 
 
 def jours_validite():

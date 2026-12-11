@@ -17,7 +17,6 @@ Règles :
 - compte actif, non anonymisé, non bloqué ; un administrateur ne peut ni se connecter avec Google, ni l'associer ;
 - dissociation refusée sans mot de passe utilisable ni clé Face ID (utilisateurs.securite).
 """
-import re
 
 from django.conf import settings
 from django.contrib import messages
@@ -26,11 +25,11 @@ from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.shortcuts import redirect
 from django.urls import reverse
-from django.utils.crypto import get_random_string
 from django.views.decorators.http import require_POST
 
 from . import double_auth
 from .connexion import adresse_suivante, ouvrir_session
+from .identifiants import enregistrer_nouveau_compte
 from .journal import journaliser
 from .models import JournalAction, SessionActive, Utilisateur
 from .securite import connexion_bloquee, est_anonymise, motif_refus_dissociation_google
@@ -106,15 +105,6 @@ def motif_refus_connexion(request, compte):
     if connexion_bloquee(request, compte.username):
         return MSG_BLOQUE
     return None
-
-
-def _identifiant_libre(email):
-    base = re.sub(r"[^\w.@+-]", "", email.split("@")[0])[:120] or "google"
-    candidat, n = base, 1
-    while Utilisateur.objects.filter(username__iexact=candidat).exists():
-        n += 1
-        candidat = f"{base}{n}" if n < 50 else f"{base}-{get_random_string(6).lower()}"
-    return candidat
 
 
 def _arreter(request, message, cible="utilisateurs:login", niveau=messages.ERROR, suffixe=""):
@@ -202,13 +192,13 @@ class AdaptateurGoogle(DefaultSocialAccountAdapter):
             journaliser(compte, compte, A.CONNEXION_GOOGLE)
         else:
             compte = sociallogin.user
-            compte.username = _identifiant_libre(email)
             compte.email = email
             compte.role = Utilisateur.Role.PARTICIPANT
             compte.is_staff = compte.is_superuser = False
             compte.set_unusable_password()
             with transaction.atomic():
-                sociallogin.save(request)                           # compte + association Google
+                # Tâche 20 : identifiant généré (prénom.nom fournis par Google, sinon l'e-mail)
+                enregistrer_nouveau_compte(compte, lambda: sociallogin.save(request))   # compte + association
                 journaliser(compte, compte, A.CREATION, origine="google")
                 journaliser(compte, compte, A.GOOGLE_ASSOCIE)
                 journaliser(compte, compte, A.CONNEXION_GOOGLE)

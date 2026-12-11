@@ -83,9 +83,14 @@ identique à celui de l'adresse de vérification et sans nom, e-mail ni téléph
 organisateur, 403 participant/client/prestataire, redirection anonyme, jeton modifié ou forgé, compte inactif,
 anonymisé, journal), page sans JavaScript, aucun `{#` dans les pages rendues.
 
-`manage.py check` : aucun problème. `makemigrations --check` : RESULTATS_MIGRATIONS.
+`manage.py check` : aucun problème. `makemigrations --check` : « No changes detected ».
 
-Suite complète : RESULTATS.
+Suite complète : 851 tests, les 7 échecs connus, et eux seuls :
+`EvenementTests` et `ScenePageTests.test_menu_accueil_sans_programmes_conserve_les_autres_modules`,
+`RechercheTests.test_accueil_maison_editoriale`, `CrudUtilisateursTests.test_modification`,
+`DesactivationTests.test_le_dernier_admin_actif_garde_ses_droits`,
+`ProfilTests.test_email_obligatoire_invalide_ou_deja_pris`,
+`P01HierarchieTests.test_admin_metier_gere_toujours_les_comptes_ordinaires`.
 
 ## Tester à la main
 

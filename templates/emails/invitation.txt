@@ -6,7 +6,7 @@ Choisir mon mot de passe :
 
 {{ lien }}
 
-Votre identifiant de connexion : {{ compte.username }} (ou votre adresse e-mail).
+Votre identifiant : {{ compte.username }} (vous pouvez aussi vous connecter avec votre adresse e-mail).
 
 Ce lien est personnel et expire dans {{ jours }} jour{{ jours|pluralize }}. Si vous n'attendiez pas cette invitation, ignorez simplement cet e-mail.
 

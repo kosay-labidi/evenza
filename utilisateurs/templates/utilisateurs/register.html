@@ -41,7 +41,9 @@
   <fieldset class="step" data-step="2" data-titre="Coordonnées">
     <legend>Vos coordonnées</legend>
     <div class="two">{% include "partials/auth_field.html" with field=form.first_name %}{% include "partials/auth_field.html" with field=form.last_name %}</div>
-    {% include "partials/auth_field.html" with field=form.username %}
+    {% comment %}Tâche 20 : aperçu de l'identifiant généré, placé sous Prénom et Nom et tenu à jour par
+       identifiant_apercu.js (caché sans JavaScript : l'identifiant final est annoncé après la création).{% endcomment %}
+    <p class="identifiant-apercu" data-identifiant-apercu hidden aria-live="polite">Identifiant : <em data-identifiant-valeur></em></p>
     {% include "partials/auth_field.html" with field=form.email %}
     {% include "partials/auth_field.html" with field=form.telephone %}
     <div class="afield{% if form.photo.errors %} has-error{% endif %}">
@@ -67,7 +69,7 @@
 </form>
 <p class="auth-alt">Déjà inscrit ? <a href="{% url 'utilisateurs:login' %}">Se connecter</a></p>
 {% endblock %}
-{% block extra_js %}<script>
+{% block extra_js %}{% load static %}<script src="{% static 'js/identifiant_apercu.js' %}?v=1" defer></script><script>
 (() => {
   const form = document.getElementById('regForm'), etat = document.getElementById('regEtat');
   const tousSteps = [...form.querySelectorAll('.step')], tousLis = [...document.querySelectorAll('#regSteps li')];
@@ -110,7 +112,7 @@
   // force du mot de passe
   const p = document.getElementById('id_password1'), m = document.getElementById('meter'), t = document.getElementById('meterTxt');
   if (p) p.addEventListener('input', () => { const v = p.value; let s = 0; if (v.length >= 8) s++; if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++; if (/\d/.test(v)) s++; if (/[^A-Za-z0-9]/.test(v)) s++;
-    m.style.width = (s * 25) + '%'; m.style.background = ['#9E3B3B', '#9E3B3B', '#C5A880', '#6E8B5E', '#3D6B4F'][s]; t.textContent = ['Trop court', 'Faible', 'Moyen', 'Bon', 'Excellent'][s]; });
+    m.style.width = (s * 25) + '%'; m.dataset.niveau = s; t.textContent = ['Trop court', 'Faible', 'Moyen', 'Bon', 'Excellent'][s]; });
   show(err >= 0);
 })();
 </script>{% endblock %}

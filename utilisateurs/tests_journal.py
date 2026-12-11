@@ -60,7 +60,7 @@ class JournalTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse("utilisateurs:utilisateur_creer"),
                              {"username": "karim", "email": "karim@ex.tn", "role": "CLIENT"})
-        karim = Utilisateur.objects.get(username="karim")
+        karim = Utilisateur.objects.get(email="karim@ex.tn")
         self.verifier(A.CREATION, self.chef, karim, role="CLIENT")
         self.verifier(A.INVITATION, self.chef, karim)
         karim_invite = Utilisateur.objects.get(pk=karim.pk)
@@ -102,7 +102,7 @@ class JournalTests(TestCase):
         self.client.post(reverse("utilisateurs:register"), {
             "role": "PARTICIPANT", "first_name": "Ali", "last_name": "B", "username": "ali", "email": "ali@ex.tn",
             "telephone": "", "password1": "Tres-Secret-42", "password2": "Tres-Secret-42", "cgu": "on"})
-        ali = Utilisateur.objects.get(username="ali")
+        ali = Utilisateur.objects.get(email="ali@ex.tn")        # Tâche 20 : identifiant généré
         e = self.verifier(A.CREATION, ali, ali, origine="inscription")
         self.assertEqual(historique(ali)[0].auteur, "l'utilisateur lui-même")
 
