@@ -227,8 +227,20 @@ def exclure_role_prestataire(champ):
     champ.error_messages["invalid_choice"] = MSG_CREATION_PRESTATAIRE
 
 
+# Tâche 21 : cartes radio de la page « Nouvel utilisateur » (présentation seulement : les rôles proposés restent ceux
+# du champ, Prestataire exclu). Icône de templates/partials/icon.html et phrase courte.
+CARTES_ROLES = {
+    Utilisateur.Role.ADMIN: ("bouclier", "Supervise toute la plateforme"),
+    Utilisateur.Role.ORGANISATEUR: ("evenements", "Gère ses événements"),
+    Utilisateur.Role.PARTICIPANT: ("billet", "Réserve des billets"),
+    Utilisateur.Role.CLIENT: ("document", "Confie son événement"),
+}
+
+
 class UtilisateurCreationAdminForm(CoordonneesMixin, IdentifiantGenereMixin, forms.ModelForm):
-    """Ajout d'un compte par l'admin : identité, e-mail (obligatoire), téléphone, rôle et photo. AUCUN mot de passe :
+    """Ajout d'un compte par l'admin : identité (prénom et nom obligatoires : ils donnent l'identifiant), e-mail
+    (obligatoire), téléphone et rôle. Ni photo (Tâche 21 : le membre l'ajoute lui-même dans « Mon profil » ; une photo
+    envoyée de force est ignorée) ni mot de passe :
     le compte est créé avec un mot de passe inutilisable et son titulaire reçoit une invitation pour le choisir
     (utilisateurs.invitations). Un champ de mot de passe envoyé de force en POST est ignoré.
     Tous les rôles sauf Prestataire (un compte prestataire naît de sa fiche : inscription publique ou
@@ -236,14 +248,28 @@ class UtilisateurCreationAdminForm(CoordonneesMixin, IdentifiantGenereMixin, for
 
     class Meta:
         model = Utilisateur
-        fields = ("first_name", "last_name", "email", "telephone", "role", "photo")   # identifiant : généré
-        labels = {"photo": "Photo de profil"}
-        widgets = WIDGETS_PHOTO
+        fields = ("first_name", "last_name", "email", "telephone", "role")   # identifiant : généré ; pas de photo
+        labels = {"email": "Adresse e-mail", "role": "Rôle"}
+        widgets = {"role": forms.RadioSelect}
+
+    noms_obligatoires = True
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.preparer_coordonnees()
         exclure_role_prestataire(self.fields["role"])
+        self.fields["role"].choices = [(v, l) for v, l in self.fields["role"].choices if v]   # pas de « --------- »
+
+    def cartes_roles(self):
+        """(valeur, libellé, icône, phrase) pour chaque rôle proposé par le champ (aucune règle recopiée)."""
+        return [(v, l, *CARTES_ROLES.get(v, ("profil", ""))) for v, l in self.fields["role"].choices]
+
+    def _post_clean(self):
+        super()._post_clean()
+        # après un envoi refusé, le focus va sur le premier champ en erreur (sans JavaScript : attribut autofocus)
+        premier = next((nom for nom in self.fields if nom in self.errors), None)
+        if premier:
+            self.fields[premier].widget.attrs["autofocus"] = True
 
 
 class UtilisateurAdminForm(CoordonneesMixin, forms.ModelForm):
@@ -257,9 +283,14 @@ class UtilisateurAdminForm(CoordonneesMixin, forms.ModelForm):
         model = Utilisateur
         # identifiant : affiché en lecture seule par le gabarit, jamais modifiable (un « username » envoyé de force
         # est ignoré, le champ n'étant pas dans le formulaire)
-        fields = ("photo", "first_name", "last_name", "email", "telephone", "role")
-        labels = {"first_name": "Prénom", "last_name": "Nom", "photo": "Photo de profil"}
-        widgets = WIDGETS_PHOTO
+        # Tâche 21 : plus d'envoi de photo par l'admin (un fichier envoyé de force est ignoré) ; seulement la case
+        # « Retirer la photo actuelle », pour enlever une image inappropriée
+        fields = ("first_name", "last_name", "email", "telephone", "role")
+        labels = {"first_name": "Prénom", "last_name": "Nom", "email": "Adresse e-mail", "role": "Rôle"}
+
+    retirer_photo = forms.BooleanField(label="Retirer la photo actuelle", required=False,
+                                       help_text="Pour enlever une image inappropriée. Le membre peut en ajouter "
+                                                 "une nouvelle depuis « Mon profil ».")
 
     def __init__(self, *args, acteur=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -267,6 +298,15 @@ class UtilisateurAdminForm(CoordonneesMixin, forms.ModelForm):
         # un ancien compte sans e-mail peut rester ainsi ; une adresse existante ne peut pas être effacée
         self.email_obligatoire = bool(self.instance.email)
         self.preparer_coordonnees()
+        if not self.instance.photo:
+            del self.fields["retirer_photo"]                     # rien à retirer
+        self.photo_retiree = False
+
+    def save(self, commit=True):
+        if self.cleaned_data.get("retirer_photo") and self.instance.photo:
+            self.instance.photo = ""          # ancien fichier effacé après validation (signal pre_save du modèle)
+            self.photo_retiree = True
+        return super().save(commit=commit)
 
     def clean_role(self):
         role = self.cleaned_data["role"]

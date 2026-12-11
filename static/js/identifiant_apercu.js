@@ -24,7 +24,12 @@
     const reserve = RESERVES.has(base) || base.startsWith("supprime-") || base.startsWith("supprime.");
     return reserve ? `${base}2` : base;
   };
-  const maj = () => { valeur.textContent = calculer(); };
+  // l'événement « identifiant » permet à une page d'afficher la même valeur ailleurs (Tâche 21 : mini carte)
+  const maj = () => {
+    const v = calculer();
+    valeur.textContent = v;
+    apercu.dispatchEvent(new CustomEvent("identifiant", { detail: v, bubbles: true }));
+  };
 
   // sous les champs Prénom et Nom : après le bloc qui contient le champ Nom (ou la ligne qui les regroupe)
   if (nom) {

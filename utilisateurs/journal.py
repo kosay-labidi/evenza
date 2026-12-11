@@ -37,7 +37,7 @@ def journaliser(acteur, cible, action, **details):
 
 def champs_modifies(form):
     """Noms des champs modifiés d'un formulaire de compte (jamais leurs valeurs)."""
-    return [c for c in form.changed_data if c in LIBELLES_CHAMPS and c != "role"]
+    return [c for c in form.changed_data if c in LIBELLES_CHAMPS and c != "role"]   # « retirer_photo » : à part
 
 
 # ---------------------------------------------------------------- présentation
@@ -70,6 +70,8 @@ def phrase(entree):
         return f"Rôle changé : {_role(d.get('ancien', '?'))} → {_role(d.get('nouveau', '?'))}"
     if action == A.MODIFICATION:
         champs = [LIBELLES_CHAMPS.get(c, c) for c in d.get("champs", [])]
+        if d.get("photo") == "retirée":                                              # Tâche 21
+            champs.append("photo retirée")
         return f"Compte modifié : {', '.join(champs)}" if champs else "Compte modifié"
     if action == A.DESACTIVATION and d.get("motif"):
         return f"Compte désactivé ({d['motif']})"

@@ -658,10 +658,21 @@ class UtilisateurCreateView(AdminRequiredMixin, CreateView):
     après la validation de la transaction). Si l'envoi échoue, le compte reste créé et l'admin est prévenu."""
     model = Utilisateur
     form_class = UtilisateurCreationAdminForm
-    template_name = "utilisateurs/utilisateur_form.html"
+    template_name = "utilisateurs/utilisateur_creer.html"     # Tâche 21 : page « Nouvel utilisateur »
 
     def get_context_data(self, **kwargs):
-        return super().get_context_data(catalogue_roles=roles.catalogue(), **kwargs)
+        ctx = super().get_context_data(catalogue_roles=roles.catalogue(), **kwargs)
+        form = ctx["form"]
+        # aperçu rendu par le serveur (page utilisable sans JavaScript) : rôle choisi, sinon le rôle par défaut
+        proposes = [v for v, _ in form.fields["role"].choices]
+        choisi = form["role"].value()
+        code = choisi if choisi in proposes else Utilisateur.Role.PARTICIPANT
+        prenom, nom = (form["first_name"].value() or "").strip(), (form["last_name"].value() or "").strip()
+        ctx.update(role_apercu=ctx["catalogue_roles"][code], role_choisi=code,
+                   nom_apercu=" ".join(p for p in (prenom, nom) if p) or "Nouveau membre",
+                   initiales_apercu=((prenom[:1] + nom[:1]) or "NM").upper(),
+                   identifiant_apercu=form.instance.username if form.is_bound else "")
+        return ctx
 
     def form_valid(self, form):
         try:
@@ -807,9 +818,11 @@ class UtilisateurUpdateView(GestionCompteMixin, SuccessMessageMixin, UpdateView)
                 if nouveau != avant.role:
                     journaliser(self.request.user, self.object, JournalAction.Action.CHANGEMENT_ROLE,
                                 ancien=avant.role, nouveau=nouveau)
-                champs = champs_modifies(form)
-                if champs:
-                    journaliser(self.request.user, self.object, JournalAction.Action.MODIFICATION, champs=champs)
+                details = {"champs": champs_modifies(form)} if champs_modifies(form) else {}
+                if form.photo_retiree:                            # Tâche 21 : photo retirée par l'admin
+                    details["photo"] = "retirée"
+                if details:
+                    journaliser(self.request.user, self.object, JournalAction.Action.MODIFICATION, **details)
                 return reponse
         except OperationalError:
             form.add_error(None, MSG_OPERATION_CONCURRENTE)

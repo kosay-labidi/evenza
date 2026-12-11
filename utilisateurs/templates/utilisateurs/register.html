@@ -69,7 +69,7 @@
 </form>
 <p class="auth-alt">Déjà inscrit ? <a href="{% url 'utilisateurs:login' %}">Se connecter</a></p>
 {% endblock %}
-{% block extra_js %}{% load static %}<script src="{% static 'js/identifiant_apercu.js' %}?v=1" defer></script><script>
+{% block extra_js %}{% load static %}<script src="{% static 'js/identifiant_apercu.js' %}?v=2" defer></script><script>
 (() => {
   const form = document.getElementById('regForm'), etat = document.getElementById('regEtat');
   const tousSteps = [...form.querySelectorAll('.step')], tousLis = [...document.querySelectorAll('#regSteps li')];

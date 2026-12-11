@@ -23,7 +23,7 @@
       {% if c.donnees %}<p class="u-sous-titre">Données associées (non modifiées)</p>
       <ul class="u-liste">{% for k, v in c.donnees.items %}<li><span class="muted">{{ k }}</span><b>{{ v }}</b></li>{% endfor %}</ul>{% endif %}
       {% for a in c.avertissements %}<p class="msg warning" style="margin-top:10px">{{ a }}</p>{% endfor %}
-      <p class="muted small" style="margin:10px 0 0">Aucune donnée des autres gestions n'est modifiée par ce changement.{% if form.photo.value %} Si vous aviez choisi une nouvelle photo, sélectionnez-la de nouveau avant de confirmer.{% endif %}</p>
+      <p class="muted small" style="margin:10px 0 0">Aucune donnée des autres gestions n'est modifiée par ce changement.</p>
       <input type="hidden" name="role_initial" value="{{ c.role_initial }}">
       <input type="hidden" name="confirmer_role" value="{{ c.nouveau.code }}">
       <div class="actions">
@@ -42,9 +42,6 @@
     </div>
     {% endif %}
     {% include "partials/form_fields.html" %}
-    {% if not compte %}{% comment %}Tâche 20 : aperçu de l'identifiant généré, placé sous Prénom et Nom et tenu à jour par
-       identifiant_apercu.js (caché sans JavaScript : l'identifiant final est annoncé après la création).{% endcomment %}
-    <p class="identifiant-apercu" data-identifiant-apercu hidden aria-live="polite">Identifiant : <em data-identifiant-valeur></em></p>{% endif %}
     <div class="actions">
       {% if not confirmation %}<button class="btn primary" type="submit">Enregistrer</button>{% endif %}
       <a class="btn ghost" href="{% if compte %}{% url 'utilisateurs:utilisateur_detail' compte.pk %}{% else %}{% url 'utilisateurs:utilisateur_liste' %}{% endif %}">Annuler</a>
@@ -67,4 +64,4 @@
 </div>
 {{ catalogue_roles|json_script:"catalogue-roles" }}
 {% endblock %}
-{% block extra_js %}<script src="{% static 'utilisateurs/js/utilisateurs.js' %}" defer></script>{% if not compte %}<script src="{% static 'js/identifiant_apercu.js' %}?v=1" defer></script>{% endif %}{% endblock %}
+{% block extra_js %}<script src="{% static 'utilisateurs/js/utilisateurs.js' %}" defer></script>{% endblock %}
