@@ -1,0 +1,18 @@
+/* ===== Mode sombre (dans Django : static/css/theme-sombre.css, chargé sur toutes les pages de l'espace) ===== */
+html[data-theme=dark]{color-scheme:dark;--color-background:#1C1714;--color-surface:#241E1A;--color-text:#EDE3D6;--color-text-muted:rgba(237,227,214,.68);--color-border:#3A302A;--color-border-strong:rgba(197,168,128,.4);
+  --color-primary:#EDE3D6;--color-primary-dark:#F3EADF;--color-primary-hover:#D9C29A;--color-accent-text:#CDAE7E;--color-accent-soft:#3A302A;--color-soft-pink:#3A302A}
+html[data-theme=dark] body{background:var(--color-background)}
+html[data-theme=dark] .app-top{background:rgba(28,23,20,.86)}
+html[data-theme=dark] .app-side{border-color:rgba(247,242,234,.1)}
+html[data-theme=dark] .pg{--pg-paper:#241E1A;--pg-wash:#2C2520;--pg-ink:#EDE3D6;--pg-ink2:#C8BAA9;--pg-taupe:#AD9A84;--pg-line:#382F29;--pg-line2:#4A3E35;--pg-gold:#CDAE7E;--pg-gold-soft:#7D6A50;
+  --pg-field:#1C1714;--pg-on-ink:#1C1714;--pg-ok:#8CCBA5;--pg-ok-bg:#1E3127;--pg-warn:#E5BC6C;--pg-warn-bg:#3A2D16;--pg-bad:#F0A08B;--pg-bad-bg:#3E231C;--pg-info:#AABBDD;--pg-info-bg:#232A39}
+html[data-theme=dark] .pg-dlg::backdrop{background:rgba(0,0,0,.6)}
+html[data-theme=dark] ::placeholder{color:rgba(237,227,214,.42);opacity:1}
+html[data-theme=dark] .pg-toast,html[data-theme=dark] .pg-bulk{border:1px solid rgba(247,242,234,.14)}
+/* bouton de bascule, dans la barre supérieure */
+.evz-theme{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);cursor:pointer;transition:border-color .3s,transform .4s var(--ease-out)}
+.evz-theme:hover{border-color:var(--color-accent)}
+.evz-theme svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.evz-theme .sun,html[data-theme=dark] .evz-theme .moon{display:none}
+html[data-theme=dark] .evz-theme .sun{display:block}
+@media (prefers-reduced-motion:no-preference){html.theme-anim,html.theme-anim *{transition:background-color .35s,border-color .35s,color .35s!important}}

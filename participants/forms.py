@@ -53,10 +53,13 @@ class ReservationForm(forms.Form):
     type_billet = forms.ModelChoiceField(queryset=TypeBillet.objects.none(), widget=forms.RadioSelect, empty_label=None,
                                          label="Type de billet", required=False)
     quantite = forms.TypedChoiceField(choices=[(i, i) for i in range(1, 11)], coerce=int, initial=1, label="Nombre de places")
+    code_promo = forms.CharField(label="Code promo", required=False, max_length=20)
 
     def __init__(self, *args, evenement=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.evenement = evenement
+        maxi = evenement.groupe_max or 10                       # places max. par réservation (réglé par l'organisateur)
+        self.fields["quantite"].choices = [(i, i) for i in range(1, maxi + 1)]
         types = evenement.types_billet.all()
         self.fields["type_billet"].queryset = types
         self.fields["type_billet"].required = types.exists()
@@ -68,8 +71,20 @@ class ReservationForm(forms.Form):
         t, q = data.get("type_billet"), data.get("quantite") or 1
         if t and t.restants is not None and q > t.restants:
             raise forms.ValidationError(f"Il ne reste que {t.restants} billet(s) « {t.nom} ».")
-        data["prix_unitaire"] = t.prix if t else self.evenement.prix
+        data["prix_unitaire"] = self.evenement.prix_unitaire(t)          # early-bird compris
         data["total"] = data["prix_unitaire"] * q
+        data["promo"] = None
+        code = (data.get("code_promo") or "").strip().upper()
+        if code:
+            promo = self.evenement.codes_promo.filter(code=code).first()
+            if promo is None:
+                self.add_error("code_promo", "Ce code n'existe pas pour cet événement.")
+            elif promo.epuise:
+                self.add_error("code_promo", "Ce code a déjà été utilisé le nombre de fois prévu.")
+            else:
+                data["promo"] = promo
+                data["total_avant_promo"] = data["total"]
+                data["total"] = promo.appliquer(data["total"])
         return data
 
 
@@ -97,6 +112,8 @@ class ModificationReservationForm(forms.Form):
     def __init__(self, *args, inscription, **kwargs):
         super().__init__(*args, **kwargs)
         self.inscription = inscription
+        maxi = inscription.evenement.groupe_max or 10           # places max. par réservation (comme ReservationForm)
+        self.fields["quantite"].choices = [(i, i) for i in range(1, maxi + 1)]
         types = inscription.evenement.types_billet.all()
         self.fields["type_billet"].queryset = types
         self.fields["type_billet"].required = types.exists()
