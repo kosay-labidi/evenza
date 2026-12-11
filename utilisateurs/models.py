@@ -141,6 +141,7 @@ class JournalAction(models.Model):
         GOOGLE_ASSOCIE = "GOOGLE_ASSOCIE", "Compte Google associé"
         GOOGLE_DISSOCIE = "GOOGLE_DISSOCIE", "Compte Google dissocié"
         CONNEXION_GOOGLE = "CONNEXION_GOOGLE", "Connexion avec Google"
+        CARTE_VERIFIEE = "CARTE_VERIFIEE", "Carte de membre vérifiée"        # Tâche 19
 
     date = models.DateTimeField(auto_now_add=True, db_index=True)
     acteur = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True,

@@ -34,7 +34,7 @@ from .validateurs import PHOTO_TAILLE_MAX_MO, longueur_min_mot_de_passe, regles_
 from .forms import (MSG_EMAIL_PRIS, ChangementMotDePasseForm, InscriptionCompteForm, NouveauMotDePasseForm,
                     ProfilForm, UtilisateurAdminForm, UtilisateurCreationAdminForm, email_deja_utilise)
 from .emails import envoyer
-from . import anonymisation, centre_securite, double_auth, journal, sessions_actives
+from . import anonymisation, carte_membre, centre_securite, double_auth, journal, sessions_actives
 from .connexion import ATTRIBUT_METHODE
 from core.permissions import est_administrateur
 from .journal import champs_modifies, journaliser
@@ -266,6 +266,7 @@ class ProfilView(LoginRequiredMixin, EnregistrementSurMixin, SuccessMessageMixin
         kwargs.update(centre_securite.contexte(compte, kwargs["cles"], self.request))
         kwargs.setdefault("url_historique", reverse("utilisateurs:utilisateur_historique", args=[compte.pk])
                           if est_administrateur(compte) else None)
+        kwargs.update(carte_membre.contexte(self.request, compte))       # Tâche 19 : « Ma carte »
         return super().get_context_data(mdp_modifie_le=dernier, regles_mdp=regles_mot_de_passe(),
                                         mdp_modifie_depuis=timesince(dernier, depth=1) if dernier else "",
                                         onglets=ONGLETS_PROFIL.items(), photo_mo=PHOTO_TAILLE_MAX_MO,

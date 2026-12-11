@@ -1,0 +1,15 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}Ma carte de membre{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=11"><link rel="stylesheet" href="{% static 'utilisateurs/css/carte_membre.css' %}?v=1">{% endblock %}
+{% comment %}Tâche 19 : page de secours, sans JavaScript (« Ma carte » de Mon profil s'ouvre normalement dans une fenêtre).
+   La même carte, à plat : recto puis verso.{% endcomment %}
+{% block content %}
+<div class="cm-page">
+  <p><a class="cs-lien" href="{% url 'utilisateurs:profil' %}">← Retour à Mon profil</a></p>
+  <h1 class="cm-page-titre">Ma carte <em>de membre</em></h1>
+  {% include "utilisateurs/_carte_resume.html" %}
+  <div class="cm-plat" aria-describedby="cm-resume">
+    <div class="cm-scene">{% include "utilisateurs/_carte_recto.html" %}</div>
+    <div class="cm-scene">{% include "utilisateurs/_carte_verso.html" %}</div>
+  </div>
+</div>
+{% endblock %}

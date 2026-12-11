@@ -248,3 +248,9 @@ def peut_revoquer_cles(acteur, cible):
 def incitation_cle_acces(user):
     """Bandeau (non bloquant) invitant à activer Face ID : administrateur sans clé."""
     return est_administrateur(user) and not user.cles_acces.exists()
+
+
+# ================================================================== carte de membre (Tâche 19)
+def peut_verifier_carte(user):
+    """Scanner le QR code d'une carte de membre : administrateur ou organisateur (accueil des événements)."""
+    return peut_organiser(user)

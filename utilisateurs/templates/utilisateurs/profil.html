@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}{% load static %}{% block title %}Mon profil{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=11"><link rel="stylesheet" href="{% static 'utilisateurs/css/profil.css' %}?v=1"><link rel="stylesheet" href="{% static 'utilisateurs/css/securite.css' %}?v=4"><link rel="stylesheet" href="{% static 'css/cles_acces.css' %}?v=2">{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=11"><link rel="stylesheet" href="{% static 'utilisateurs/css/profil.css' %}?v=1"><link rel="stylesheet" href="{% static 'utilisateurs/css/securite.css' %}?v=4"><link rel="stylesheet" href="{% static 'css/cles_acces.css' %}?v=3"><link rel="stylesheet" href="{% static 'utilisateurs/css/carte_membre.css' %}?v=1">{% endblock %}
 {% comment %} « Mon profil » (Tâche 15). Sans JavaScript : barre d'onglets masquée, les trois sections l'une sous
    l'autre, champ photo dans le formulaire Informations, formulaire de mot de passe déplié. profil.js active les
    onglets (tablist, flèches, ?onglet= dans l'URL), le menu de la photo et l'aide du mot de passe. {% endcomment %}
@@ -33,8 +33,13 @@
       </div>
       <div class="pf-nom-bloc">
         <h1 class="pf-nom">{{ nom }}</h1>
-        <p class="pf-meta"><span class="u-role u-role-{{ user.role|lower }}">{{ user.get_role_display }}</span>
-          <span class="pf-meta-txt">@{{ user.username }} · Membre depuis {{ user.date_joined|date:"F Y" }}</span></p>
+        <div class="pf-meta"><span class="u-role u-role-{{ user.role|lower }}">{{ user.get_role_display }}</span>
+          <span class="pf-meta-txt">@{{ user.username }} · Membre depuis {{ user.date_joined|date:"F Y" }}</span>
+          {% comment %}Tâche 19 : « Ma carte ». Avec JavaScript, ouvre la fenêtre <dialog> (carte_membre.js) ;
+             sans JavaScript, le formulaire GET mène à la page /comptes/profil/carte/ (même carte, à plat).{% endcomment %}
+          <form method="get" action="{% url 'utilisateurs:carte_membre' %}" class="pf-carte-form">
+            <button type="submit" class="pf-carte-btn" aria-haspopup="dialog" aria-controls="cm-fenetre" data-carte-ouvrir>{% include "partials/icon.html" with nom="carte" taille=18 %}Ma carte</button>
+          </form></div>
       </div>
     </div>
   </header>
@@ -380,7 +385,27 @@
     </article>
   </section>
 </div>
+
+{% comment %}Tâche 19 : fenêtre « Ma carte » (élément natif <dialog>, ouvert par showModal() : focus, Échap, inertie du
+   reste de la page). La carte est rendue ici, fermée jusqu'au clic sur « Ma carte ».{% endcomment %}
+<dialog class="cm-fenetre" id="cm-fenetre" aria-labelledby="cm-fenetre-titre" data-carte-fenetre>
+  <h2 class="sr-only" id="cm-fenetre-titre">Ma carte de membre</h2>
+  <button type="button" class="cm-fermer" aria-label="Fermer la carte" data-carte-fermer>{% include "partials/icon.html" with nom="fermer" taille=20 %}</button>
+  {% include "utilisateurs/_carte_resume.html" %}
+  <div class="cm-scene" data-carte-scene>
+    <button type="button" class="cm-carte" aria-label="Retourner la carte" aria-describedby="cm-resume" data-carte>
+      <span class="cm-retourne">
+        {% include "utilisateurs/_carte_recto.html" %}
+        {% include "utilisateurs/_carte_verso.html" %}
+      </span>
+    </button>
+  </div>
+  <p class="cm-aide">Survolez la carte pour l'incliner · Cliquez pour la retourner</p>
+  <button type="button" class="cm-retourner" data-carte-retourner>Retourner la carte</button>
+  <p class="sr-only" aria-live="polite" data-carte-annonce></p>
+</dialog>
 {% endwith %}
 <script src="{% static 'utilisateurs/js/profil.js' %}?v=1" defer></script>
+<script src="{% static 'js/carte_membre.js' %}?v=1" defer></script>
 <script src="{% static 'js/cles_acces.js' %}?v=4" defer></script>
 {% endblock %}

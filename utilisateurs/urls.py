@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import cles_acces, double_auth, export_donnees, google, lien_magique, sessions_actives, views
+from . import carte_membre, cles_acces, double_auth, export_donnees, google, lien_magique, sessions_actives, views
 
 app_name = "utilisateurs"
 urlpatterns = [
@@ -24,6 +24,9 @@ urlpatterns = [
     path("profil/mes-donnees/face-id/verifier/", export_donnees.verifier_face_id, name="donnees_face_id_verifier"),
     # Tâche 17 : compte Google (l'association passe par /accounts/google/login/?process=connect)
     path("profil/google/dissocier/", google.dissocier, name="google_dissocier"),
+    # Tâche 19 : carte de membre 3D
+    path("profil/carte/", carte_membre.CarteView.as_view(), name="carte_membre"),
+    path("carte/verifier/<str:jeton>/", carte_membre.VerifierCarteView.as_view(), name="carte_verifier"),
     # Tâche 17 : sessions actives
     path("profil/sessions/<int:pk>/fermer/", sessions_actives.fermer, name="session_fermer"),
     path("profil/sessions/fermer-les-autres/", sessions_actives.fermer_autres, name="sessions_fermer_autres"),

@@ -52,7 +52,8 @@ ICONES = {A.CREATION: "plus", A.INVITATION: "document", A.INVITATION_RENVOYEE: "
           A.DOUBLE_AUTH_ACTIVEE: "bouclier", A.DOUBLE_AUTH_DESACTIVEE: "fermer", A.CODE_ECHOUE: "alerte",
           A.SESSION_FERMEE: "deconnexion", A.SESSIONS_FERMEES: "deconnexion", A.CONNEXION_LIEN: "enveloppe",
           A.EXPORT_DONNEES: "document", A.GOOGLE_ASSOCIE: "coche", A.GOOGLE_DISSOCIE: "fermer",
-          A.CONNEXION_GOOGLE: "profil"}
+          A.CONNEXION_GOOGLE: "profil",
+          A.CARTE_VERIFIEE: "coche"}                                          # Tâche 19
 
 
 def _role(valeur):
@@ -79,6 +80,9 @@ def phrase(entree):
     if action == A.CLES_REVOQUEES:
         n = d.get("nombre")
         return f"Appareils révoqués ({n})" if n else "Appareils révoqués"
+    if action == A.CARTE_VERIFIEE:                                                 # Tâche 19
+        return ("Carte de membre vérifiée : compte actif" if d.get("resultat") == "valide"
+                else "Carte de membre vérifiée : carte non valide")
     if action == A.SESSION_FERMEE:                                                 # Tâche 17
         return f"Session fermée : {d['appareil']}" if d.get("appareil") else "Session fermée"
     if action == A.SESSIONS_FERMEES:

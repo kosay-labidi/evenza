@@ -38,6 +38,7 @@
   --color-accent-soft:var(--sand);
   --color-border-strong:rgba(165,138,104,.45);
   --color-google-fond:#FFFFFF;      /* Tâche 17 : seul fond blanc, imposé par la marque Google (« Continuer avec Google ») */
+  --color-qr-fond:#FFFFFF;          /* Tâche 19 : fond du QR code de la carte de membre (contraste maximal à la lecture) */
   --color-on-dark:var(--cream);
   --color-on-dark-muted:var(--sand);
   --color-overlay:rgba(56,48,44,.55);

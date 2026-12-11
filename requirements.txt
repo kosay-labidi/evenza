@@ -8,3 +8,6 @@ webauthn>=2.0
 
 # Tâche 17 : « Continuer avec Google » (sans GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET dans .env : désactivé)
 django-allauth[socialaccount]>=65,<66
+
+# Tâche 19 : QR code de la carte de membre (pur Python, SVG)
+segno>=1.6,<2

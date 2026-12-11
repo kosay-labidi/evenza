@@ -1,0 +1,2 @@
+{% comment %}Résumé lu par les lecteurs d'écran (la carte elle-même est un bouton « Retourner la carte »).{% endcomment %}
+<p class="sr-only" id="cm-resume">Carte de membre Évenza de {{ carte.nom_complet }}, {{ carte.compte.get_role_display }}, membre depuis {{ carte.compte.date_joined|date:"F Y" }}, numéro {{ carte.numero }}. Au verso : QR code de vérification à présenter à l'accueil, et {{ carte.points }} protections de sécurité sur {{ carte.total }}.</p>
