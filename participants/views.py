@@ -79,15 +79,24 @@ class InscrireView(BilletterieMixin, View):
 
     def post(self, request, evenement_pk):
         e = get_object_or_404(Evenement, pk=evenement_pk, statut=Evenement.Statut.PUBLIE)
-        if e.types_billet.exists():
-            # L'événement propose des types de billets (Standard, VIP…) : il faut passer par le parcours complet.
+        if e.types_billet.exists() or e.codes_promo.exists():
+            # Types de billets (Standard, VIP…) ou codes promo : il faut passer par le parcours en 3 étapes,
+            # le seul qui permet de choisir un type et de saisir un code promo.
             return redirect("participants:reserver", evenement_pk=e.pk)
         try:
             insc = Inscription.inscrire(e, request.user)
-        except (ValidationError, IntegrityError):
+        except IntegrityError:
             messages.info(request, "Vous êtes déjà inscrit à cet événement.")
             return redirect(e)
-        if insc.statut == Inscription.Statut.ATTENTE:
+        except ValidationError as err:
+            if e.inscriptions.filter(participant=request.user).exclude(statut=Inscription.Statut.ANNULEE).exists():
+                messages.info(request, "Vous êtes déjà inscrit à cet événement.")
+            else:                                            # ventes pas encore ouvertes, etc.
+                messages.info(request, " ".join(err.messages))
+            return redirect(e)
+        if insc.statut == Inscription.Statut.ATTENTE and e.acces == Evenement.Acces.INVITATION:
+            messages.info(request, "Demande envoyée : l'organisateur vous répondra par e-mail.")
+        elif insc.statut == Inscription.Statut.ATTENTE:
             messages.warning(request, "Événement complet : vous êtes sur la liste d'attente.")
         else:
             messages.success(request, "Inscription confirmée ! Voici votre billet.")
@@ -464,7 +473,7 @@ class ReservationView(BilletterieMixin, View):
                                                          "complet": e.places_restantes < d["quantite"]})
         # étape 3 : confirmation (les places et quotas sont revérifiés sous verrou dans inscrire())
         try:
-            insc = Inscription.inscrire(e, request.user, d.get("type_billet"), d["quantite"])
+            insc = Inscription.inscrire(e, request.user, d.get("type_billet"), d["quantite"], code_promo=d.get("promo"))
         except IntegrityError:                               # double clic : la réservation existe déjà
             return redirect(self.deja_inscrit(e) or e)
         except ValidationError as err:
@@ -472,7 +481,9 @@ class ReservationView(BilletterieMixin, View):
                 return redirect(self.deja_inscrit(e))
             form.add_error(None, err)
             return render(request, self.template_choix, {"evenement": e, "form": form, "etape": 1})
-        if insc.statut == Inscription.Statut.ATTENTE:
+        if insc.statut == Inscription.Statut.ATTENTE and e.acces == Evenement.Acces.INVITATION:
+            messages.info(request, "Demande envoyée : l'organisateur vous répondra par e-mail.")
+        elif insc.statut == Inscription.Statut.ATTENTE:
             messages.warning(request, "Plus assez de places : votre réservation est sur la liste d'attente.")
         else:
             messages.success(request, "Réservation confirmée ! Voici votre billet.")

@@ -1,0 +1,70 @@
+{% extends "app_base.html" %}{% load static %}
+{% block title %}Mes événements{% endblock %}
+{% block app_head %}<script>/* thème clair/sombre : appliqué avant le premier rendu (pas de flash) */(()=>{let t=null;try{t=localStorage.getItem("evz-theme")}catch{}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})()</script><link rel="stylesheet" href="{% static 'css/atelier-base.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/programme.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/theme-sombre.css' %}?v=2">{% endblock %}
+{% block content %}
+{# Données : evenements.atelier.donnees_programme (échappées par json_script) #}
+{{ programme_json|json_script:"evz-data" }}
+<form hidden aria-hidden="true">{% csrf_token %}</form>
+
+
+<div class="pg" id="pg">
+  <section aria-labelledby="pg-title">
+    <div class="pg-head" role="group" aria-labelledby="pg-title">
+      <div><div class="pg-k" id="pg-hello"></div><h1 id="pg-title">Le <em>programme</em></h1></div>
+      <div class="pg-acts">
+        <button class="pg-btn" data-export="all"><svg class="pg-i" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>Exporter</button>
+        <a class="pg-btn is-gold" href="{% url 'evenements:creer' %}" data-go><svg class="pg-i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Créer un événement</a>
+      </div>
+    </div>
+    <div class="pg-ribbon" id="pg-ribbon" aria-label="Indicateurs"></div>
+    <div class="pg-alerts" id="pg-alerts" aria-label="À traiter"></div>
+
+    <div class="pg-bar">
+      <div class="pg-tabs" id="pg-tabs" role="group" aria-label="Statut"></div>
+      <div class="pg-tools">
+        <label class="pg-q"><span class="pg-sr">Rechercher</span><svg class="pg-i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <input id="pg-q" type="search" placeholder="Titre, lieu, organisateur…" autocomplete="off"></label>
+        <div class="pg-pop"><button class="pg-btn" id="pg-fbtn" aria-expanded="false" aria-controls="pg-panel"><svg class="pg-i" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtres <span class="pg-n" id="pg-fn" hidden></span></button>
+          <div class="pg-panel" id="pg-panel" hidden>
+            <label>Catégorie<div class="pg-cats" id="pg-cat"></div></label>
+            <label>Organisateur<select id="pg-org"><option value="">Tous</option></select></label>
+            <label>Période<select id="pg-when"><option value="">Toutes</option><option value="avenir">À venir</option><option value="30j">30 prochains jours</option><option value="passes">Passés</option></select></label>
+            <label>À partir du<input type="date" id="pg-date"></label>
+            <button class="pg-btn is-sm" data-reset>Réinitialiser</button>
+          </div></div>
+        <select id="pg-sort" aria-label="Trier"><option value="date">Par date</option><option value="titre">Par titre</option><option value="-inscrits">Plus d'inscrits</option><option value="-recettes">Plus de recettes</option></select>
+        <div class="pg-seg" role="group" aria-label="Affichage">
+          <button data-density="confort" aria-pressed="true" title="Liste" aria-label="Liste"><svg class="pg-i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1"/><rect x="4" y="13" width="16" height="7" rx="1"/></svg></button>
+          <button data-density="compact" aria-pressed="false" title="Liste compacte" aria-label="Liste compacte"><svg class="pg-i" viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h16M4 20h16"/></svg></button>
+          <button data-density="vitrine" aria-pressed="false" title="Vitrine" aria-label="Vitrine"><svg class="pg-i" viewBox="0 0 24 24"><rect x="3.5" y="4" width="7.5" height="7" rx="1.5"/><rect x="13" y="4" width="7.5" height="7" rx="1.5"/><rect x="3.5" y="13" width="7.5" height="7" rx="1.5"/><rect x="13" y="13" width="7.5" height="7" rx="1.5"/></svg></button>
+          <button data-density="calendrier" aria-pressed="false" title="Calendrier" aria-label="Calendrier"><svg class="pg-i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <div class="pg-tags" id="pg-tags" aria-label="Filtres actifs"></div>
+    <div id="pg-list" aria-live="polite"></div>
+  </section>
+
+  <div class="pg-col" aria-hidden="true"></div>
+  <aside class="pg-insp" id="pg-insp" aria-label="Fiche de l'événement">
+    <div class="pg-insp-h"><span class="pg-k" id="pg-insp-k">Fiche</span>
+      <nav><button class="pg-icon" data-step="-1" aria-label="Événement précédent">↑</button><button class="pg-icon" data-step="1" aria-label="Événement suivant">↓</button>
+        <button class="pg-icon pg-insp-x" data-closeinsp aria-label="Fermer la fiche">✕</button></nav></div>
+    <div class="pg-desk" id="pg-desk"><div class="pg-idle"><i>É</i><p>Choisissez un événement :<br>son invitation sortira de l'enveloppe.</p></div><div class="pg-pocket" aria-hidden="true"></div></div>
+  </aside>
+</div>
+
+<div class="pg pg-bulk" id="pg-bulk" role="region" aria-label="Actions sur la sélection" style="display:flex">
+  <span id="pg-bulk-n"></span>
+  <button class="pg-btn is-sm" data-bulk="publier">Publier</button>
+  <button class="pg-btn is-sm" data-bulk="annuler">Annuler</button>
+  <button class="pg-btn is-sm" data-bulk="export">Exporter</button>
+  <button class="pg-btn is-sm" data-bulk="clear" aria-label="Vider la sélection">✕</button>
+</div>
+<dialog class="pg-dlg" id="pg-dlg"><form method="dialog"><div class="pg-k" id="pg-dk"></div><h2 id="pg-dt"></h2><p id="pg-dp"></p>
+  <div class="pg-row"><button class="pg-btn" value="no">Retour</button><button class="pg-btn is-dark" value="ok" id="pg-dok">Confirmer</button></div></form></dialog>
+<div class="pg pg-toasts" id="pg-toasts" aria-live="polite" style="display:grid"></div>
+
+
+{% endblock %}
+{% block extra_js %}{{ block.super }}<script>window.EVZ_LIVE = true;</script><script src="{% static 'js/programme.js' %}?v=2"></script><script src="{% static 'js/theme.js' %}?v=2"></script>{% endblock %}

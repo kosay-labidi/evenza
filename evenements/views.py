@@ -1,10 +1,13 @@
+import re
+import csv
 from datetime import datetime, time, timedelta
+from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.http import Http404
+from django.http import Http404, HttpResponse, JsonResponse
 from django.db.models import Count, DecimalField, F, IntegerField, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect
@@ -16,14 +19,22 @@ from django.views import View
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
 from core import permissions
-from core.mixins import (AgenceDemandesMixin, ClientRequiredMixin, OrganisateurRequiredMixin,
+from core.mixins import (AdminRequiredMixin, AgenceDemandesMixin, ClientRequiredMixin, OrganisateurRequiredMixin,
                          ProprietaireEvenementMixin, SuppressionDiffereeMixin)
 from core.permissions import peut_reserver_billet
 
 from participants.models import Inscription, TypeBillet
 
-from .forms import DemandeEvenementForm, DevisForm, EvenementForm, LieuForm, MotifForm
-from .models import Categorie, DemandeEvenement, Evenement, Lieu
+from . import atelier
+from .forms import (CodePromoForm, DemandeEvenementForm, DevisForm, EvenementForm, LieuForm, ModificationRapideForm,
+                    MotifForm)
+from .models import Categorie, CodePromo, DemandeEvenement, Evenement, Lieu
+
+
+def veut_json(request):
+    """Requête envoyée par fetch() depuis les pages « atelier » (réponse JSON attendue)."""
+    h = request.headers
+    return h.get("X-Requested-With") == "XMLHttpRequest" or "application/json" in h.get("Accept", "")
 
 
 class EvenementListView(ListView):
@@ -126,7 +137,8 @@ class EvenementListView(ListView):
 class MesEvenementsView(OrganisateurRequiredMixin, ListView):
     """Espace organisateur : tous ses événements, quel que soit le statut."""
     model = Evenement
-    template_name = "evenements/mes_evenements.html"
+    # Page « programme » (événements par mois + fiche invitation). L'ancien gabarit mes_evenements.html est conservé.
+    template_name = "evenements/programme.html"
 
     def get_queryset(self):
         u = self.request.user
@@ -144,6 +156,7 @@ class MesEvenementsView(OrganisateurRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
+        ctx["programme_json"] = atelier.donnees_programme(self.request.user)
         # L'app « social » (archives) n'est pas dans ce dépôt : liste vide, le template reste valide.
         ctx["archives_ids"] = set()
         try:
@@ -206,24 +219,198 @@ class EvenementGestionView(ProprietaireEvenementMixin, DetailView):
         return ctx
 
 
-class EvenementCreateView(OrganisateurRequiredMixin, CreateView):
+class TypesBilletMixin:
+    """Types de billets saisis dans le formulaire « atelier » (champs répétés tk_nom / tk_prix / tk_quota).
+    Validés ici, enregistrés avec l'événement dans la même transaction."""
+
+    def types_billet_saisis(self, form):
+        p = self.request.POST
+        noms, prix, quotas = p.getlist("tk_nom"), p.getlist("tk_prix"), p.getlist("tk_quota")
+        lignes = []
+        for i, nom in enumerate(noms):
+            nom = nom.strip()
+            px = (prix[i] if i < len(prix) else "").strip().replace(",", ".")
+            qt = (quotas[i] if i < len(quotas) else "").strip()
+            if not nom and not px and not qt:
+                continue                                   # ligne laissée vide : ignorée
+            if not nom:
+                form.add_error(None, f"Type de billet n° {i + 1} : le nom est obligatoire.")
+                continue
+            try:
+                px = Decimal(px or "0")
+                if px < 0:
+                    raise InvalidOperation
+            except InvalidOperation:
+                form.add_error(None, f"Billet « {nom} » : prix invalide.")
+                continue
+            if qt and (not qt.isdigit() or int(qt) < 1):
+                form.add_error(None, f"Billet « {nom} » : le quota doit être un entier d'au moins 1.")
+                continue
+            lignes.append(TypeBillet(nom=nom[:60], prix=px, quota=int(qt) if qt else None))
+        return lignes
+
+    MESSAGE_EARLY_TYPES = ("Avec des types de billets, chaque type garde son prix : "
+                           "l'early-bird ne s'applique qu'au prix de base.")
+
+    def verifier_early_et_types(self, form, billets):
+        """Early-bird et types de billets ne se combinent pas : Evenement.prix_unitaire() applique l'early-bird
+        au prix de base seulement. Erreur sur prix_early si les deux sont remplis (types saisis ou déjà enregistrés)."""
+        if form.cleaned_data.get("prix_early") is None:
+            return
+        obj = form.instance
+        if billets or (obj.pk and obj.types_billet.exists()):
+            form.add_error("prix_early", self.MESSAGE_EARLY_TYPES)
+
+    def codes_promo_saisis(self, form):
+        """Lignes « codes promo » (pc_code / pc_val / pc_type / pc_limite). None si le formulaire n'en envoie pas
+        (ancien formulaire) : les codes existants restent alors tels quels."""
+        p = self.request.POST
+        if "pc_present" not in p:
+            return None
+        codes, vals, types, limites = (p.getlist(k) for k in ("pc_code", "pc_val", "pc_type", "pc_limite"))
+        lignes, vus = [], set()
+        for i, code in enumerate(codes):
+            code = code.strip().upper()
+            val = (vals[i] if i < len(vals) else "").strip().replace(",", ".")
+            typ = types[i] if i < len(types) else "%"
+            lim = (limites[i] if i < len(limites) else "").strip()
+            if not code and not val:
+                continue
+            if not re.fullmatch(r"[A-Z0-9-]{3,20}", code):
+                form.add_error(None, f"Code promo n° {i + 1} : 3 à 20 lettres, chiffres ou tirets.")
+                continue
+            if code in vus:
+                form.add_error(None, f"Le code {code} est saisi deux fois.")
+                continue
+            try:
+                val = Decimal(val)
+                if val <= 0 or (typ == "%" and val > 100) or typ not in ("%", "DT"):
+                    raise InvalidOperation
+            except InvalidOperation:
+                form.add_error(None, f"Code {code} : réduction entre 1 et 100 %, ou un montant en DT.")
+                continue
+            if lim and (not lim.isdigit() or int(lim) < 1):
+                form.add_error(None, f"Code {code} : utilisations max. = un entier d'au moins 1.")
+                continue
+            vus.add(code)
+            lignes.append({"code": code, "type": typ, "valeur": val, "limite": int(lim) if lim else None})
+        return lignes
+
+    def enregistrer_codes(self, lignes):
+        """Synchronise les codes : modifie ceux qui existent (le compteur d'utilisations est gardé), crée les
+        nouveaux, supprime ceux retirés du formulaire."""
+        if lignes is None:
+            return
+        e = self.object
+        existants = {c.code: c for c in e.codes_promo.all()}
+        for l in lignes:
+            c = existants.pop(l["code"], None) or CodePromo(evenement=e, code=l["code"])
+            c.type, c.valeur, c.limite = l["type"], l["valeur"], l["limite"]
+            c.full_clean()
+            c.save()
+        for c in existants.values():
+            c.delete()
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), "auto_id": "%s"}   # id HTML = nom du champ (utilisé par le JS)
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        form.fields["titre"].widget.attrs.update(placeholder="Ex. Nuit du Malouf au théâtre municipal", autocomplete="off")
+        form.fields["description"].widget.attrs.update(rows=5, placeholder="Le programme, l'ambiance, ce qui est inclus…")
+        form.fields["capacite"].widget.attrs.update(min=1, inputmode="numeric")
+        form.fields["prix"].widget.attrs.update(min=0, step="0.5", inputmode="decimal")
+        return form
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        form, obj, p = ctx["form"], getattr(self, "object", None), self.request.POST
+        donnees = atelier.donnees_formulaire()
+        def v(nom):
+            x = form[nom].value()
+            return "" if x is None else str(x)
+        ventes = form["ventes_debut"].value()
+        if hasattr(ventes, "strftime"):
+            ventes = timezone.localtime(ventes).strftime("%Y-%m-%dT%H:%M")
+        early = form["early_jusqu_au"].value()
+        donnees["valeurs"] = {"categorie": form["categorie"].value(), "lieu": form["lieu"].value(),
+                              "acces": v("acces") or "ouvert", "age_min": v("age_min"),
+                              "ouverture": "date" if ventes else "publication", "ventes_debut": ventes or "",
+                              "groupe_max": v("groupe_max") or "10", "prix_early": v("prix_early"),
+                              "early_jusqu_au": early.isoformat() if hasattr(early, "isoformat") else (early or ""),
+                              "couleur": v("couleur") or "#B8996F"}
+        if p:
+            donnees["pc"] = list(zip(p.getlist("pc_code"), p.getlist("pc_val"), p.getlist("pc_type"), p.getlist("pc_limite")))
+        elif obj and obj.pk:
+            donnees["pc"] = [[c.code, float(c.valeur), c.type, c.limite or ""] for c in obj.codes_promo.all()]
+        else:
+            donnees["pc"] = []
+        donnees["tk"] = list(zip(p.getlist("tk_nom"), p.getlist("tk_prix"), p.getlist("tk_quota"))) if p else []
+        donnees["types_existants"] = obj.types_billet.count() if obj and obj.pk else 0   # note early-bird (JS)
+        donnees["affiche_actuelle"] =obj.affiche.url if obj and obj.pk and obj.affiche else None
+        donnees["cle"] = f"evz-evenement-{obj.pk}" if obj and obj.pk else "evz-nouvel-evenement"
+        donnees["pas_de_reprise"] = bool(p) or bool(obj and obj.pk)   # pas de « reprendre la saisie » ici
+        ctx["formulaire_json"] = donnees
+        return ctx
+
+
+class EvenementCreateView(OrganisateurRequiredMixin, TypesBilletMixin, CreateView):
     model = Evenement
     form_class = EvenementForm
+    template_name = "evenements/evenement_atelier_form.html"   # l'ancien evenement_form.html est conservé
     success_url = reverse_lazy("evenements:mes_evenements")
+
+    def get_initial(self):
+        # Préremplissage depuis la page Lieux (« + Événement ici ») : ?lieu=3, ?categorie=2
+        initial = super().get_initial()
+        for champ, modele in (("lieu", Lieu), ("categorie", Categorie)):
+            v = self.request.GET.get(champ, "")
+            if v.isdigit() and modele.objects.filter(pk=v).exists():
+                initial[champ] = int(v)
+                if champ == "lieu" and "capacite" not in initial:
+                    initial["capacite"] = Lieu.objects.get(pk=v).capacite
+        return initial
 
     def form_valid(self, form):
         form.instance.organisateur = self.request.user
+        billets = self.types_billet_saisis(form)
+        self.verifier_early_et_types(form, billets)
+        codes = self.codes_promo_saisis(form)
+        if form.errors:
+            return self.form_invalid(form)
+        with transaction.atomic():
+            response = super().form_valid(form)
+            for t in billets:
+                t.evenement = self.object
+                t.full_clean()
+                t.save()
+            self.enregistrer_codes(codes)
         messages.success(self.request, "Événement créé (brouillon). Publiez-le quand il est prêt.")
-        return super().form_valid(form)
+        if self.request.POST.get("_ensuite") == "autre":
+            return redirect("evenements:creer")
+        return response
 
 
-class EvenementUpdateView(ProprietaireEvenementMixin, UpdateView):
+class EvenementUpdateView(ProprietaireEvenementMixin, TypesBilletMixin, UpdateView):
     model = Evenement
     form_class = EvenementForm
+    template_name = "evenements/evenement_atelier_form.html"
 
     def form_valid(self, form):
+        billets = self.types_billet_saisis(form)
+        self.verifier_early_et_types(form, billets)
+        codes = self.codes_promo_saisis(form)
+        if form.errors:
+            return self.form_invalid(form)
+        with transaction.atomic():
+            response = super().form_valid(form)
+            for t in billets:   # en modification, les lignes saisies AJOUTENT des types (les existants restent)
+                t.evenement = self.object
+                t.full_clean()
+                t.save()
+            self.enregistrer_codes(codes)
         messages.success(self.request, "Événement mis à jour.")
-        return super().form_valid(form)
+        return response
 
     def get_success_url(self):
         return reverse("evenements:gestion", args=[self.object.pk])
@@ -261,25 +448,257 @@ class ChangerStatutView(ProprietaireEvenementMixin, View):
     def get_object(self):
         return get_object_or_404(Evenement, pk=self.kwargs["pk"])
 
+    def refus(self, e):
+        """Règles de passage d'un statut à l'autre (les boutons sont masqués, mais le POST doit aussi être refusé)."""
+        if self.action == "publier":
+            if e.statut != Evenement.Statut.BROUILLON:
+                return "Seul un brouillon peut être publié."
+            if e.date_debut <= timezone.now():
+                return "La date de début est passée : modifiez-la avant de publier."
+        elif e.statut != Evenement.Statut.PUBLIE:
+            return "Seul un événement publié peut être annulé."
+        return None
+
     def post(self, request, pk):
         e = self.get_object()
+        refus = self.refus(e)
+        if refus:
+            if veut_json(request):
+                return JsonResponse({"ok": False, "erreur": refus}, status=409)
+            messages.error(request, refus)
+            return redirect("evenements:gestion", pk=e.pk)
         if self.action == "publier":
             e.publier()
-            messages.success(request, f"« {e} » est publié.")
+            texte = f"« {e} » est publié."
         else:
             e.annuler()
-            messages.warning(request, f"« {e} » est annulé.")
+            texte = f"« {e} » est annulé."
+        if veut_json(request):
+            return JsonResponse({"ok": True, "statut": e.statut})
+        (messages.success if self.action == "publier" else messages.warning)(request, texte)
         return redirect("evenements:gestion", pk=e.pk)
+
+
+class DecisionDemandesView(ProprietaireEvenementMixin, View):
+    """POST (événement « sur invitation ») : accepter ou refuser des demandes en attente.
+    decision = ok | tout (accepter) | non (refuser) ; ids = pk des réservations séparés par des virgules
+    (« tout » sans ids : toutes les demandes). Accepter vérifie les places restantes et les quotas sous verrou ;
+    chaque participant reçoit un e-mail après la validation de la transaction."""
+
+    def get_object(self):
+        return get_object_or_404(Evenement, pk=self.kwargs["pk"])
+
+    @staticmethod
+    def erreur(request, e, texte, status=409):
+        if veut_json(request):
+            return JsonResponse({"ok": False, "erreur": texte}, status=status)
+        messages.error(request, texte)
+        return redirect("evenements:mes_evenements")
+
+    def post(self, request, pk):
+        from functools import partial
+        from participants.notifications import notifier_decision
+
+        decision = request.POST.get("decision")
+        if decision not in ("ok", "tout", "non"):
+            return self.erreur(request, None, "Décision inconnue.", 400)
+        try:
+            ids = [int(x) for x in request.POST.get("ids", "").split(",") if x.strip()]
+        except ValueError:
+            return self.erreur(request, None, "Identifiants invalides.", 400)
+        with transaction.atomic():
+            e = Evenement.objects.select_for_update().get(pk=self.get_object().pk)
+            if e.acces != Evenement.Acces.INVITATION:
+                return self.erreur(request, e, "Cet événement n'est pas sur invitation.")
+            demandes = e.inscriptions.filter(statut=Inscription.Statut.ATTENTE).select_related("type_billet")
+            if ids or decision != "tout":
+                demandes = demandes.filter(pk__in=ids)
+            demandes = list(demandes.order_by("date_inscription", "pk"))
+            if not demandes:
+                return self.erreur(request, e, "Aucune demande en attente correspondante.")
+            if decision == "non":
+                for d in demandes:
+                    d.statut = Inscription.Statut.ANNULEE
+                    d.save(update_fields=["statut"])
+                    d.liberer_code_promo()                  # le code promo redevient utilisable
+                    transaction.on_commit(partial(notifier_decision, d.pk, False))
+            else:
+                besoin = sum(d.quantite for d in demandes)
+                if besoin > e.places_restantes:
+                    return self.erreur(request, e, f"Plus assez de places : {e.places_restantes} restante(s) "
+                                                   f"pour {besoin} demandée(s).")
+                par_type = {}
+                for d in demandes:
+                    if d.type_billet_id:
+                        par_type.setdefault(d.type_billet, 0)
+                        par_type[d.type_billet] += d.quantite
+                for t, q in par_type.items():
+                    if t.restants is not None and q > t.restants:
+                        return self.erreur(request, e, f"Il ne reste que {t.restants} billet(s) « {t.nom} ».")
+                for d in demandes:
+                    d.statut = Inscription.Statut.CONFIRMEE
+                    d.save(update_fields=["statut"])
+                    transaction.on_commit(partial(notifier_decision, d.pk, True))
+        statut = "ANNULEE" if decision == "non" else "CONFIRMEE"
+        if veut_json(request):
+            return JsonResponse({"ok": True, "statut": statut, "ids": [d.pk for d in demandes]})
+        messages.success(request, f"{len(demandes)} demande(s) traitée(s).")
+        return redirect("evenements:mes_evenements")
+
+
+class CodePromoView(ProprietaireEvenementMixin, View):
+    """POST : créer (code, type, valeur, limite) ou, avec ``supprimer=True``, supprimer (code) un code promo."""
+    supprimer = False
+
+    def get_object(self):
+        return get_object_or_404(Evenement, pk=self.kwargs["pk"])
+
+    def post(self, request, pk):
+        e = self.get_object()
+        if self.supprimer:
+            code = e.codes_promo.filter(code=(request.POST.get("code") or "").strip().upper()).first()
+            if code is None:
+                return JsonResponse({"ok": False, "erreur": "Ce code n'existe pas."}, status=404)
+            code.delete()                       # les réservations qui l'ont utilisé gardent leur montant
+            return JsonResponse({"ok": True})
+        form = CodePromoForm(request.POST, evenement=e)
+        if not form.is_valid():
+            return JsonResponse({"ok": False, "erreurs": form.errors}, status=400)
+        c = form.save()
+        return JsonResponse({"ok": True, "code": c.code, "id": c.pk})
+
+
+class EvenementDupliquerView(ProprietaireEvenementMixin, View):
+    """POST : copie en brouillon (mêmes informations et types de billets, sans réservations)."""
+
+    def get_object(self):
+        return get_object_or_404(Evenement, pk=self.kwargs["pk"])
+
+    def post(self, request, pk):
+        e = self.get_object()
+        with transaction.atomic():
+            billets = list(e.types_billet.all())
+            copie = Evenement.objects.create(
+                titre=f"{e.titre} (copie)"[:150], description=e.description, categorie=e.categorie, lieu=e.lieu,
+                organisateur=request.user if not request.user.est_admin else e.organisateur,
+                date_debut=e.date_debut, date_fin=e.date_fin, capacite=e.capacite, prix=e.prix,
+                affiche=e.affiche, statut=Evenement.Statut.BROUILLON)
+            for t in billets:
+                TypeBillet.objects.create(evenement=copie, nom=t.nom, description=t.description, prix=t.prix, quota=t.quota)
+        if veut_json(request):
+            return JsonResponse({"ok": True, "id": copie.pk, "url": reverse("evenements:modifier", args=[copie.pk])})
+        messages.success(request, f"Copie « {copie} » créée en brouillon.")
+        return redirect("evenements:modifier", pk=copie.pk)
+
+
+class ModificationRapideView(ProprietaireEvenementMixin, View):
+    """POST (fetch) : dates, capacité et prix depuis la fiche du programme. Mêmes règles que le formulaire complet
+    (ModificationRapideForm + Evenement.clean). Réponse : {"ok": true} ou 400 {"erreurs": {champ: message}}."""
+
+    def get_object(self):
+        return get_object_or_404(Evenement, pk=self.kwargs["pk"])
+
+    def post(self, request, pk):
+        data = request.POST.copy()
+        for court, champ in (("debut", "date_debut"), ("fin", "date_fin")):   # noms utilisés par la fiche du programme
+            if court in data and champ not in data:
+                data[champ] = data[court]
+        form = ModificationRapideForm(data, instance=self.get_object())
+        if not form.is_valid():
+            erreurs = {("debut" if k == "date_debut" else "fin" if k == "date_fin" else k): " ".join(v)
+                       for k, v in form.errors.items()}
+            return JsonResponse({"ok": False, "erreurs": erreurs}, status=400)
+        form.save()
+        return JsonResponse({"ok": True})
+
+
+class ExportCsvView(OrganisateurRequiredMixin, View):
+    """GET : export CSV (séparateur « ; », UTF-8 avec BOM pour Excel) des événements visibles, ou de ?ids=1,2,3."""
+
+    def get(self, request):
+        conf = Q(inscriptions__statut=Inscription.Statut.CONFIRMEE)
+        qs = (atelier.evenements_visibles(request.user).select_related("lieu", "categorie", "organisateur")
+              .annotate(inscrits_n=Coalesce(Sum("inscriptions__quantite", filter=conf), 0),
+                        recettes_n=Coalesce(Sum("inscriptions__montant", filter=conf), Value(0, output_field=DecimalField())))
+              .order_by("date_debut"))
+        ids = [int(i) for i in request.GET.get("ids", "").split(",") if i.strip().isdigit()]
+        if ids:
+            qs = qs.filter(pk__in=ids)
+        reponse = HttpResponse(content_type="text/csv; charset=utf-8")
+        reponse["Content-Disposition"] = 'attachment; filename="evenements-evenza.csv"'
+        reponse.write("\ufeff")
+        w = csv.writer(reponse, delimiter=";")
+        w.writerow(["Titre", "Catégorie", "Lieu", "Ville", "Début", "Fin", "Organisateur", "Statut",
+                    "Places réservées", "Capacité", "Recettes (DT)"])
+        for e in qs:
+            w.writerow([e.titre, e.categorie, e.lieu.nom, e.lieu.ville,
+                        timezone.localtime(e.date_debut).strftime("%d/%m/%Y %H:%M"),
+                        timezone.localtime(e.date_fin).strftime("%d/%m/%Y %H:%M"),
+                        e.organisateur.get_full_name() or e.organisateur.get_username(), e.get_statut_display(),
+                        e.inscrits_n, e.capacite, e.recettes_n])
+        return reponse
 
 
 class LieuListView(OrganisateurRequiredMixin, ListView):
     model = Lieu
+    template_name = "evenements/lieux_atelier.html"   # l'ancien lieu_list.html est conservé
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        donnees = atelier.donnees_lieux(self.request.user)
+        donnees["peut_gerer"] = bool(self.request.user.est_admin)   # modifier / supprimer un lieu : admin
+        ctx["lieux_json"] = donnees
+        return ctx
 
 
-class LieuCreateView(OrganisateurRequiredMixin, CreateView):
+class LieuJsonMixin:
+    """Création / modification d'un lieu : réponse JSON pour fetch(), redirection habituelle sinon."""
+
+    def form_valid(self, form):
+        self.object = form.save()
+        if veut_json(self.request):
+            return JsonResponse({"ok": True, "id": self.object.pk})
+        messages.success(self.request, f"Lieu « {self.object.nom} » enregistré.")
+        return redirect(self.get_success_url())
+
+    def form_invalid(self, form):
+        if veut_json(self.request):
+            return JsonResponse({"ok": False, "erreurs": {k: " ".join(v) for k, v in form.errors.items()}}, status=400)
+        return super().form_invalid(form)
+
+
+class LieuCreateView(OrganisateurRequiredMixin, LieuJsonMixin, CreateView):
     model = Lieu
     form_class = LieuForm
     success_url = reverse_lazy("evenements:lieux")
+
+
+class LieuUpdateView(AdminRequiredMixin, LieuJsonMixin, UpdateView):
+    """Un lieu est partagé par tous les organisateurs : seul l'administrateur le modifie."""
+    model = Lieu
+    form_class = LieuForm
+    template_name = "evenements/lieu_form.html"
+    success_url = reverse_lazy("evenements:lieux")
+
+
+class LieuDeleteView(AdminRequiredMixin, View):
+    """POST : suppression d'un lieu, refusée s'il est utilisé par au moins un événement (ForeignKey en PROTECT)."""
+
+    def post(self, request, pk):
+        lieu = get_object_or_404(Lieu, pk=pk)
+        n = lieu.evenements.count()
+        if n:
+            texte = f"« {lieu.nom} » est utilisé par {n} événement(s) : impossible de le supprimer."
+            if veut_json(request):
+                return JsonResponse({"ok": False, "erreur": texte}, status=409)
+            messages.error(request, texte)
+            return redirect("evenements:lieux")
+        nom = lieu.nom
+        lieu.delete()
+        if veut_json(request):
+            return JsonResponse({"ok": True})
+        messages.success(request, f"Lieu « {nom} » supprimé.")
+        return redirect("evenements:lieux")
 
 
 # ---- Demandes d'organisation : espace client ----
