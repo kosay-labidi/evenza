@@ -1,4 +1,5 @@
 import csv
+import os
 import re
 from decimal import Decimal
 
@@ -6,23 +7,27 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.messages.views import SuccessMessageMixin
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Q, Sum
 from django.db.models.functions import Coalesce, TruncDate
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, DeleteView, DetailView, FormView, ListView, TemplateView, UpdateView
 
-from core.mixins import BilletterieMixin, ModuleRequiredMixin, ProprietaireEvenementMixin, SuppressionMixin
-from core.permissions import evenements_geres
+from core import permissions
+from core.mixins import (BilletterieMixin, ModuleRequiredMixin, PermissionRequiseMixin, ProprietaireEvenementMixin,
+                         SuppressionMixin)
+from core.permissions import est_administrateur, evenements_geres, peut_gerer_evenement
 from evenements.models import Evenement
 
-from .calendrier import ics_inscription
-from .forms import AvisForm, CheckinForm, ModificationReservationForm, ReservationForm, TransfertForm, TypeBilletForm
-from .models import Avis, Inscription, TypeBillet
+from .forms import (AvisForm, BadgeForm, CheckinForm, DocumentForm, DocumentVerificationForm, InvitationForm,
+                    ModificationReservationForm, ParticipationAjoutForm, ParticipationModificationForm, ReclamationForm,
+                    ReclamationTraitementForm, ReservationForm, TransfertForm, TypeBilletForm)
+from .models import (Avis, CategorieParticipant, Document, Favori, Inscription, Invitation, Reclamation, TypeBillet)
 
 
 def _entier(valeur):
@@ -55,7 +60,8 @@ class ParticipantsAccueilView(ModuleRequiredMixin, ListView):
         qs = evenements_geres(self.request.user).annotate(
             nb_confirmes=Sum("inscriptions__quantite", filter=Q(inscriptions__statut=Inscription.Statut.CONFIRMEE)),
             nb_attente=Count("inscriptions", filter=Q(inscriptions__statut=Inscription.Statut.ATTENTE)),
-            nb_presents=Count("inscriptions", filter=Q(inscriptions__present=True)),
+            nb_presents=Count("inscriptions", filter=Q(inscriptions__present=True, inscriptions__statut=Inscription.Statut.CONFIRMEE,
+                                                       date_debut__lte=timezone.now())),
         ).order_by("-date_debut")
         q = self.request.GET.get("q", "").strip()
         if q:
@@ -69,7 +75,7 @@ class ParticipantsAccueilView(ModuleRequiredMixin, ListView):
         ctx["totaux"] = {
             "confirmes": mes.filter(statut=Inscription.Statut.CONFIRMEE).aggregate(n=Sum("quantite"))["n"] or 0,
             "attente": mes.filter(statut=Inscription.Statut.ATTENTE).count(),
-            "presents": mes.filter(present=True).count(),
+            "presents": mes.assistees().count(),
         }
         return ctx
 
@@ -82,9 +88,15 @@ class InscrireView(BilletterieMixin, View):
         if e.types_billet.exists():
             # L'événement propose des types de billets (Standard, VIP…) : il faut passer par le parcours complet.
             return redirect("participants:reserver", evenement_pk=e.pk)
+        if e.inscriptions.filter(participant=request.user).exclude(statut=Inscription.Statut.ANNULEE).exists():
+            messages.info(request, "Vous êtes déjà inscrit à cet événement.")
+            return redirect(e)
         try:
             insc = Inscription.inscrire(e, request.user)
-        except (ValidationError, IntegrityError):
+        except ValidationError as err:                      # ex. chevauchement avec un autre événement
+            messages.error(request, " ".join(err.messages))
+            return redirect(e)
+        except IntegrityError:
             messages.info(request, "Vous êtes déjà inscrit à cet événement.")
             return redirect(e)
         if insc.statut == Inscription.Statut.ATTENTE:
@@ -168,26 +180,12 @@ class TransfertInscriptionView(BilletterieMixin, FormView):
         return redirect("participants:mes_inscriptions")
 
 
-class BilletIcsView(BilletterieMixin, View):
-    """Fichier .ics (« Ajouter au calendrier ») d'une réservation non annulée du participant connecté (404 sinon,
-    y compris pour l'organisateur et l'admin)."""
-
-    def get(self, request, code_billet):
-        insc = get_object_or_404(Inscription.objects.select_related("evenement", "evenement__lieu", "type_billet")
-                                 .exclude(statut=Inscription.Statut.ANNULEE),
-                                 code_billet=code_billet, participant=request.user)
-        contenu = ics_inscription(insc, request.build_absolute_uri(insc.get_absolute_url()))
-        reponse = HttpResponse(contenu, content_type="text/calendar; charset=utf-8")
-        reponse["Content-Disposition"] = f'attachment; filename="evenza-{insc.code_court}.ics"'
-        return reponse
-
-
 class MesInscriptionsView(BilletterieMixin, ListView):
     template_name = "participants/mes_inscriptions.html"
 
     def get_queryset(self):
         return (Inscription.objects.filter(participant=self.request.user)
-                .select_related("evenement", "evenement__lieu", "avis"))
+                .select_related("evenement", "evenement__lieu", "avis").prefetch_related("documents"))
 
 
 class BilletView(BilletterieMixin, DetailView):
@@ -223,6 +221,9 @@ class InscriptionFiltresMixin:
         statut = self.request.GET.get("statut")
         if statut in Inscription.Statut.values:
             qs = qs.filter(statut=statut)
+        categorie = self.request.GET.get("categorie")
+        if categorie in CategorieParticipant.values:
+            qs = qs.filter(categorie=categorie)
         q = self.request.GET.get("q", "").strip()
         if q:
             cond = (Q(participant__username__icontains=q) | Q(participant__first_name__icontains=q)
@@ -237,7 +238,8 @@ class InscriptionFiltresMixin:
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx.update(q=self.request.GET.get("q", ""), statut=self.request.GET.get("statut", ""),
-                   statuts=Inscription.Statut.choices, filtres=_filtres(self.request))
+                   statuts=Inscription.Statut.choices, filtres=_filtres(self.request),
+                   categories=CategorieParticipant.choices, categorie=self.request.GET.get("categorie", ""))
         return ctx
 
 
@@ -299,7 +301,7 @@ class InscriptionExportCsvView(InscriptionListView):
                 i.type_billet.nom if i.type_billet else "Entrée", i.quantite,
                 f"{i.montant:.2f}".replace(".", ","), i.get_statut_display(),
                 timezone.localtime(i.date_inscription).strftime("%d/%m/%Y %H:%M"),
-                "Oui" if i.present else "Non", i.code_court)])
+                "Oui" if i.assiste else "Non", i.code_court)])
         return reponse
 
 
@@ -320,7 +322,7 @@ class TableauBordView(ProprietaireEvenementMixin, TemplateView):
         conf = qs.filter(statut=S.CONFIRMEE)
         par_statut = dict(qs.values_list("statut").annotate(n=Count("pk")))
         c = conf.aggregate(places=Coalesce(Sum("quantite"), 0), ca=Coalesce(Sum("montant"), Decimal("0")),
-                           n=Count("pk"), presents=Count("pk", filter=Q(present=True)))
+                           n=Count("pk"), presents=Count("pk", filter=Q(present=True) & Q(evenement__date_debut__lte=timezone.now())))
         note = Avis.objects.filter(inscription__evenement=e).aggregate(m=Avg("note"), n=Count("pk"))
         indicateurs = {
             "confirmes": par_statut.get(S.CONFIRMEE, 0), "places_confirmees": c["places"],
@@ -364,7 +366,8 @@ class CheckinView(ProprietaireEvenementMixin, FormView):
 
     def get_context_data(self, **kwargs):
         e = self.get_evenement()
-        return super().get_context_data(evenement=e, presents=e.inscriptions.filter(present=True).count(), **kwargs)
+        return super().get_context_data(evenement=e, presents=e.inscriptions.assistees().count(),
+                                        commence=e.date_debut <= timezone.now(), url_liste=self.url_liste(e), **kwargs)
 
     def veut_json(self):
         """Le scan par caméra (fetch) demande une réponse JSON ; le formulaire classique garde la redirection."""
@@ -372,7 +375,11 @@ class CheckinView(ProprietaireEvenementMixin, FormView):
 
     def controler(self, e, code):
         """Valide un billet. Retourne (résultat, niveau, message) ; résultat ∈ valide, deja_present, inconnu,
-        non_confirme, ambigu."""
+        non_confirme, ambigu, non_commence."""
+        if e.date_debut > timezone.now():       # aucun pointage avant le début (QR comme saisie manuelle)
+            debut = timezone.localtime(e.date_debut)
+            return ("non_commence", "error", f"L'événement n'a pas encore commencé (début le {debut:%d/%m/%Y à %H:%M}) : "
+                                             "le check-in n'est pas possible.")
         trouves = list(e.inscriptions.filter(statut=Inscription.Statut.CONFIRMEE, code_billet__startswith=code)
                        .select_related("participant")[:2])
         if len(trouves) > 1:
@@ -385,7 +392,7 @@ class CheckinView(ProprietaireEvenementMixin, FormView):
             return "inconnu", "error", "Billet introuvable pour cet événement."
         insc = trouves[0]
         # Mise à jour conditionnelle : un même billet ne peut pas être validé deux fois, même en simultané.
-        if Inscription.objects.filter(pk=insc.pk, present=False).update(present=True):
+        if Inscription.objects.filter(pk=insc.pk, present=False).update(present=True, absent=False):
             return "valide", "success", f"Bienvenue {insc.participant} ! Entrée enregistrée."
         return "deja_present", "warning", f"{insc.participant} est déjà entré."
 
@@ -394,7 +401,7 @@ class CheckinView(ProprietaireEvenementMixin, FormView):
         resultat, niveau, message = self.controler(e, form.cleaned_data["code"])   # code déjà normalisé
         if self.veut_json():
             return JsonResponse({"resultat": resultat, "niveau": niveau, "message": message,
-                                 "presents": e.inscriptions.filter(present=True).count()})
+                                 "presents": e.inscriptions.assistees().count()})
         getattr(messages, niveau)(self.request, message)
         return redirect("participants:checkin", evenement_pk=e.pk)
 
@@ -414,8 +421,10 @@ class AvisCreateView(BilletterieMixin, CreateView):
                                  participant=self.request.user, statut=Inscription.Statut.CONFIRMEE)
         if hasattr(insc, "avis"):
             raise Http404("Avis déjà donné.")
-        # On ne note qu'un événement auquel on a assisté (check-in) ou qui est terminé.
-        if not (insc.present or insc.evenement.date_fin < timezone.now()):
+        # On ne note qu'un événement terminé auquel on a réellement assisté (présence enregistrée).
+        if not insc.assiste:
+            raise Http404("Seuls les participants dont la présence a été enregistrée peuvent donner un avis.")
+        if insc.evenement.date_fin >= timezone.now():
             raise Http404("Vous pourrez donner votre avis après l'événement.")
         return insc
 
@@ -459,6 +468,11 @@ class ReservationView(BilletterieMixin, View):
         if not form.is_valid():
             return render(request, self.template_choix, {"evenement": e, "form": form, "etape": 1})
         d = form.cleaned_data
+        try:                                                 # pris au même moment par un autre événement ?
+            Inscription.verifier_horaire(request.user, e)
+        except ValidationError as err:
+            form.add_error(None, err)
+            return render(request, self.template_choix, {"evenement": e, "form": form, "etape": 1})
         if request.POST.get("etape") != "confirmer":       # étape 2 : récapitulatif
             return render(request, self.template_recap, {"evenement": e, "form": form, "etape": 2, **d,
                                                          "complet": e.places_restantes < d["quantite"]})
@@ -538,6 +552,17 @@ class TypeBilletUpdateView(ProprietaireEvenementMixin, SuccessMessageMixin, Upda
     def get_evenement(self):
         return self.get_object().evenement
 
+    def form_valid(self, form):
+        """Si le quota augmente (ou devient illimité), la liste d'attente est servie, sous le verrou de l'événement."""
+        with transaction.atomic():
+            evenement = Evenement.objects.select_for_update().get(pk=self.object.evenement_id)
+            ancien = TypeBillet.objects.get(pk=self.object.pk).quota
+            reponse = super().form_valid(form)
+            nouveau = self.object.quota
+            if ancien is not None and (nouveau is None or nouveau > ancien):
+                Inscription._promouvoir_liste_attente(evenement)
+        return reponse
+
     def get_context_data(self, **kwargs):
         return super().get_context_data(evenement=self.object.evenement, **kwargs)
 
@@ -564,7 +589,10 @@ class InscriptionActionView(ModuleRequiredMixin, View):
         insc = get_object_or_404(Inscription.objects.filter(evenement__in=evenements_geres(request.user))
                                  .select_related("participant", "evenement"), pk=pk)
         self.agir(request, insc)
-        return redirect("participants:inscription_detail", pk=insc.pk)
+        return redirect(self.apres(request, insc))
+
+    def apres(self, request, insc):
+        return reverse("participants:inscription_detail", args=[insc.pk])
 
     def agir(self, request, insc):
         raise NotImplementedError
@@ -735,3 +763,51 @@ class ModifierInscriptionView(BilletterieMixin, FormView):
             messages.success(self.request, f"Réservation modifiée : {insc.quantite} place(s), "
                                            f"total {insc.montant:.2f} DT.")
         return redirect(insc)
+
+
+# ---- Espace de l'agent d'accueil (Tâche 16) ----
+class AccueilAgentView(PermissionRequiseMixin, ListView):
+    """« Contrôle d'entrée » (lien déclaré dans participants/navigation.py) : événements dont l'agent peut
+    contrôler l'entrée aujourd'hui (affecté, de la veille au lendemain). L'admin y voit tous les événements de
+    la fenêtre (supervision). Aucun montant."""
+    permission = permissions.acces_espace_accueil
+    template_name = "participants/accueil_agent.html"
+    context_object_name = "evenements"
+
+    def get_queryset(self):
+        return permissions.evenements_accueil(self.request.user).annotate(
+            nb_confirmes=Sum("inscriptions__quantite", filter=Q(inscriptions__statut=Inscription.Statut.CONFIRMEE)),
+            nb_presents=Count("inscriptions", filter=Q(inscriptions__present=True, date_debut__lte=timezone.now(),
+                                                       inscriptions__statut=Inscription.Statut.CONFIRMEE)))
+
+
+class AccueilListeView(ControleEntreeMixin, ListView):
+    """Liste des participants pour l'accueil : nom, billet, places et présence. Ni montant, ni e-mail, ni
+    téléphone (l'agent n'a pas besoin des données personnelles)."""
+    template_name = "participants/accueil_liste.html"
+    context_object_name = "inscriptions"
+    paginate_by = 50
+
+    def get_evenement(self):
+        if not hasattr(self, "_evenement"):
+            self._evenement = get_object_or_404(Evenement.objects.select_related("lieu"), pk=self.kwargs["evenement_pk"])
+        return self._evenement
+
+    def get_queryset(self):
+        qs = (self.get_evenement().inscriptions.filter(statut=Inscription.Statut.CONFIRMEE)
+              .select_related("participant", "type_billet").order_by("participant__last_name", "participant__first_name"))
+        q = self.request.GET.get("q", "").strip()
+        if q:
+            qs = qs.filter(Q(participant__first_name__icontains=q) | Q(participant__last_name__icontains=q)
+                           | Q(participant__username__icontains=q))
+        presence = self.request.GET.get("presence", "")
+        if presence in ("present", "absent"):
+            qs = qs.filter(present=presence == "present")
+        return qs
+
+    def get_context_data(self, **kwargs):
+        e = self.get_evenement()
+        return super().get_context_data(evenement=e, q=self.request.GET.get("q", "").strip(),
+                                        presence=self.request.GET.get("presence", ""),
+                                        presents=e.inscriptions.assistees().count(),
+                                        filtres=_filtres(self.request), **kwargs)

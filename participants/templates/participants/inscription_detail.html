@@ -1,9 +1,12 @@
 {% extends "detail_base.html" %}{% block title %}Inscription{% endblock %}
 {% block eyebrow %}{{ object.evenement }}{% endblock %}
 {% block heading %}{{ object.participant }}{% endblock %}
-{% block intro_wrap %}<p><span class="badge {{ object.statut|lower }}">{{ object.get_statut_display }}</span>{% if object.present %} <span class="badge confirmee">Entrée validée</span>{% endif %}</p>{% endblock %}
+{% block intro_wrap %}<p><span class="badge {{ object.statut|lower }}">{{ object.get_statut_display }}</span>{% if object.assiste %} <span class="badge confirmee">Entrée validée</span>{% endif %}</p>{% endblock %}
 {% block page_actions %}
   {% if object.present %}<form method="post" action="{% url 'participants:inscription_checkin_annuler' object.pk %}" class="inline" onsubmit="return confirm('Annuler l’entrée de ce participant ?')">{% csrf_token %}<button class="btn ghost" type="submit">Annuler le check-in</button></form>{% endif %}
+  {% if object.statut != "ANNULEE" %}<a class="btn ghost" href="{% url 'participants:participation_modifier' object.pk %}">Modifier la participation</a>{% endif %}
+  {% if object.statut == "CONFIRMEE" %}<a class="btn ghost" href="{% url 'participants:badge' object.pk %}">Badge</a>{% endif %}
+  <a class="btn ghost" href="{% url 'participants:documents' object.pk %}">Documents</a>
   {% if object.statut != "ANNULEE" %}<form method="post" action="{% url 'participants:inscription_annuler' object.pk %}" class="inline" onsubmit="return confirm('Annuler cette inscription ? Les places seront libérées.')">{% csrf_token %}<button class="btn danger" type="submit">Annuler l'inscription</button></form>{% endif %}
   <a class="btn ghost" href="{{ object.get_absolute_url }}">Voir le billet</a>
   <a class="btn ghost" href="{% url 'participants:liste' object.evenement_id %}">← Participants de l'événement</a>
@@ -14,11 +17,14 @@
   <li><span class="muted">Participant</span><b>{{ object.participant }}{% if object.participant.email %} · {{ object.participant.email }}{% endif %}</b></li>
   <li><span class="muted">Événement</span><b><a href="{{ object.evenement.get_absolute_url }}">{{ object.evenement.titre }}</a> · {{ object.evenement.date_debut|date:"d/m/Y H:i" }}</b></li>
   <li><span class="muted">Lieu</span><b>{{ object.evenement.lieu.nom }}</b></li>
+  <li><span class="muted">Catégorie</span><b>{{ object.get_categorie_display }}</b></li>
   <li><span class="muted">Billet</span><b>{% if object.type_billet %}{{ object.type_billet.nom }}{% else %}Entrée{% endif %} × {{ object.quantite }}</b></li>
   <li><span class="muted">Montant</span><b>{% if object.montant %}{{ object.montant|floatformat:2 }} DT{% else %}Gratuit{% endif %}</b></li>
   <li><span class="muted">Inscrit le</span><b>{{ object.date_inscription|date:"d/m/Y H:i" }}</b></li>
   <li><span class="muted">Code du billet</span><b><code>{{ object.code_court }}</code></b></li>
-  <li><span class="muted">Entrée</span><b>{% if object.present %}Validée{% else %}Pas encore validée{% endif %}</b></li>
+  <li><span class="muted">Entrée</span><b>{% with e=object.etat_presence %}{% if e == "assiste" %}Validée{% elif e == "absent" %}Absent{% elif e == "a_venir" %}Événement à venir{% else %}Pas encore validée{% endif %}{% endwith %}</b></li>
+  {% if object.statut != "ANNULEE" %}<li><span class="muted">Pièce d'identité <small>(obligatoire)</small></span><b>{% with p=object.piece_identite %}{% if p %}<span class="badge {% if p.statut == 'VALIDE' %}confirmee{% else %}attente{% endif %}">{{ p.get_statut_display }}</span> · <a href="{% url 'participants:documents' object.pk %}">Consulter</a>{% else %}<span class="badge annulee">Manquante</span> · <a href="{% url 'participants:documents' object.pk %}">Voir les documents</a>{% endif %}{% endwith %}</b></li>{% endif %}
+  {% if object.date_annulation %}<li><span class="muted">Annulée le</span><b>{{ object.date_annulation|date:"d/m/Y H:i" }}</b></li>{% endif %}
 </ul>
 {% endblock %}
 {% block related %}

@@ -18,6 +18,8 @@ if sys.argv[1:2] != ["test"]:
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-evenza-cle-a-changer-en-production")
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 ALLOWED_HOSTS = ["*"] if DEBUG else os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
+# Adresses https autorisées pour les formulaires (ex. tunnel cloudflared), séparées par des virgules dans .env
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 
 INSTALLED_APPS = [
     "django.contrib.admin",

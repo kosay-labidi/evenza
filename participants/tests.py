@@ -88,6 +88,8 @@ class CorrectionsSecuriteTests(TestCase):
 
     def test_checkin_avec_code_court_puis_code_complet(self):
         i = Inscription.inscrire(self.e, self.a)
+        Evenement.objects.filter(pk=self.e.pk).update(date_debut=timezone.now() - timedelta(hours=1),
+                                                      date_fin=timezone.now() + timedelta(hours=1))
         r = self.checkin(i.code_court)
         self.assertContains(r, "Entrée enregistrée")
         i.refresh_from_db()
@@ -158,6 +160,7 @@ class CorrectionsSecuriteTests(TestCase):
         i = Inscription.inscrire(self.e, self.a)
         Evenement.objects.filter(pk=self.e.pk).update(date_debut=timezone.now() - timedelta(days=2),
                                                       date_fin=timezone.now() - timedelta(days=1))
+        Inscription.objects.filter(pk=i.pk).update(present=True)       # l'avis exige une présence enregistrée
         self.client.login(username="a", password="Test12345!")
         r = self.client.post(f"/participants/inscription/{i.pk}/avis/", {"note": 5, "commentaire": "Top"})
         self.assertEqual(r.status_code, 302)
@@ -194,14 +197,21 @@ class GestionBase(TestCase):
         d = timezone.now() + timedelta(days=3)
         self.e = Evenement.objects.create(titre="Festival", categorie=cat, lieu=lieu, organisateur=self.org, date_debut=d,
                                           date_fin=d + timedelta(hours=2), capacite=10, prix=20, statut="PUBLIE")
+        # « Autre soirée » a lieu un autre jour : un même participant peut réserver les deux (pas de chevauchement).
         self.e2 = Evenement.objects.create(titre="Autre soirée", categorie=cat, lieu=lieu, organisateur=self.org2,
-                                           date_debut=d, date_fin=d + timedelta(hours=2), capacite=10, prix=5, statut="PUBLIE")
+                                           date_debut=d + timedelta(days=1), date_fin=d + timedelta(days=1, hours=2),
+                                           capacite=10, prix=5, statut="PUBLIE")
         self.vip = TypeBillet.objects.create(evenement=self.e, nom="VIP", prix=50, quota=5)
         self.std = TypeBillet.objects.create(evenement=self.e, nom="Standard", prix=10)
         self.autre_type = TypeBillet.objects.create(evenement=self.e2, nom="Secret", prix=1)
 
     def login(self, nom):
         self.assertTrue(self.client.login(username=nom, password=MDP))
+
+    def demarre(self, evenement=None):
+        """Rend l'événement en cours (commencé il y a 1 h, fini dans 1 h) : le pointage est alors possible."""
+        Evenement.objects.filter(pk=(evenement or self.e).pk).update(
+            date_debut=timezone.now() - timedelta(hours=1), date_fin=timezone.now() + timedelta(hours=1))
 
     def termine(self, evenement=None):
         """Rend l'événement terminé (pour les avis)."""
@@ -641,6 +651,7 @@ class AvisCrudTests(GestionBase):
 
     def test_nouvel_avis_possible_apres_suppression(self):
         self.termine()
+        Inscription.objects.filter(pk=self.ia.pk).update(present=True)
         self.login("a")
         self.client.post(self.url_sup())
         r = self.client.post(reverse("participants:avis", args=[self.ia.pk]), {"note": 3, "commentaire": "Revu"})
@@ -671,12 +682,14 @@ class AvisCrudTests(GestionBase):
         lien = reverse("participants:avis", args=[self.ia.pk])
         self.assertNotContains(self.client.get(url), lien)               # evenement a venir, pas de check-in
         self.termine()
-        self.assertContains(self.client.get(url), lien)                  # evenement termine, sans check-in : lien visible
+        self.assertNotContains(self.client.get(url), lien)               # termine mais présence non enregistrée : pas d'avis
+        Inscription.objects.filter(pk=self.ia.pk).update(present=True)
+        self.assertContains(self.client.get(url), lien)                  # termine ET présent : lien visible
+        self.demarre()
+        self.assertNotContains(self.client.get(url), lien)               # en cours : pas encore terminé
         Evenement.objects.filter(pk=self.e.pk).update(date_debut=timezone.now() + timedelta(days=3),
                                                       date_fin=timezone.now() + timedelta(days=4))
-        self.assertNotContains(self.client.get(url), lien)
-        Inscription.objects.filter(pk=self.ia.pk).update(present=True)
-        self.assertContains(self.client.get(url), lien)                  # check-in effectue : lien visible
+        self.assertNotContains(self.client.get(url), lien)               # à venir : drapeau « présent » incohérent ignoré
 
     def test_liens_modifier_supprimer_dans_mes_billets(self):
         self.login("a")
@@ -688,7 +701,10 @@ class AvisCrudTests(GestionBase):
     def test_propriete_peut_donner_avis(self):
         Avis.objects.filter(pk=self.avis_a.pk).delete()
         i = Inscription.objects.get(pk=self.ia.pk)
-        self.assertFalse(i.peut_donner_avis)
+        self.assertFalse(i.peut_donner_avis)                 # événement à venir
+        self.termine()
+        i = Inscription.objects.get(pk=self.ia.pk)
+        self.assertFalse(i.peut_donner_avis)                 # terminé mais absence de pointage : pas d'avis
         i.present = True
         self.assertTrue(i.peut_donner_avis)
         i.statut = "ANNULEE"
@@ -921,7 +937,8 @@ class ModificationReservationTests(GestionBase):
 
     def test_modification_evenement_sans_types(self):
         e3 = Evenement.objects.create(titre="Libre", categorie=self.e.categorie, lieu=self.e.lieu, organisateur=self.org,
-                                      date_debut=self.e.date_debut, date_fin=self.e.date_fin, capacite=10, prix=20, statut="PUBLIE")
+                                      date_debut=self.e.date_debut + timedelta(days=5),
+                                      date_fin=self.e.date_fin + timedelta(days=5), capacite=10, prix=20, statut="PUBLIE")
         i = Inscription.inscrire(e3, self.a)
         self.login("a")
         r = self.client.post(self.url(i), {"quantite": 3})
@@ -1307,7 +1324,7 @@ class PositionListeAttenteTests(GestionBase):
 
 
 # =====================================================================================
-# Améliorations : transfert, .ics, e-mail de promotion, check-in caméra, tableau de bord,
+# Améliorations : transfert, e-mail de promotion, check-in caméra, tableau de bord,
 # export CSV, badge « Plus que X places »
 # =====================================================================================
 import csv as _csv  # noqa: E402
@@ -1317,7 +1334,6 @@ from decimal import Decimal  # noqa: E402
 from django.core import mail  # noqa: E402
 from django.test import Client  # noqa: E402
 
-from .calendrier import echapper, ics_inscription  # noqa: E402
 from .templatetags.participants_badges import badge_places  # noqa: E402
 
 
@@ -1353,12 +1369,13 @@ class TransfertModeleTests(GestionBase):
         with self.assertRaisesMessage(ValidationError, "déjà une réservation"):
             self.ia.transferer(self.b)
 
-    def test_ligne_annulee_du_destinataire_remplacee(self):
+    def test_ligne_annulee_du_destinataire_conservee(self):
+        # Historique préservé : l'ancienne réservation annulée du destinataire n'est plus supprimée.
         ib = Inscription.inscrire(self.e, self.b)
         ib.annuler()
         self.ia.transferer(self.b)
-        self.assertFalse(Inscription.objects.filter(pk=ib.pk).exists())
-        self.assertEqual(Inscription.objects.get(evenement=self.e, participant=self.b).pk, self.ia.pk)
+        self.assertEqual(Inscription.objects.get(pk=ib.pk).statut, "ANNULEE")
+        self.assertEqual(Inscription.objects.exclude(statut="ANNULEE").get(evenement=self.e, participant=self.b).pk, self.ia.pk)
 
     def test_refus_reservation_annulee_ou_en_attente(self):
         self.ia.annuler()
@@ -1440,55 +1457,6 @@ class TransfertVueTests(GestionBase):
         self.assertContains(self.client.get(reverse("participants:mes_inscriptions")), self.url)
 
 
-class CalendrierIcsTests(GestionBase):
-    def setUp(self):
-        super().setUp()
-        self.ia = Inscription.inscrire(self.e, self.a, self.vip, 1)
-        self.url = reverse("participants:billet_ics", args=[self.ia.code_billet])
-
-    def test_contenu_et_en_tetes(self):
-        from datetime import timezone as dt_tz
-        self.login("a")
-        r = self.client.get(self.url)
-        self.assertEqual(r.status_code, 200)
-        self.assertTrue(r["Content-Type"].startswith("text/calendar"))
-        self.assertIn("attachment;", r["Content-Disposition"])
-        self.assertIn(".ics", r["Content-Disposition"])
-        texte = r.content.decode("utf-8")
-        self.assertTrue(texte.startswith("BEGIN:VCALENDAR\r\n"))
-        self.assertTrue(texte.endswith("END:VCALENDAR\r\n"))
-        self.assertNotIn("\n", texte.replace("\r\n", ""))                       # uniquement des CRLF
-        debut = self.e.date_debut.astimezone(dt_tz.utc).strftime("%Y%m%dT%H%M%SZ")
-        for attendu in ("VERSION:2.0", "BEGIN:VEVENT", f"UID:{self.ia.code_billet}@evenza", f"DTSTART:{debut}",
-                        "DTEND:", "DTSTAMP:", "SUMMARY:Festival", "LOCATION:L\\, a\\, Tunis", "END:VEVENT"):
-            self.assertIn(attendu, texte)
-
-    def test_caracteres_speciaux_et_lignes_repliees(self):
-        self.assertEqual(echapper("Gala; jazz, rock \\ nuit\nfin"), "Gala\\; jazz\\, rock \\\\ nuit\\nfin")
-        Evenement.objects.filter(pk=self.e.pk).update(titre="Soirée « été » ; jazz, " + "très long titre " * 8)
-        self.ia = Inscription.objects.select_related("evenement", "evenement__lieu").get(pk=self.ia.pk)
-        texte = ics_inscription(self.ia)
-        for ligne in texte.split("\r\n"):
-            self.assertLessEqual(len(ligne.encode("utf-8")), 75)
-        deplie = texte.replace("\r\n ", "")                                     # dépliage RFC 5545
-        self.assertIn("SUMMARY:Soirée « été » \\; jazz\\, " + "très long titre " * 3, deplie)
-
-    def test_refus_autre_annulee_anonyme_organisateur(self):
-        self.assertEqual(self.client.get(self.url).status_code, 302)
-        for nom in ("b", "org", "adm"):
-            self.login(nom)
-            self.assertEqual(self.client.get(self.url).status_code, 404)
-            self.client.logout()
-        self.ia.annuler()
-        self.login("a")
-        self.assertEqual(self.client.get(self.url).status_code, 404)
-
-    def test_boutons_billet_et_mes_inscriptions(self):
-        self.login("a")
-        self.assertContains(self.client.get(self.ia.get_absolute_url()), self.url)
-        self.assertContains(self.client.get(reverse("participants:mes_inscriptions")), self.url)
-
-
 class NotificationPromotionTests(GestionBase):
     def setUp(self):
         super().setUp()
@@ -1565,6 +1533,7 @@ class CheckinCameraTests(GestionBase):
         super().setUp()
         self.url = reverse("participants:checkin", args=[self.e.pk])
         self.ia = Inscription.inscrire(self.e, self.a)
+        self.demarre()                                   # le check-in n'est possible qu'à partir du début de l'événement
 
     def scanner(self, code):
         r = self.client.post(self.url, {"code": code}, HTTP_ACCEPT="application/json")
@@ -1816,3 +1785,47 @@ class BilletterieRolesTests(TestCase):
             else:
                 self.assertNotContains(rep, self.url_reserver)
                 self.assertNotContains(rep, "Réserver mes billets")
+
+
+class AnimationConfirmationBilletTests(GestionBase):
+    """Animation de confirmation du billet : le gabarit n'expose que des accroches, la logique métier est inchangée."""
+
+    def test_billet_confirme_expose_les_accroches(self):
+        i = Inscription.inscrire(self.e, self.a, self.std, 1)
+        self.login("a")
+        r = self.client.get(i.get_absolute_url())
+        self.assertContains(r, f'data-evenement="{self.e.pk}"')
+        self.assertContains(r, 'data-statut="CONFIRMEE"')
+        self.assertContains(r, 'id="bc-cfm"')                              # ligne « Réservation confirmée »
+        self.assertContains(r, "window.__bcArm")                           # script d'animation en ligne (indépendant du dossier static)
+        self.assertContains(r, "bc-slot")
+        self.assertContains(r, "vendor/gsap.min.js")                       # GSAP déjà présent dans le projet
+        self.assertContains(r, str(i.code_billet))                         # le vrai code du QR est toujours rendu
+        self.assertContains(r, 'id="qr"')
+        self.assertContains(r, "bc-tk")                                     # billet horizontal ivoire (version n°18)
+        self.assertNotContains(r, 'class="badge confirmee"')              # plus de badge « Confirmée » redondant dans le billet
+
+    def test_billet_en_attente_sans_confirmation(self):
+        for n in range(self.e.capacite):                                   # remplit l'événement
+            Inscription.objects.create(evenement=self.e, participant=Utilisateur.objects.create_user(f"u{n}", password=MDP),
+                                       quantite=1, statut="CONFIRMEE")
+        i = Inscription.inscrire(self.e, self.a, self.std, 1)
+        self.assertEqual(i.statut, "ATTENTE")
+        self.login("a")
+        r = self.client.get(i.get_absolute_url())
+        self.assertContains(r, 'data-statut="ATTENTE"')
+        self.assertNotContains(r, 'id="bc-cfm"')
+
+    def test_recapitulatif_pose_le_temoin_et_protege_le_double_clic(self):
+        self.login("a")
+        r = self.client.post(reverse("participants:reserver", args=[self.e.pk]), {"type_billet": self.std.pk, "quantite": 1})
+        self.assertTemplateUsed(r, "participants/reservation_recap.html")
+        self.assertContains(r, 'id="resa-confirm-form"')
+        self.assertContains(r, "ez-resa-confirm")
+
+    def test_actualiser_le_billet_ne_cree_pas_de_reservation(self):
+        i = Inscription.inscrire(self.e, self.a, self.std, 1)
+        self.login("a")
+        for _ in range(3):
+            self.assertEqual(self.client.get(i.get_absolute_url()).status_code, 200)
+        self.assertEqual(Inscription.objects.filter(participant=self.a).count(), 1)
