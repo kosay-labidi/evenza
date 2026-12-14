@@ -1,0 +1,100 @@
+/* =====================================================================
+   Évenza · Page « Nouvel utilisateur » (Tâche 21). Jetons de style.css uniquement (DESIGN.md) : encre, crème,
+   sable, or, bronze, erreur ; Bodoni Moda + Manrope ; aucune couleur en dur, aucun vert.
+   La mini carte reprend les classes de la carte de membre (carte_membre.css), à plat et sans animation.
+   ===================================================================== */
+.nu-tete .container{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 40px}
+.nu-tete .eyebrow a{color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.nu-tete .eyebrow a:hover{color:var(--ink)}
+.nu-tete h1 em{font-style:italic;text-transform:none;color:color-mix(in srgb,var(--bronze) 68%,var(--ink))}
+.nu-tete-note{max-width:340px;margin:0 0 6px;font-size:14.5px;line-height:1.5;color:var(--color-text-muted)}
+
+.nu{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,440px);gap:32px;align-items:start}
+.nu-form{display:flex;flex-direction:column;gap:20px;min-width:0}
+
+/* cartes numérotées */
+.nu-carte{margin:0;padding:24px 26px 26px;border:1px solid var(--sand);border-radius:var(--radius-lg);background:var(--cream);
+  box-shadow:var(--shadow-sm);min-width:0}
+/* légende flottante : placée DANS la carte, et non à cheval sur la bordure (rendu natif d'un <legend>) */
+.nu-carte-tete{float:left;width:100%;display:flex;align-items:center;gap:12px;padding:0;margin:0 0 18px;font:600 12px/1 var(--font-body);
+  letter-spacing:.16em;text-transform:uppercase;color:var(--ink)}
+.nu-carte-tete+*{clear:both}
+.nu-num{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--gold);
+  font:400 17px/1 var(--font-display);letter-spacing:0}
+.nu-deux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px}
+.nu-champ{display:flex;flex-direction:column;gap:7px;min-width:0}
+.nu-champ label{font-size:13px;font-weight:600;color:var(--ink)}
+.nu-champ input{width:100%;min-height:46px;padding:10px 14px;border:1px solid var(--color-border-strong);border-radius:var(--radius);
+  background:var(--cream);color:var(--ink);font:inherit;font-size:15px}
+.nu-champ input:focus-visible{outline:2px solid var(--ink);outline-offset:1px;border-color:var(--ink)}
+.nu-champ.has-error input{border-color:var(--err)}
+.nu .err{color:var(--err);font-size:13px;line-height:1.4}
+.nu-identifiant{margin:16px 0 0;padding:11px 14px;border-radius:var(--radius);background:var(--sand);font-size:13.5px;color:var(--ink)}
+.nu-identifiant em{font-family:var(--font-display);font-style:italic;font-weight:600;font-size:15.5px;color:var(--ink);
+  overflow-wrap:anywhere}
+
+/* cartes de rôle : boutons radio visuellement cachés (toujours focusables et annoncés) */
+.nu-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.nu-role{position:relative;display:flex;align-items:center;gap:14px;min-height:72px;padding:14px 16px;border:1px solid var(--sand);
+  border-radius:var(--radius-lg);background:var(--cream);color:var(--ink);cursor:pointer;
+  transition:background .25s var(--ease-out),color .25s var(--ease-out),box-shadow .25s var(--ease-out),transform .25s var(--ease-out),border-color .25s var(--ease-out)}
+.nu-role:hover{border-color:var(--gold)}
+.nu-radio{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.nu-role-ico{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--sand);color:var(--ink)}
+.nu-role-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.nu-role-txt b{font-size:14.5px;font-weight:600}
+.nu-role-txt small{font-size:12.5px;line-height:1.35;color:var(--color-text-muted)}
+.nu-role:has(.nu-radio:checked){background:var(--ink);border-color:var(--ink);color:var(--cream);transform:translateY(-2px);
+  box-shadow:0 14px 26px -16px color-mix(in srgb,var(--ink) 80%,transparent)}
+.nu-role:has(.nu-radio:checked) .nu-role-ico{background:var(--gold);color:var(--ink)}
+.nu-role:has(.nu-radio:checked) .nu-role-txt small{color:var(--sand)}
+.nu-role:has(.nu-radio:focus-visible){outline:2px solid var(--ink);outline-offset:3px}
+.nu-carte.has-error .nu-role{border-color:var(--err)}
+.nu-aide{margin:14px 0 0;font-size:13px;color:var(--color-text-muted)}
+
+/* barre d'action */
+.nu-action{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 20px;padding:18px 22px;
+  border-radius:var(--radius-lg);background:var(--ink);color:var(--cream)}
+.nu-action-txt{display:flex;align-items:center;gap:10px;margin:0;min-width:0;font-size:14px;line-height:1.4}
+.nu-action-txt svg{flex:none;color:var(--gold)}
+.nu-action-txt b{font-weight:600;color:var(--gold);overflow-wrap:anywhere}
+.nu-action-btns{display:flex;flex-wrap:wrap;gap:10px}
+.nu-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 22px;border-radius:var(--radius-pill);
+  font:600 12.5px/1 var(--font-body);letter-spacing:.12em;text-transform:uppercase;text-decoration:none;cursor:pointer;
+  transition:background .25s var(--ease-out),border-color .25s var(--ease-out),color .25s var(--ease-out)}
+.nu-btn-contour{border:1px solid color-mix(in srgb,var(--cream) 55%,transparent);background:transparent;color:var(--cream)}
+.nu-btn-contour:hover{border-color:var(--cream);text-decoration:none}
+.nu-btn-or{border:1px solid var(--gold);background:var(--gold);color:var(--ink)}
+.nu-btn-or:hover{background:var(--sand);border-color:var(--sand)}
+.nu-btn:focus-visible{outline:2px solid var(--cream);outline-offset:3px}
+
+/* aperçu */
+.nu-apercu{display:flex;flex-direction:column;gap:18px;position:sticky;top:16px;min-width:0}
+.nu-mini.cm-scene{width:100%;perspective:none}
+/* mini carte : la carte de membre garde ses proportions, mais les petits textes restent lisibles */
+.nu-mini .u-role{font-size:max(1.9cqw,11px);padding:max(.6cqw,2px) max(1.9cqw,9px)}
+.nu-mini .cm-depuis{font-size:max(2.1cqw,12px)}
+.nu-mini .cm-titre{font-size:max(1.9cqw,9.5px)}
+.nu-acces{padding:22px 24px;border:1px solid var(--sand);border-radius:var(--radius-lg);background:var(--cream)}
+.nu-acces h3{margin:6px 0 8px;font:400 24px/1.1 var(--font-display);text-transform:uppercase;color:var(--ink)}
+.nu-acces p{margin:0 0 14px;font-size:14px;line-height:1.55;color:var(--color-text-muted)}
+.nu-modules{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.nu-modules li{padding:5px 12px;border-radius:var(--radius-pill);background:var(--ink);color:var(--cream);font-size:12.5px;font-weight:600}
+.nu-modules li.is-vide{background:var(--sand);color:var(--ink)}
+.nu-note{display:flex;gap:10px;margin:0;padding:14px 16px;border-radius:var(--radius-lg);background:var(--sand);font-size:13.5px;
+  line-height:1.5;color:var(--ink)}
+.nu-note svg{flex:none;margin-top:1px;color:var(--bronze)}
+
+@media (max-width:899px){
+  .nu{grid-template-columns:minmax(0,1fr)}
+  .nu-apercu{position:static;max-width:440px}
+}
+@media (max-width:599px){
+  .nu-deux,.nu-roles{grid-template-columns:minmax(0,1fr)}
+  .nu-carte{padding:20px 18px 22px}
+  .nu-action-btns,.nu-btn{width:100%}
+}
+@media (prefers-reduced-motion:reduce){
+  .nu-role,.nu-btn{transition:none}
+  .nu-role:has(.nu-radio:checked){transform:none}
+}

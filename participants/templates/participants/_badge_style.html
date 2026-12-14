@@ -1,0 +1,55 @@
+<style>
+/* Badge ÉVENZA 100 × 140 mm — composition verticale : bande catégorie · logo · identité (photo facultative) · événement · QR.
+   La zone identité (.bg-id) prend tout l'espace libre et centre son contenu avec des marges automatiques : rien ne peut
+   déborder vers le logo. Sans photo, elle se recentre et le prénom s'agrandit ; aucun cadre vide n'est réservé. */
+.bg-card{position:relative;width:100mm;height:140mm;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;background:#FFFDF9;border:1px solid #E5D5C3;border-radius:6mm;overflow:hidden;color:#38302C;text-align:center;box-shadow:0 24px 50px -28px rgba(36,30,27,.55);break-inside:avoid;page-break-inside:avoid;font-family:var(--font-body,Manrope,sans-serif)}
+.bg-band{flex:none;width:100%;padding:7.6mm 0 3mm;background:#38302C;color:#C5A880;position:relative}
+.bg-band::before{content:"";position:absolute;top:2.8mm;left:50%;width:18mm;height:2.8mm;margin-left:-9mm;border-radius:2mm;background:#FFFDF9;box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.bg-band span{display:block;font-size:3.9mm;font-weight:700;letter-spacing:.34em;text-transform:uppercase;padding-left:.34em}
+.bg-card.vip .bg-band{background:linear-gradient(135deg,#d9bd93,#C5A880 50%,#b59468);color:#2a221d}
+.bg-card.intervenant .bg-band{background:#A58A68;color:#fff}
+.bg-card.invite .bg-band{background:#E5D5C3;color:#38302C}
+/* logo : monogramme + nom, sur sa propre ligne (jamais chevauché) */
+.bg-brand{flex:none;display:flex;align-items:center;justify-content:center;gap:2.2mm;height:11mm;margin-top:1mm}
+.bg-brand img{height:8.4mm;width:auto;display:block}
+.bg-brand span{font-family:var(--font-display,"Bodoni Moda",Georgia,serif);font-size:4.6mm;font-weight:600;letter-spacing:.3em;text-transform:uppercase;color:#38302C;padding-left:.3em}
+/* identité */
+.bg-id{flex:1 1 auto;min-height:0;width:100%;display:flex;flex-direction:column;padding:2.6mm 6mm 1mm;box-sizing:border-box}
+.bg-id-in{margin:auto 0;display:flex;flex-direction:column;align-items:center}
+.bg-photo{flex:none;width:0;height:0;margin:0;border-radius:50%;overflow:hidden;opacity:0;transform:scale(.7);border:0 solid #C5A880;background:#E5D5C3;box-shadow:0 0 0 0 #FFFDF9;transition:width .7s cubic-bezier(.2,.8,.2,1),height .7s cubic-bezier(.2,.8,.2,1),margin .7s cubic-bezier(.2,.8,.2,1),opacity .6s ease,transform .7s cubic-bezier(.2,.8,.2,1),border-width .5s ease}
+.bg-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.bg-card.has-photo .bg-photo{width:calc(22mm*(.55 + .45*var(--fit,1)));height:calc(22mm*(.55 + .45*var(--fit,1)));margin:0 0 2.4mm;opacity:1;transform:none;border-width:.6mm;box-shadow:0 0 0 1.2mm #FFFDF9,0 0 0 1.6mm #E5D5C3}
+.bg-prenom{margin:0;font-family:var(--font-display,"Bodoni Moda",Georgia,serif);font-size:calc(13mm*var(--fit,1));font-weight:600;line-height:1.02;overflow-wrap:anywhere;transition:font-size .6s ease}
+.bg-card.has-photo .bg-prenom{font-size:calc(9mm*var(--fit,1))}
+.bg-nom{margin:2mm 0 0;font-size:calc(5.6mm*var(--fit,1));font-weight:600;letter-spacing:.26em;text-transform:uppercase;padding-left:.26em;color:#7A6C62;overflow-wrap:anywhere;transition:font-size .6s ease}
+.bg-card.has-photo .bg-nom{font-size:calc(4.2mm*var(--fit,1));margin-top:1.4mm}
+.bg-org{margin:2.4mm 0 0;font-size:calc(3.4mm*var(--fit,1));color:#A58A68;font-weight:600;letter-spacing:.04em}
+.bg-sep{flex:none;position:relative;width:34mm;height:0;border-top:.35mm solid #C5A880;margin:1.6mm 0 3.2mm}
+.bg-sep::after{content:"";position:absolute;left:50%;top:-1.4mm;width:2.4mm;height:2.4mm;margin-left:-1.2mm;background:#FFFDF9;border:.35mm solid #C5A880;transform:rotate(45deg)}
+/* événement */
+.bg-evt{flex:none;margin:0 8mm;font-family:var(--font-display,"Bodoni Moda",Georgia,serif);font-size:calc(5.2mm*(.7 + .3*var(--fit,1)));font-weight:600;line-height:1.15}
+.bg-meta{flex:none;margin:1.6mm 8mm 0;font-size:3.3mm;color:#7A6C62;line-height:1.4;display:flex;flex-direction:column;gap:.4mm}
+.bg-meta span:first-child{color:#38302C;font-weight:600;letter-spacing:.03em}
+/* QR */
+.bg-foot{flex:none;margin-top:2.8mm;padding:0 0 3.8mm;display:flex;flex-direction:column;align-items:center;gap:1.6mm}
+.bg-qrbox{padding:1.6mm;border:.35mm solid #E5D5C3;border-radius:2.4mm;background:#fff}
+.bg-qr{width:25mm;height:25mm;display:grid;place-items:center}
+.bg-qr canvas,.bg-qr img{width:25mm!important;height:25mm!important;display:block}
+.bg-code{font-family:ui-monospace,Consolas,monospace;font-size:3.3mm;letter-spacing:.2em;color:#38302C;padding-left:.2em}
+@media (prefers-reduced-motion:reduce){.bg-photo,.bg-prenom,.bg-nom{transition:none}}
+.bg-fitting .bg-prenom,.bg-fitting .bg-nom,.bg-fitting .bg-org{transition:none!important}
+</style>
+<script>
+/* Ajuste la taille du texte d'identité pour que rien ne dépasse de la zone prévue (noms ou fonctions très longs). */
+window.bgFit = function (root) {
+  (root ? [root] : [].slice.call(document.querySelectorAll(".bg-card"))).forEach(function (card) {
+    var id = card.querySelector(".bg-id"), inn = card.querySelector(".bg-id-in"); if (!id || !inn) return;
+    var cs = getComputedStyle(id), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), f = 1;
+    function libre() { return id.clientHeight - pad; }          /* recalculé : réduire le titre agrandit la zone */
+    card.classList.add("bg-fitting"); card.style.setProperty("--fit", 1);
+    while (inn.offsetHeight > libre() + 0.5 && f > 0.4) { f = Math.round((f - 0.05) * 100) / 100; card.style.setProperty("--fit", f); }
+    card.classList.remove("bg-fitting");
+  });
+};
+(function () { function go() { window.bgFit(); } if (document.readyState === "complete") go(); else window.addEventListener("load", go); if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); })();
+</script>

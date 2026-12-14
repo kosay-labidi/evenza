@@ -13,3 +13,6 @@ staticfiles/
 .idea/
 .vscode/
 *.log
+
+# Prototypes HTML statiques (validation visuelle, hors projet)
+prototypes/

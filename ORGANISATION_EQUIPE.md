@@ -220,12 +220,30 @@ Le rôle est le champ `Utilisateur.role` (`TextChoices`), qui remplace la géné
 | Acteur (cas d'utilisation) | Rôle Django | Inscription publique | Héritage |
 |---|---|---|---|
 | Administrateur | `ADMIN` (ou `is_superuser`) | non (créé par l'admin) | ⊇ Organisateur (`est_admin` ⇒ `est_organisateur`) |
-| Organisateur | `ORGANISATEUR` | oui | — |
+| Organisateur | `ORGANISATEUR` | non (créé par l'admin) | — |
 | Participant | `PARTICIPANT` (défaut) | oui | — |
 | Client | `CLIENT` | oui | — |
-| Prestataire | `PRESTATAIRE` | non (créé par l'admin, lié via `Prestataire.compte`) | — |
+| Prestataire | `PRESTATAIRE` | oui, fiche validée par l'admin | — |
 
 Les cinq acteurs existent bien dans le code. Aucune règle d'héritage n'a été modifiée et aucun rôle n'a été ajouté.
+
+**Compte prestataire ⇔ fiche prestataire.** Un compte `PRESTATAIRE` est toujours rattaché à une fiche
+(`Prestataire.compte`). Il naît de deux façons seulement :
+
+- **inscription publique** : le prestataire remplit aussi sa fiche (nom, services, téléphone ; e-mail
+  facultatif, celui du compte par défaut). Compte et fiche sont créés dans la même transaction ; la fiche
+  est `EN_ATTENTE` : absente du catalogue et non réservable tant que l'admin ne l'a pas approuvée ;
+- **invitation** (`peut_inviter_prestataire` : admin, fiche sans compte et non refusée) : depuis la fiche,
+  « Inviter le prestataire » crée le compte sans mot de passe utilisable et envoie le lien de choix du
+  mot de passe (même mécanisme que « Mot de passe oublié »). « Renvoyer l'invitation » tant que le compte
+  n'est pas activé (`peut_renvoyer_invitation`).
+
+Garde-fous (`utilisateurs/securite.py`, appliqués aussi dans l'admin Django) : la création d'un compte
+par l'admin ne propose pas le rôle Prestataire ; passer un compte au rôle Prestataire ou réactiver un
+compte prestataire sans fiche est refusé ; quitter le rôle détache la fiche ; supprimer une fiche
+rattachée désactive le compte (dans la même transaction ; rien ne change si la fiche est protégée par
+des réservations). Le prestataire modifie sa fiche dans « Ma fiche » : un changement de nom ou de
+services la renvoie en validation (`EN_ATTENTE`), sans toucher aux réservations existantes.
 
 ### Accès aux modules (menu **et** contrôle serveur)
 
@@ -238,10 +256,37 @@ Les cinq acteurs existent bien dans le code. Aucune règle d'héritage n'a été
 | Prestataires | ✓ | ✓ | — | — | — | `peut_organiser` (annuaire partagé) |
 | Ressources | ✓ | ✓ | — | — | — | `peut_organiser` (catalogue partagé) |
 | Utilisateurs | ✓ | — | — | — | — | `est_administrateur` |
-| Mes billets, Mon profil | ✓ | ✓ | ✓ | ✓ | ✓ | `est_connecte` |
+| Mon profil (toujours en dernier dans l'espace personnel) | ✓ | ✓ | ✓ | ✓ | ✓ | `est_connecte` |
+| Mes billets (billetterie : réserver, billet, annuler, avis…) | ✓ | ✓ | ✓ | — | — | `peut_reserver_billet` + `BilletterieMixin` |
+| Mes demandes (espace client) | supervision¹ | — | — | ✓ (les siennes) | — | `est_client` (menu), `ClientRequiredMixin` |
+| Demandes clients (sous-lien du module Événements) | ✓ (toutes) | ✓ (libres + les siennes) | — | — | — | `peut_traiter_demandes` + `peut_gerer_demande` |
+| Suivi d'un événement (lecture seule) | ✓ | ✓ (les siens) | — | ✓ (le sien) | — | `peut_suivre_evenement` |
+| Mes réservations, Ma fiche (espace prestataire) | supervision¹ | — | — | — | ✓ (sa fiche) | `est_prestataire` (menu), `PrestataireRequiredMixin` |
+| Modifier ma fiche, Créer ma fiche | — | — | — | — | ✓ (sa fiche) | `est_prestataire` (`MaFicheUpdateView`, `MaFicheCreateView`) |
+| Inviter le prestataire, Renvoyer l'invitation | ✓ | — | — | — | — | `peut_inviter_prestataire`, `peut_renvoyer_invitation` |
+
+¹ L'admin accède aux pages des espaces client et prestataire pour la supervision, mais leurs liens ne
+s'affichent pas dans son menu.
+
+### Actions sur les demandes d'organisation et les réservations de prestataires
+
+| Action | Admin | Organisateur | Participant | Client | Prestataire |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Créer une demande d'organisation | — | — | — | ✓ | — |
+| Annuler sa demande (soumise ou en étude), accepter / refuser un devis | — | — | — | ✓ (les siennes) | — |
+| Prendre en charge, proposer un devis, refuser, créer l'événement | ✓ (toutes) | ✓ (libres + les siennes) | — | — | — |
+| Confirmer / refuser une réservation DEMANDEE | ✓ | ✓ (ses événements) | — | — | ✓ (sa fiche) |
+| Annuler une réservation CONFIRMEE | ✓ | ✓ (ses événements) | — | — | — |
+
+Cycle d'une demande (`evenements.DemandeEvenement`) : `SOUMISE` → `EN_ETUDE` (prise en charge) →
+`DEVIS_PROPOSE` → `ACCEPTEE` → `EN_ORGANISATION` (événement créé, rattaché au client) ; sorties
+`ANNULEE` (client), `REFUSEE` (agence, motif obligatoire) et `DEVIS_REFUSE` (client, motif obligatoire ;
+l'agence peut re-proposer un devis). Une fois une demande prise en charge, seuls son responsable et
+l'admin peuvent agir dessus.
 
 - Toutes les vues de gestion sont protégées par un mixin (`OrganisateurRequiredMixin`,
-  `ProprietaireEvenementMixin`, `AdminRequiredMixin`, `ModuleRequiredMixin`) : un utilisateur non autorisé
+  `ProprietaireEvenementMixin`, `AdminRequiredMixin`, `ModuleRequiredMixin`, `BilletterieMixin`,
+  `AgenceDemandesMixin`, `ClientRequiredMixin`, `PrestataireRequiredMixin`) : un utilisateur non autorisé
   reçoit une **403**, un visiteur anonyme est redirigé vers la connexion.
 - Les données sont filtrées côté serveur : un organisateur ne voit et ne modifie que ses événements
   (et leurs séances, inscrits, réservations, affectations) ; l'administrateur voit tout.
@@ -249,10 +294,6 @@ Les cinq acteurs existent bien dans le code. Aucune règle d'héritage n'a été
 
 ### Points à décider par le groupe
 
-- **Client** et **Prestataire** n'ont pas encore de fonctionnalités dédiées : ils disposent du même espace
-  qu'un participant (vue d'ensemble, billets, profil). Les cas d'utilisation correspondants (ex. « consulter
-  mes demandes de réservation » pour un prestataire, « demander l'organisation d'un événement » pour un
-  client) restent à développer par les gestions concernées (voir §8).
 - Les référentiels **Lieux, Intervenants, Prestataires, Ressources** sont partagés entre organisateurs :
   tout organisateur peut les modifier. C'est le comportement existant ; à confirmer.
 

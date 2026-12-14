@@ -1,4 +1,4 @@
-"""Module « Ressources » dans la barre latérale (fichier propre à la gestion des ressources)."""
+
 from core.navigation import Lien, Module
 from core.permissions import peut_organiser
 
@@ -9,10 +9,42 @@ MODULE = Module(
     icone="ressources",
     acces=peut_organiser,
     namespace="ressources",
-    description="Salles, matériel et véhicules, affectés sans conflit de créneau.",
+    description="Gérez le matériel, les disponibilités et les affectations.",
     sous_liens=(
-        Lien("Catalogue", "ressources:liste", ("liste", "creer", "detail", "modifier", "supprimer")),
-        Lien("Affectations", "ressources:affectations",
-             ("affectations", "affecter", "affectation_modifier", "affectation_supprimer")),
+        Lien(
+            "Liste des ressources",
+            "ressources:liste",
+            ("liste", "detail", "modifier", "supprimer")
+        ),
+        Lien(
+            "Nouvelle ressource",
+            "ressources:creer",
+            ("creer",)
+        ),
+        Lien(
+            "Disponibilités",
+            "ressources:disponibilites",
+            ("disponibilites",)
+        ),
+        Lien(
+            "Conflits",
+            "ressources:conflits",
+            ("conflits",)
+        ),
+        Lien(
+            "Affectation automatique",
+            "ressources:auto_affectation",
+            ("auto_affectation",)
+        ),
+        Lien(
+            "Scanner un lot",
+            "ressources:scanner",
+            ("scanner", "lot", "lot_etiquette")
+        ),
+        Lien(
+            "Inventaire physique",
+            "ressources:inventaire",
+            ("inventaire", "inventaire_compter")
+        ),
     ),
 )

@@ -1,0 +1,51 @@
+{% comment %} Panneau de détail d'un compte (liste des utilisateurs). Inclus dans la page, ou renvoyé seul par
+   utilisateurs:utilisateur_panneau. Les droits viennent du contexte (compte.gerable = peut_gerer_compte). {% endcomment %}
+{% if compte %}{% with nom=compte.get_full_name|default:compte.username %}
+<div class="u-pan" data-u-panneau-pk="{{ compte.pk }}">
+  <header class="u-pan-tete">
+    <span class="u-avatar-cadre" aria-hidden="true"><span class="u-avatar u-avatar-lg{% if compte.role == 'ADMIN' %} is-admin{% endif %}">{% if compte.photo %}<img src="{{ compte.photo.url }}" alt="" width="52" height="52">{% else %}{{ compte.initiales }}{% endif %}</span><i class="u-point {% if compte.is_active %}is-actif{% else %}is-desactive{% endif %}"></i></span>
+    <div class="u-pan-titre">
+      <h2 id="u-panneau-titre">{{ nom }}{% if compte.pk == user.pk %} <span class="u-vous">· vous</span>{% endif %}</h2>
+      <span class="u-role u-role-{{ compte.role|lower }}">{{ compte.get_role_display }}</span>
+    </div>
+  </header>
+
+  <dl class="u-pan-infos">
+    <div><dt>E-mail</dt><dd>{% if compte.email %}<a href="mailto:{{ compte.email }}">{{ compte.email }}</a>{% else %}<span class="u-muted">Non renseigné</span>{% endif %}</dd></div>
+    <div><dt>Téléphone</dt><dd>{% if compte.telephone %}{{ compte.telephone }}{% else %}<span class="u-muted">Non renseigné</span>{% endif %}</dd></div>
+    <div><dt>Statut</dt><dd><span class="u-statut {% if compte.is_active %}is-actif{% else %}is-desactive{% endif %}">{% if compte.is_active %}Actif{% else %}Désactivé{% endif %}</span></dd></div>
+    <div><dt>Activité</dt><dd><span class="u-activite">{% include "partials/icon.html" with nom=compte.activite_icone taille=16 %}{{ compte.activite }}</span></dd></div>
+    <div><dt>Dernière connexion</dt><dd{% if not compte.last_login %} class="u-muted"{% endif %}>{{ compte.connexion }}{% if compte.last_login %} <small class="u-muted">· {{ compte.last_login|date:"j F Y à H:i" }}</small>{% endif %}</dd></div>
+    <div><dt>Inscrit le</dt><dd>{{ compte.date_joined|date:"j F Y" }}</dd></div>
+  </dl>
+
+  {% if compte.gerable %}
+  <div class="u-pan-actions">
+    <a class="btn primary sm" href="{% url 'utilisateurs:utilisateur_modifier' compte.pk %}">Modifier</a>
+    {% if compte.pk != user.pk %}
+      {% if compte.is_active %}<a class="btn sm" href="{% url 'utilisateurs:utilisateur_desactiver' compte.pk %}">Désactiver</a>
+      {% else %}<a class="btn sm" href="{% url 'utilisateurs:utilisateur_reactiver' compte.pk %}">Réactiver</a>{% endif %}
+      {% url 'utilisateurs:utilisateur_supprimer' compte.pk as url_supprimer %}
+      <a class="btn sm danger-text" href="{{ url_supprimer }}" data-suppression-url="{{ url_supprimer }}" data-suppression-cible="#u-opt-{{ compte.pk }}">Supprimer</a>
+    {% endif %}
+  </div>
+  {% if compte.invitation_a_renvoyer or compte.reinitialisable %}
+  <div class="u-pan-acces">{% url 'utilisateurs:utilisateur_liste' as url_liste %}
+    {% if compte.invitation_a_renvoyer %}<form method="post" action="{% url 'utilisateurs:utilisateur_renvoyer_invitation' compte.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ url_liste }}?selection={{ compte.pk }}"><button class="btn sm" type="submit">Renvoyer l'invitation</button></form>{% endif %}
+    {% if compte.reinitialisable %}<form method="post" action="{% url 'utilisateurs:utilisateur_lien_reinitialisation' compte.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ url_liste }}?selection={{ compte.pk }}"><button class="btn sm ghost" type="submit">Envoyer un lien de réinitialisation</button></form>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  {% if compte.est_anonymise %}<p class="u-pan-protege">{% include "partials/icon.html" with nom="supprimer" taille=16 %}Utilisateur supprimé : compte anonymisé à sa demande, aucune action possible</p>
+  {% else %}<p class="u-pan-protege">{% include "partials/icon.html" with nom="bouclier" taille=16 %}Compte technique protégé</p>{% endif %}
+  {% endif %}
+
+  {% if compte.historique %}
+  <section class="u-pan-historique" aria-label="Dernières actions">
+    <h3 class="u-pan-sous-titre">Dernières actions</h3>
+    {% include "utilisateurs/_historique.html" with entrees=compte.historique compact=True %}
+  </section>
+  {% endif %}
+  <a class="u-pan-fiche" href="{% url 'utilisateurs:utilisateur_detail' compte.pk %}">Ouvrir la fiche complète <span aria-hidden="true">→</span></a>
+</div>
+{% endwith %}{% endif %}

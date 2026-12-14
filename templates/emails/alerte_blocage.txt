@@ -1,0 +1,12 @@
+{% autoescape off %}Bonjour {{ prenom }},
+
+Plusieurs tentatives de connexion à votre compte Évenza ont échoué. Par sécurité, la connexion est bloquée pendant {{ minutes }} minutes.
+
+Si c'était vous, patientez puis réessayez, ou choisissez un nouveau mot de passe :
+{{ bouton_url }}
+
+Si ce n'était pas vous, votre mot de passe n'a pas été trouvé : vous pouvez tout de même le changer par précaution.
+
+{% include "emails/_pied.txt" %}
+Vous recevez cet e-mail pour protéger votre compte : un seul message est envoyé par période de blocage.
+{% endautoescape %}

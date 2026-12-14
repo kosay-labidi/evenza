@@ -1,10 +1,79 @@
-{% extends "app_base.html" %}{% block title %}Ressources{% endblock %}
-{% block banner %}{% include "partials/banner.html" with sur_titre="Catalogue" titre="Ressources" texte="Salles, matériel et véhicules disponibles pour vos événements." %}{% endblock %}
+{% extends "ressources/base.html" %}
+{% block title %}Ressources{% endblock %}
+{% block banner %}
+<section class="page-banner">
+  <div>
+    <span class="eyebrow">VOTRE ATELIER / ÉVENZA</span>
+    <h1>Ressources</h1>
+    <p>Anticipez vos besoins en matériel et affectez chaque ressource.</p>
+  </div>
+  <div class="actions">
+    <a class="btn ghost sm" href="{% url 'ressources:disponibilites' %}">Disponibilités</a>
+    <a class="btn ghost sm" href="{% url 'ressources:conflits' %}">Conflits</a>
+    <a class="btn ghost sm" href="{% url 'ressources:auto_affectation' %}">Affectation automatique</a>
+    <a class="btn ghost sm" href="{% url 'ressources:inventaire' %}">Inventaire physique</a>
+    <a class="btn ghost sm" href="{% url 'ressources:scanner' %}">Scanner un lot</a>
+    <a class="btn primary" href="{% url 'ressources:creer' %}">+ Ajouter une ressource</a>
+    <a class="btn ghost sm" href="{% url 'ressources:calendrier' %}">Calendrier d'occupation</a>
+  </div>
+</section>
+{% endblock %}
 {% block content %}
-<div class="sec-head" style="margin-top:0"><h2>Liste</h2><div class="actions" style="margin:0"><a class="btn ghost" href="{% url 'ressources:affectations' %}">Voir les affectations</a><a class="btn primary" href="{% url 'ressources:creer' %}">+ Nouvelle ressource</a></div></div>
-<div class="table-wrap"><table class="table"><thead><tr><th>Nom</th><th>Type</th><th>Quantité</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
-{% for r in object_list %}<tr><td><a href="{% url 'ressources:detail' r.pk %}">{{ r.nom }}</a></td><td>{{ r.get_type_display }}</td><td>{{ r.quantite }}</td>
-  <td class="row-actions"><a class="btn ghost sm" href="{% url 'ressources:modifier' r.pk %}">Modifier</a><a class="btn ghost sm danger-text" href="{% url 'ressources:supprimer' r.pk %}">Supprimer</a></td></tr>
-{% empty %}<tr><td colspan="4" class="muted">Aucune ressource.</td></tr>{% endfor %}
-</tbody></table></div>
+
+<form class="toolbar" method="get">
+  <input type="search" name="q" placeholder="Rechercher une ressource…" value="{{ q }}" aria-label="Rechercher">
+  <select name="categorie" aria-label="Catégorie">
+    <option value="">Toutes les catégories</option>
+    {% for valeur, libelle in categories %}
+      <option value="{{ valeur }}" {% if valeur == categorie %}selected{% endif %}>{{ libelle }}</option>
+    {% endfor %}
+  </select>
+  <select name="statut" aria-label="Statut">
+    <option value="">Tous les statuts</option>
+    {% for valeur, libelle in statuts %}
+      <option value="{{ valeur }}" {% if valeur == statut %}selected{% endif %}>{{ libelle }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn primary" type="submit">Filtrer</button>
+  {% if q or categorie or statut %}<a class="btn ghost sm" href="{% url 'ressources:liste' %}">Réinitialiser</a>{% endif %}
+</form>
+
+{% if ressources %}
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr><th>PHOTO</th><th>NOM</th><th>CATÉGORIE</th><th>QUANTITÉ</th><th>AFFECTATIONS À VENIR</th><th>STATUT</th><th>ACTIONS</th></tr>
+    </thead>
+    <tbody>
+    {% for r in ressources %}
+      <tr>
+        <td>{% include "ressources/_photo.html" with ressource=r %}</td>
+        <td>{{ r.nom }}</td>
+        <td>{{ r.get_categorie_display }}</td>
+        <td>{{ r.quantite_totale }}</td>
+        <td>{{ r.nb_affectations_actives }}</td>
+        <td><span class="badge {% if r.statut == 'Disponible' %}good{% elif r.statut == 'Maintenance' %}warn{% endif %}">{{ r.statut }}</span></td>
+        <td>
+          <div class="row-actions">
+            <a class="btn ghost sm" href="{% url 'ressources:detail' r.pk %}">Ouvrir</a>
+            <a class="btn ghost sm" href="{% url 'ressources:modifier' r.pk %}">Modifier</a>
+            <a class="btn danger-outline sm" href="{% url 'ressources:supprimer' r.pk %}">Supprimer</a>
+            <a class="btn ghost sm" href="{% url 'ressources:calendrier_ressource' r.pk %}">Calendrier</a>
+          </div>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if is_paginated %}
+<div class="pagination">
+  {% if page_obj.has_previous %}<a class="btn ghost sm" href="?{{ querystring }}page={{ page_obj.previous_page_number }}">← Précédent</a>{% endif %}
+  <span>Page {{ page_obj.number }} / {{ paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a class="btn ghost sm" href="?{{ querystring }}page={{ page_obj.next_page_number }}">Suivant →</a>{% endif %}
+</div>
+{% endif %}
+{% else %}
+<div class="card res-card empty">Aucun résultat. Modifiez les filtres ou ajoutez une ressource.</div>
+{% endif %}
 {% endblock %}

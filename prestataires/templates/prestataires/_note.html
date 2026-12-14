@@ -1,0 +1,2 @@
+{% comment %} Note moyenne d'un prestataire : « ★ 4.8 · 12 avis ». Variable : p (Prestataire). {% endcomment %}
+{% if p.nb_avis %}<span class="pr-esp-note-moy" aria-label="Note moyenne {{ p.note_moyenne|floatformat:1 }} sur 5, {{ p.nb_avis }} avis"><span class="pr-esp-etoile" aria-hidden="true">★</span> <b>{{ p.note_moyenne|floatformat:1 }}</b> · {{ p.nb_avis }} avis</span>{% else %}<span class="pr-esp-note-moy est-vide">Pas encore d'avis</span>{% endif %}

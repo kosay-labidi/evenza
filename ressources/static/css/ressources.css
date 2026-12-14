@@ -1,0 +1,41 @@
+/* Compléments pour Django (le template d'origine utilisait des <button> et du JavaScript) */
+aside nav a{display:block;padding:14px 16px;margin-bottom:4px;border-radius:5px;font-size:12px;color:#746458}
+aside nav a span{display:inline-block;width:28px}
+aside nav a:hover{color:var(--gold)}
+aside nav a.active{background:var(--wine);color:#fff;box-shadow:0 6px 20px -12px #592d39}
+a.lightbutton{display:inline-block}
+.lightbutton.danger{color:#9b2c2c;border-color:#e0bcbc}
+button.danger{background:#9b2c2c}
+.buttonrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+form.inlineform{display:inline}
+.badge.warn{background:#f3e0d6;color:#8a4a2b}
+.messages{list-style:none;margin:0 0 20px;padding:0}
+.msg{padding:12px 16px;border-radius:6px;font-size:13px;margin-bottom:8px;background:#e4ece2;color:#3f5a3c}
+.msg.error{background:#f3dcdc;color:#7a2323}
+.alert{padding:14px 16px;border-radius:6px;font-size:13px}
+.alert ul{margin:8px 0 0;padding-left:18px}
+.alert .errorlist{list-style:none;margin:0;padding:0}
+.alert.error{background:#f3dcdc;color:#7a2323}
+.alert.info{background:#eee4d7;color:#5b4630}
+.alert.warn{background:#f3e0d6;color:#8a4a2b}
+.pagination{display:flex;gap:15px;align-items:center;justify-content:center;margin-top:22px;font-size:12px}
+.infogrid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.infogrid p{margin:0;font-size:13px}
+.infogrid small{display:block;font-size:10px;letter-spacing:1px;color:#887160;text-transform:uppercase}
+.formpanel{max-width:760px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.formgrid .full{grid-column:1/-1}
+.formgrid .button{grid-column:1/-1;justify-self:start}
+.formgrid input,.formgrid select,.formgrid textarea{color:var(--ink);background:#fff;border:1px solid #d7c8b8;border-radius:4px}
+.formgrid .errorlist{list-style:none;margin:6px 0 0;padding:0;color:#9b2c2c;font-size:12px}
+.helptext{font-size:11px;color:#8f7d6f}
+@media(max-width:700px){.infogrid,.formgrid{grid-template-columns:1fr}}
+
+/* Photos des ressources */
+.thumb{width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid #e0d5c6;display:block}
+.thumb.placeholder{display:flex;align-items:center;justify-content:center;background:#eee8de;color:#a29487;font-size:18px}
+.photo-large{width:100%;max-height:320px;object-fit:cover;border-radius:8px;border:1px solid #e0d5c6;display:block}
+.photo-large.placeholder{height:200px;display:flex;align-items:center;justify-content:center;background:#eee8de;color:#a29487;font-size:12px}
+.detailgrid{display:grid;grid-template-columns:280px 1fr;gap:24px;align-items:start}
+.detailgrid .infogrid{grid-template-columns:repeat(2,1fr)}
+@media(max-width:700px){.detailgrid{grid-template-columns:1fr}}

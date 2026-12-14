@@ -1,0 +1,12 @@
+{% extends "auth_base.html" %}{% block title %}Recevoir un lien de connexion{% endblock %}
+{% block card %}
+<div class="auth-head"><div class="icon-badge" aria-hidden="true">{% include "partials/icon.html" with nom="enveloppe" taille=26 %}</div>
+  <h1>Recevoir un lien de connexion</h1>
+  <p class="muted">Indiquez l'adresse e-mail de votre compte : nous vous envoyons un lien pour vous connecter sans mot de passe, valable 15 minutes.</p></div>
+{% if envoye %}<div class="msg" role="status">{{ message_envoye }}</div>{% endif %}
+<form method="post" class="aform" novalidate>{% csrf_token %}
+  {% include "partials/auth_field.html" with field=form.email label="Adresse e-mail" %}
+  <button class="btn primary full" type="submit">Envoyer le lien</button>
+</form>
+<p class="auth-alt"><a href="{% url 'utilisateurs:login' %}">← Retour à la connexion</a></p>
+{% endblock %}

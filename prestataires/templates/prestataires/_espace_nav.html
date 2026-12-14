@@ -1,0 +1,11 @@
+{% comment %} Sous-menu « Mon espace » du prestataire, affiché en haut de ses pages.
+   Variable : onglet (« reservations », « fiche », « services », « tarifs », « disponibilites »). {% endcomment %}
+<nav class="mf-onglets" aria-label="Mon espace prestataire">
+  <ul>
+    <li><a href="{% url 'prestataires:ma_fiche' %}"{% if onglet == "fiche" %} aria-current="page"{% endif %}>Ma fiche</a></li>
+    <li><a href="{% url 'prestataires:mes_reservations' %}"{% if onglet == "reservations" %} aria-current="page"{% endif %}>Mes réservations</a></li>
+    <li><a href="{% url 'prestataires:espace_services' %}"{% if onglet == "services" %} aria-current="page"{% endif %}>Mes services</a></li>
+    <li><a href="{% url 'prestataires:espace_tarifs' %}"{% if onglet == "tarifs" %} aria-current="page"{% endif %}>Mes tarifs</a></li>
+    <li><a href="{% url 'prestataires:espace_disponibilites' %}"{% if onglet == "disponibilites" %} aria-current="page"{% endif %}>Mes disponibilités</a></li>
+  </ul>
+</nav>

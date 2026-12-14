@@ -1,0 +1,18 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}Vérification de carte{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=11"><link rel="stylesheet" href="{% static 'utilisateurs/css/carte_membre.css' %}?v=1">{% endblock %}
+{% comment %}Tâche 19 : adresse encodée dans le QR code d'une carte de membre (administrateur et organisateur).{% endcomment %}
+{% block content %}
+<div class="cm-verif{% if not valide %} cm-verif-refus{% endif %}" role="status">
+  {% if valide %}
+  <span class="cm-verif-photo">{% if compte.photo %}<img src="{{ compte.photo.url }}" alt="" width="120" height="120">{% else %}<span class="cm-initiales">{{ compte.initiales }}</span>{% endif %}</span>
+  <p class="cm-verif-etat">{% include "partials/icon.html" with nom="coche" taille=20 %}Compte actif</p>
+  <h1 class="cm-verif-nom">{{ compte.get_full_name|default:compte.username }}</h1>
+  <p><span class="u-role u-role-{{ compte.role|lower }}">{{ compte.get_role_display }}</span></p>
+  <p class="cm-verif-aide">Membre depuis {{ compte.date_joined|date:"F Y" }} · N° EVZ-{{ compte.pk|stringformat:"04d" }}</p>
+  {% else %}
+  <span class="cm-verif-ico" aria-hidden="true">{% include "partials/icon.html" with nom="alerte" taille=40 %}</span>
+  <h1 class="cm-verif-nom">Carte non valide</h1>
+  <p class="cm-verif-aide">Ce code ne correspond à aucun compte actif. Ne laissez pas entrer sur cette seule carte.</p>
+  {% endif %}
+</div>
+{% endblock %}

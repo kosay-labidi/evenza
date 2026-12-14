@@ -1,0 +1,104 @@
+/* =====================================================================
+   Évenza · agenda (liste des événements) — version « C · Par univers »
+   En-tête sans photo, filtres en pastilles, bandeau « À la une », une rangée défilante par catégorie.
+   Palette Champagne : #F7F2EA #E5D5C3 #C5A880 #A58A68 #38302C — Bodoni Moda + Manrope.
+   Gabarit : evenements/templates/evenements/evenement_list.html · JS : static/js/agenda.js
+   ===================================================================== */
+.ag{--ag-cream:#F7F2EA;--ag-sand:#E5D5C3;--ag-gold:#C5A880;--ag-bronze:#A58A68;--ag-ink:#38302C;--ag-mute:#7A6C62;--ag-line:#e6dccd;
+  --ag-e:cubic-bezier(.65,.05,0,1);color:var(--ag-ink);font-family:var(--font-body,Manrope,sans-serif);overflow-x:clip}
+.ag-it{font-family:var(--font-display,"Bodoni Moda",serif);font-style:italic;font-weight:400;color:var(--ag-bronze)}
+
+/* ---- en-tête ---- */
+.ag-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:0 0 22px}
+.ag-head h1{margin:0;font:400 clamp(38px,4.4vw,64px)/1 var(--font-display,"Bodoni Moda",serif);color:var(--ag-ink)}
+.ag-head p{margin:0;color:var(--ag-mute);max-width:40ch}
+
+/* ---- filtres ---- */
+.ag-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 0 26px;border-bottom:1px solid var(--ag-line);margin-bottom:30px}
+.ag-chips{display:flex;gap:6px;flex-wrap:wrap}
+.ag-chips a{display:inline-flex;align-items:center;min-height:36px;padding:8px 16px;border-radius:30px;font-size:13px;color:var(--ag-ink);text-decoration:none;
+  box-shadow:inset 0 0 0 1px rgba(56,48,44,.18);transition:background .2s,color .2s,box-shadow .2s}
+.ag-chips a:hover:not(.on){box-shadow:inset 0 0 0 1px var(--ag-bronze);color:var(--ag-ink)}
+.ag-chips a.on{background:var(--ag-ink);color:var(--ag-cream);box-shadow:none}
+.ag-chips a:focus-visible,.ag-sel:focus-visible,.ag-plus summary:focus-visible{outline:2px solid var(--ag-bronze);outline-offset:2px}
+.ag-sel{height:42px;border-radius:30px;border:0;background:#fffdf9;box-shadow:inset 0 0 0 1px var(--ag-line);padding:0 14px;font:inherit;font-size:13px;color:var(--ag-ink);cursor:pointer}
+.ag-search{margin-left:auto;display:flex;align-items:center;gap:8px;height:42px;padding:0 16px;border-radius:30px;background:#fffdf9;box-shadow:inset 0 0 0 1px var(--ag-line);min-width:220px;cursor:text}
+.ag-search:focus-within{box-shadow:inset 0 0 0 1px var(--ag-bronze)}
+.ag-search input{border:0;background:transparent;outline:none;width:100%;font:inherit;font-size:14px;color:var(--ag-ink);padding:0;min-height:0;box-shadow:none}
+.ag-search input::-webkit-search-cancel-button{cursor:pointer}
+.ag-search svg{width:16px;height:16px;color:var(--ag-mute);flex:none}
+
+/* « Plus de filtres » : petit menu déroulant */
+.ag-plus{position:relative}
+.ag-plus summary{list-style:none;display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 16px;border-radius:30px;font-size:13px;color:var(--ag-mute);cursor:pointer;box-shadow:inset 0 0 0 1px transparent}
+.ag-plus summary::-webkit-details-marker{display:none}
+.ag-plus summary::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+.ag-plus[open] summary::after{transform:translateY(1px) rotate(-135deg)}
+.ag-plus summary:hover,.ag-plus[open] summary{color:var(--ag-ink);box-shadow:inset 0 0 0 1px var(--ag-line)}
+.ag-plus-in{position:absolute;z-index:20;top:calc(100% + 8px);left:0;display:grid;gap:12px;min-width:240px;padding:18px;border-radius:18px;background:#fffdf9;box-shadow:0 24px 50px -20px rgba(56,48,44,.35),0 0 0 1px var(--ag-line)}
+.ag-plus-in label{display:grid;gap:6px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ag-mute)}
+.ag-plus-in select,.ag-plus-in input{height:40px;border:0;border-radius:12px;padding:0 12px;background:var(--ag-cream);font:inherit;font-size:14px;letter-spacing:0;text-transform:none;color:var(--ag-ink)}
+
+/* ---- bandeau « À la une » ---- */
+.ag-une{position:relative;border-radius:24px;overflow:hidden;min-height:300px;display:flex;align-items:flex-end;margin-bottom:44px;color:var(--ag-cream);background:var(--ag-ink)}
+.ag-une img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ag-une::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(30,22,18,.78),rgba(30,22,18,.1))}
+.ag-une-in{position:relative;z-index:1;padding:34px;max-width:560px}
+.ag-feat{font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--ag-gold)}
+.ag-une h2{margin:6px 0 10px;font:400 clamp(30px,3.4vw,46px)/1.05 var(--font-display,"Bodoni Moda",serif);color:var(--ag-cream)}
+.ag-une h2 .ag-it{color:var(--ag-gold)}
+.ag-une p{margin:0 0 18px;color:var(--ag-sand)}
+.btn.ag-une-btn{background:var(--ag-cream);border-color:var(--ag-cream);color:var(--ag-ink)}
+
+/* ---- rangées par univers ---- */
+.ag-uni{margin-bottom:44px}
+.ag-uni-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.ag-uni-h h2{margin:0;font:400 30px/1.1 var(--font-display,"Bodoni Moda",serif);color:var(--ag-ink)}
+.ag-n{font-size:.7em}
+.ag-uni-act{display:flex;align-items:center;gap:14px}
+.ag-tout{font-size:13px;color:var(--ag-bronze);text-decoration:none;white-space:nowrap}
+.ag-tout:hover{text-decoration:underline}
+.ag-ctrl{display:flex;gap:6px}
+.ag-ctrl button{width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:var(--ag-ink);font-size:20px;line-height:1;cursor:pointer;
+  box-shadow:inset 0 0 0 1px rgba(56,48,44,.25);transition:background .2s,color .2s,opacity .2s}
+.ag-ctrl button:hover:not(:disabled){background:var(--ag-ink);color:var(--ag-cream)}
+.ag-ctrl button:disabled{opacity:.3;cursor:default}
+.ag-ctrl button:focus-visible{outline:2px solid var(--ag-bronze);outline-offset:2px}
+.ag-track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding:6px 2px 18px;scrollbar-width:thin;scrollbar-color:var(--ag-sand) transparent}
+.ag-track:focus-visible{outline:2px solid var(--ag-bronze);outline-offset:4px;border-radius:12px}
+
+/* carte */
+.ag-card{flex:0 0 min(300px,78vw);scroll-snap-align:start;position:relative;border-radius:20px;overflow:hidden;background:#fffdf9;display:flex;flex-direction:column;
+  color:var(--ag-ink);text-decoration:none;box-shadow:0 18px 40px -26px rgba(56,48,44,.4);transition:transform .45s var(--ag-e),box-shadow .45s}
+.ag-card:hover{transform:translateY(-4px);box-shadow:0 26px 50px -24px rgba(56,48,44,.5);color:var(--ag-ink)}
+.ag-card:focus-visible{outline:2px solid var(--ag-bronze);outline-offset:3px}
+.ag-im{position:relative;aspect-ratio:4/3;overflow:hidden;background:var(--ag-sand)}
+.ag-im img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1.2s var(--ag-e)}
+.ag-card:hover .ag-im img{transform:scale(1.06)}
+.ag-date{position:absolute;left:14px;top:14px;background:rgba(255,253,249,.94);border-radius:12px;padding:6px 10px;text-align:center;font-family:var(--font-display,"Bodoni Moda",serif);line-height:1}
+.ag-date b{display:block;font-size:24px;font-weight:400}
+.ag-date small{font:600 10px var(--font-body,Manrope,sans-serif);letter-spacing:.14em;text-transform:uppercase;color:var(--ag-bronze)}
+.ag-bd{padding:16px 18px 18px;display:flex;flex-direction:column;gap:4px;flex:1}
+.ag-tag{font-size:10.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--ag-bronze)}
+.ag-bd h3{margin:0;font:400 22px/1.15 var(--font-display,"Bodoni Moda",serif);color:var(--ag-ink)}
+.ag-bd p{margin:0;font-size:13px;color:var(--ag-mute)}
+.ag-ft{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;padding-top:12px;border-top:1px solid #efe6d8;font-size:13px}
+.ag-ft b{font-weight:600}
+.ag-ft span{color:var(--ag-mute)}
+
+.ag-empty{text-align:center;color:var(--ag-mute);padding:40px 0}
+.ag-empty a{color:var(--ag-bronze);text-decoration:underline}
+
+/* ---- mobile ---- */
+@media (max-width:760px){
+  .ag-search{margin-left:0;width:100%;min-width:0;order:5}
+  .ag-une-in{padding:24px}
+  .ag-une{min-height:260px}
+  .ag-uni-h h2{font-size:25px}
+  .ag-plus-in{left:auto;right:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .ag-card,.ag-im img,.ag-chips a,.ag-ctrl button{transition:none}
+  .ag-card:hover{transform:none}
+  .ag-card:hover .ag-im img{transform:none}
+}

@@ -151,12 +151,10 @@ class ProgrammesPdfView(TemplateView):
             from reportlab.pdfbase import pdfmetrics
             from reportlab.pdfbase.ttfonts import TTFont
             from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer
-            from reportlab.graphics import renderPDF
-            from svglib.svglib import svg2rlg
             from fontTools.ttLib import TTFont as FontToolsTTFont
             from fontTools.varLib.instancer import instantiateVariableFont
         except ImportError:
-            return HttpResponse("ReportLab, svglib et fontTools sont requis pour exporter le programme.", status=503)
+            return HttpResponse("ReportLab et fontTools sont requis pour exporter le programme.", status=503)
 
         evenement = self.get_evenement()
         response = HttpResponse(content_type="application/pdf")
@@ -167,18 +165,16 @@ class ProgrammesPdfView(TemplateView):
         from pathlib import Path
         from tempfile import TemporaryDirectory
 
-        primary = colors.HexColor("#512D3B")
-        accent = colors.HexColor("#D0A06D")
-        muted = colors.HexColor("#796D72")
-        border = colors.HexColor("#E9E0D9")
-        logo_path = finders.find("img/logo.svg")
-        inter_path = finders.find("fonts/Inter.woff2")
-        cormorant_path = finders.find("fonts/CormorantGaramond.woff2")
-        if not all((logo_path, inter_path, cormorant_path)):
+        # palette Champagne Luxury
+        primary = colors.HexColor("#38302C")   # ink
+        accent = colors.HexColor("#C5A880")    # gold
+        muted = colors.HexColor("#A58A68")     # bronze
+        border = colors.HexColor("#E5D5C3")    # sand
+        logo_path = finders.find("img/logo-evenza.png")
+        manrope_path = finders.find("fonts/Manrope.woff2")
+        bodoni_path = finders.find("fonts/BodoniModa.ttf")
+        if not all((logo_path, manrope_path, bodoni_path)):
             return HttpResponse("Le logo ou les polices EVENZA sont introuvables dans les fichiers statiques.", status=503)
-        logo = svg2rlg(logo_path)
-        if logo is None:
-            return HttpResponse("Le logo EVENZA ne peut pas être chargé.", status=503)
 
         with TemporaryDirectory(prefix="evenza-pdf-") as font_dir:
             font_dir = Path(font_dir)
@@ -186,7 +182,10 @@ class ProgrammesPdfView(TemplateView):
             def register_project_font(source, family, weight):
                 font = FontToolsTTFont(source)
                 if "fvar" in font:
-                    instantiateVariableFont(font, {"wght": weight}, inplace=True)
+                    # on fige tous les axes (graisse demandée, les autres à leur valeur par défaut)
+                    axes = {a.axisTag: a.defaultValue for a in font["fvar"].axes}
+                    axes["wght"] = weight
+                    instantiateVariableFont(font, axes, inplace=True)
                 font.flavor = None
                 ttf_path = font_dir / f"{family}-{weight}.ttf"
                 font.save(ttf_path)
@@ -195,17 +194,17 @@ class ProgrammesPdfView(TemplateView):
                 pdfmetrics.registerFont(TTFont(font_name, str(ttf_path)))
                 return font_name
 
-            inter = register_project_font(inter_path, "EvenzaInter", 400)
-            inter_bold = register_project_font(inter_path, "EvenzaInter", 600)
-            display = register_project_font(cormorant_path, "EvenzaCormorant", 600)
-            pdfmetrics.registerFontFamily(inter, normal=inter, bold=inter_bold, italic=inter, boldItalic=inter_bold)
+            texte = register_project_font(manrope_path, "EvenzaManrope", 400)
+            texte_gras = register_project_font(manrope_path, "EvenzaManrope", 600)
+            display = register_project_font(bodoni_path, "EvenzaBodoni", 500)
+            pdfmetrics.registerFontFamily(texte, normal=texte, bold=texte_gras, italic=texte, boldItalic=texte_gras)
 
-            body = ParagraphStyle("EvenzaBody", fontName=inter, fontSize=10, leading=15, textColor=colors.HexColor("#342630"), spaceAfter=2 * mm)
-            label = ParagraphStyle("EvenzaLabel", parent=body, fontName=inter_bold, textColor=primary, spaceAfter=0)
+            body = ParagraphStyle("EvenzaBody", fontName=texte, fontSize=10, leading=15, textColor=primary, spaceAfter=2 * mm)
+            label = ParagraphStyle("EvenzaLabel", parent=body, fontName=texte_gras, textColor=primary, spaceAfter=0)
             event_title = ParagraphStyle("EvenzaEventTitle", fontName=display, fontSize=26, leading=30, textColor=primary, spaceAfter=4 * mm)
-            section_title = ParagraphStyle("EvenzaSectionTitle", fontName=inter_bold, fontSize=15, leading=20, textColor=primary, spaceBefore=5 * mm, spaceAfter=3 * mm)
-            session_title = ParagraphStyle("EvenzaSessionTitle", fontName=inter_bold, fontSize=11, leading=15, textColor=primary, spaceBefore=3 * mm, spaceAfter=1 * mm, keepWithNext=True)
-            session_date = ParagraphStyle("EvenzaSessionDate", parent=body, fontName=inter, textColor=muted, spaceAfter=1 * mm, keepWithNext=True)
+            section_title = ParagraphStyle("EvenzaSectionTitle", fontName=texte_gras, fontSize=15, leading=20, textColor=primary, spaceBefore=5 * mm, spaceAfter=3 * mm)
+            session_title = ParagraphStyle("EvenzaSessionTitle", fontName=texte_gras, fontSize=11, leading=15, textColor=primary, spaceBefore=3 * mm, spaceAfter=1 * mm, keepWithNext=True)
+            session_date = ParagraphStyle("EvenzaSessionDate", parent=body, fontName=texte, textColor=muted, spaceAfter=1 * mm, keepWithNext=True)
             story = [
                 Paragraph(escape(evenement.titre), event_title),
                 Paragraph(f"<b>Date de début :</b> {django_timezone.localtime(evenement.date_debut):%d/%m/%Y à %H:%M}", body),
@@ -233,28 +232,27 @@ class ProgrammesPdfView(TemplateView):
             )
 
             def draw_page(canvas, document):
-                self._header(canvas, document, logo, renderPDF, inter_bold, primary, accent, mm)
+                self._header(canvas, document, logo_path, texte_gras, primary, accent, mm)
                 self._footer(canvas, document)
 
             doc.build(story, onFirstPage=draw_page, onLaterPages=draw_page)
         return response
 
     @staticmethod
-    def _header(canvas, doc, logo, render_pdf, font_name, primary, accent, mm):
+    def _header(canvas, doc, logo_path, font_name, primary, accent, mm):
         from reportlab.lib.pagesizes import A4
+        from reportlab.lib.utils import ImageReader
 
         canvas.saveState()
+        logo = ImageReader(logo_path)
+        largeur, hauteur = logo.getSize()
         logo_height = 11 * mm
-        scale = logo_height / logo.height
+        logo_width = logo_height * largeur / hauteur
         x, y = 20 * mm, A4[1] - 23 * mm
-        canvas.saveState()
-        canvas.translate(x, y)
-        canvas.scale(scale, scale)
-        render_pdf.draw(logo, canvas, 0, 0)
-        canvas.restoreState()
+        canvas.drawImage(logo, x, y, width=logo_width, height=logo_height, mask="auto")
         canvas.setFont(font_name, 13)
         canvas.setFillColor(primary)
-        canvas.drawString(x + logo_height + 3 * mm, y + 3.2 * mm, "EVENZA")
+        canvas.drawString(x + logo_width + 3 * mm, y + 3.2 * mm, "ÉVENZA")
         canvas.setStrokeColor(accent)
         canvas.setLineWidth(0.8)
         canvas.line(20 * mm, y - 4 * mm, A4[0] - 20 * mm, y - 4 * mm)
@@ -266,7 +264,7 @@ class ProgrammesPdfView(TemplateView):
         from reportlab.lib.units import mm
         canvas.saveState()
         canvas.setFont("Helvetica", 8)
-        canvas.setFillColorRGB(0.32, 0.18, 0.23)
+        canvas.setFillColorRGB(0.22, 0.19, 0.17)  # ink #38302C
         canvas.drawString(18 * mm, 10 * mm, "EVENZA")
         canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"Page {doc.page}")
         canvas.restoreState()

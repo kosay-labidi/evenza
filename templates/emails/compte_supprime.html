@@ -1,0 +1,14 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Votre compte a été supprimé : voici ce qui a été effacé et ce qui est conservé.{% endblock %}
+{% block surtitre %}Compte supprimé{% endblock %}
+{% block titre %}Au revoir, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 16px 0;">Votre compte Évenza a été supprimé, comme vous l'avez demandé.</p>
+<ul style="margin:0 0 20px 0;padding-left:20px;">
+  <li style="margin-bottom:6px;">Vos données personnelles (nom, coordonnées, photo) ont été effacées.</li>
+  <li style="margin-bottom:6px;">Vos billets à venir ont été annulés et les places libérées.</li>
+  <li>Vos réservations passées et vos demandes sont conservées de façon anonyme, pour les statistiques de l'agence.</li>
+</ul>
+<p style="margin:0 0 20px 0;">Si vous n'êtes pas à l'origine de cette suppression, contactez l'agence au plus vite en répondant à cet e-mail.</p>
+{% endblock %}
+{% block raison %}Vous recevez ce dernier e-mail à l'adresse de votre ancien compte, pour confirmer sa suppression.{% endblock %}

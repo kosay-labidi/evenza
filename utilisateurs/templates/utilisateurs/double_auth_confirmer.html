@@ -1,0 +1,9 @@
+{% extends "auth_base.html" %}{% load static %}{% block title %}Activer la double authentification{% endblock %}
+{% block card %}
+<div class="auth-head"><div class="icon-badge" aria-hidden="true">{% include "partials/icon.html" with nom="bouclier" taille=26 %}</div>
+  <h1>Activer la double authentification</h1>
+  <p class="muted">Saisissez le code envoyé à <strong>{{ email_masque }}</strong> (valable {{ minutes }} minutes). Il prouve que cette adresse reçoit bien vos codes.</p></div>
+{% include "utilisateurs/_code_saisie.html" %}
+<p class="auth-alt"><a href="{% url 'utilisateurs:profil' %}?onglet=securite">← Retour à Mon profil</a></p>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/code_verification.js' %}?v=1" defer></script>{% endblock %}

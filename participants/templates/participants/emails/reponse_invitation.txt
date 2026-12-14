@@ -1,0 +1,13 @@
+{% autoescape off %}Bonjour {{ expediteur.get_full_name|default:expediteur.username }},
+
+{{ nom_invite }} a {% if acceptee %}accepté{% else %}refusé{% endif %} votre invitation à « {{ evenement.titre }} ».
+
+Date de la réponse : {{ invitation.date_reponse|date:"d/m/Y à H:i" }}
+{% if liste_attente %}
+L'événement est complet : sa réservation est sur la liste d'attente. Elle sera confirmée dès qu'une place se libérera.
+{% endif %}
+Suivre vos invitations :
+{{ lien }}
+
+L'équipe Évenza
+{% endautoescape %}

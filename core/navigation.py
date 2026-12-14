@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from importlib import import_module
 from typing import Callable
 
-from .permissions import est_connecte
+from .permissions import est_connecte, peut_reserver_billet
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,8 @@ APERCU = Module("apercu", "Vue d'ensemble", "core:dashboard", "apercu", est_conn
 
 # Espace personnel (« Retour au site » et « Déconnexion » sont ajoutés par le template).
 ESPACE_PERSONNEL = (
-    Module("billets", "Mes billets", "participants:mes_inscriptions", "billet", est_connecte, namespace="participants",
+    Module("billets", "Mes billets", "participants:mes_inscriptions", "billet", peut_reserver_billet,
+           namespace="participants",
            urls_actives=("mes_inscriptions", "billet", "avis", "reserver", "inscrire", "annuler")),
     Module("profil", "Mon profil", "utilisateurs:profil", "profil", est_connecte, namespace="utilisateurs",
            urls_actives=("profil",)),
@@ -52,8 +53,19 @@ def modules():
     return [import_module(f"{app}.navigation").MODULE for app in ORDRE_MODULES]
 
 
+def espace_personnel():
+    """Pages personnelles : celles ci-dessus, puis celles qu'une gestion déclare dans la variable
+    facultative ``ESPACE`` de son ``<app>/navigation.py`` (ex. « Mes demandes » pour le client,
+    avec ``acces=acces_espace_client``), et « Mon profil » toujours en dernier, pour tous les rôles.
+    Chaque lien n'est affiché qu'aux rôles autorisés par son ``acces``."""
+    declares = [m for app in ORDRE_MODULES for m in getattr(import_module(f"{app}.navigation"), "ESPACE", ())]
+    communs = [m for m in ESPACE_PERSONNEL if m.cle != "profil"]
+    profil = [m for m in ESPACE_PERSONNEL if m.cle == "profil"]
+    return (*communs, *declares, *profil)
+
+
 def get_module(cle):
-    for m in [APERCU, *modules(), *ESPACE_PERSONNEL]:
+    for m in [APERCU, *modules(), *espace_personnel()]:
         if m.cle == cle:
             return m
     raise KeyError(f"Module inconnu : {cle!r}")
@@ -65,7 +77,7 @@ def module_actif(request):
     if not match:
         return None
     ns, url = match.namespace, match.url_name
-    for m in ESPACE_PERSONNEL:                       # d'abord les pages personnelles (plus spécifiques)
+    for m in espace_personnel():                     # d'abord les pages personnelles (plus spécifiques)
         if m.namespace == ns and url in m.urls_actives:
             return m.cle
     if ns == "core" and url == "dashboard":
@@ -91,6 +103,6 @@ def navigation_pour(request):
                 "description": m.description, "actif": m.cle == actif, "sous_liens": sous}
 
     principale = [item(APERCU)] + [item(m) for m in modules() if m.acces(user)]
-    personnelle = [item(m, avec_sous_liens=False) for m in ESPACE_PERSONNEL if m.acces(user)]
+    personnelle = [item(m, avec_sous_liens=False) for m in espace_personnel() if m.acces(user)]
     courant = next((i for i in principale + personnelle if i["actif"]), None)
     return {"principale": principale, "personnelle": personnelle, "actif": courant}

@@ -1,0 +1,12 @@
+{% load espace_participant %}{% invitations_en_attente request.user as nb_inv %}
+{% include "participants/_pe_style.html" %}
+<nav class="pe-nav no-print" aria-label="Mon espace">
+  {% with n=request.resolver_match.url_name %}
+  <a href="{% url 'participants:mes_inscriptions' %}" {% if n == 'mes_inscriptions' %}aria-current="page"{% endif %}>Mes billets</a>
+  <a href="{% url 'participants:decouvrir' %}" {% if n == 'decouvrir' %}aria-current="page"{% endif %}>Découvrir</a>
+  <a href="{% url 'participants:favoris' %}" {% if n == 'favoris' %}aria-current="page"{% endif %}>Mes favoris</a>
+  <a href="{% url 'participants:mes_invitations' %}" {% if n == 'mes_invitations' %}aria-current="page"{% endif %}>Invitations{% if nb_inv %}<span class="pe-n">{{ nb_inv }}</span>{% endif %}</a>
+  <a href="{% url 'participants:mes_reclamations' %}" {% if n == 'mes_reclamations' or n == 'reclamation_creer' or n == 'reclamation_detail' %}aria-current="page"{% endif %}>Réclamations</a>
+  <a href="{% url 'participants:historique' %}" {% if n == 'historique' %}aria-current="page"{% endif %}>Historique</a>
+  {% endwith %}
+</nav>

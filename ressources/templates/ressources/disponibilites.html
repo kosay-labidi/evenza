@@ -1,0 +1,61 @@
+{% extends "ressources/base.html" %}
+{% block title %}Disponibilités{% endblock %}
+{% block banner %}
+<section class="page-banner">
+  <div>
+    <span class="eyebrow">RESSOURCES / MÉTIER AVANCÉ</span>
+    <h1>Disponibilités</h1>
+    <p>Quelles ressources sont libres pendant une période donnée ?</p>
+  </div>
+  <div class="actions">
+  <a class="btn ghost sm" href="{% url 'ressources:liste' %}">← Retour</a>
+  </div>
+</section>
+{% endblock %}
+{% block content %}
+
+<div class="card res-card">
+  <form class="formgrid" method="get">
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <div class="field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <button class="btn primary" type="submit">Vérifier</button>
+  </form>
+</div>
+
+{% if lignes is not None %}
+  {% if lignes %}
+  <div class="table-wrap" style="margin-top:24px">
+    <table class="table">
+      <thead><tr><th>PHOTO</th><th>RESSOURCE</th><th>CATÉGORIE</th><th>STOCK TOTAL</th><th>DÉJÀ AFFECTÉE</th><th>DISPONIBLE</th><th></th></tr></thead>
+      <tbody>
+      {% for l in lignes %}
+        <tr>
+          <td>{% include "ressources/_photo.html" with ressource=l.ressource %}</td>
+          <td>{{ l.ressource.nom }}</td>
+          <td>{{ l.ressource.get_categorie_display }}</td>
+          <td>{{ l.ressource.quantite_totale }}</td>
+          <td>{{ l.affectee }}</td>
+          <td>
+            {% if l.utilisable %}
+              <span class="badge {% if l.disponible > 0 %}good{% else %}warn{% endif %}">{{ l.disponible }}</span>
+            {% else %}
+              <span class="badge warn">{{ l.ressource.get_etat_display }}</span>
+            {% endif %}
+          </td>
+          <td><a class="btn ghost sm" href="{% url 'ressources:detail' l.ressource.pk %}">Ouvrir</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card res-card empty">Aucune ressource dans cette catégorie.</div>
+  {% endif %}
+{% endif %}
+{% endblock %}

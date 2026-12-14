@@ -1,0 +1,129 @@
+/* Vue Carte + « Meilleurs matchs » (liste des prestataires, ?vue=carte). Classes cm-.
+   Palette Champagne seulement, aucun vert : les tuiles OpenStreetMap passent sous un filtre sépia léger. */
+.cm,.cm-vues,.cm-indispo{--cm-fond:#FBF8F3;--cm-bord:#F1E9DE;--cm-sable:#E5D5C3;--cm-or:#C5A880;--cm-bronze:#A58A68;
+  --cm-fort:#8A6D4B;--cm-pale:#D9C9B4;--cm-encre:#38302C;--cm-rouge:#B5533C;--cm-badge:#F3EADC;--cm-badge-txt:#7d6447;
+  --cm-display:"Bodoni Moda",Didot,"Times New Roman",serif;--cm-texte:Manrope,system-ui,sans-serif;--cm-main:Caveat,"Segoe Script",cursive}
+
+/* ---- bouton segmenté Grille | Carte ---- */
+.cm-vues{display:inline-flex;padding:3px;border:1px solid var(--cm-bord);border-radius:99px;background:#fff}
+.cm-vue{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:99px;font:600 12.5px/1 var(--cm-texte);
+  color:var(--cm-badge-txt);text-decoration:none;transition:background .2s,color .2s}
+.cm-vue:hover{background:var(--cm-fond);color:var(--cm-encre)}
+.cm-vue[aria-current=true]{background:var(--cm-badge);color:var(--cm-encre)}
+.cm-vue:focus-visible{outline:2px solid var(--cm-or);outline-offset:2px}
+
+/* ---- mise en page ---- */
+.cm{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:18px;margin-top:8px;font-family:var(--cm-texte);color:var(--cm-encre)}
+.cm-gauche{display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid var(--cm-bord);border-radius:18px;overflow:hidden;
+  box-shadow:0 1px 2px rgba(56,48,44,.04),0 8px 24px rgba(56,48,44,.05)}
+.cm-barre{display:grid;grid-template-columns:minmax(0,1fr) 190px 190px;align-items:center;gap:12px 24px;padding:14px 18px;border-bottom:1px solid var(--cm-bord);background:var(--cm-fond)}
+.cm-lieu{min-width:0;margin:0;font-size:13px;color:var(--cm-badge-txt)}
+.cm-lieu b{font:italic 400 18px/1.1 var(--cm-display);color:var(--cm-encre)}
+.cm-lieu small{display:block;margin-top:3px;font-size:11px;color:var(--cm-bronze)}
+.cm-curseur{display:flex;flex-direction:column;gap:6px;min-width:170px;font:700 10px/1 var(--cm-texte);letter-spacing:.14em;text-transform:uppercase;color:var(--cm-bronze)}
+.cm-curseur output{margin-left:6px;font:600 12px/1 var(--cm-texte);letter-spacing:0;text-transform:none;color:var(--cm-encre)}
+.cm-curseur input[type=range]{width:100%;height:18px;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none;cursor:pointer;-webkit-appearance:none;appearance:none}
+.cm-curseur input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:var(--cm-sable)}
+.cm-curseur input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:var(--cm-sable)}
+.cm-curseur input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:var(--cm-or)}
+.cm-curseur input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:#fff;border:2px solid var(--cm-or);box-shadow:0 1px 4px rgba(56,48,44,.2)}
+.cm-curseur input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#fff;border:2px solid var(--cm-or)}
+.cm-curseur input[type=range]:focus-visible{outline:2px solid var(--cm-or);outline-offset:3px;border-radius:4px}
+
+.cm-carte-z{position:relative;flex:1;min-height:600px}
+.cm-carte{position:absolute;inset:0;background:var(--cm-bord)}
+.cm .leaflet-container{font-family:var(--cm-texte);background:#FBF8F3}
+/* niveaux de gris puis sépia : aucun vert, fond clair et chaud (dans l'esprit Positron) */
+.cm .cm-tuiles{filter:grayscale(1) sepia(.32) brightness(1.06) contrast(.86)}
+/* tuiles indisponibles : fond uni champagne, les points restent */
+.cm-sans-tuiles .leaflet-tile-pane{display:none}
+.cm-sans-tuiles .cm-carte,.cm-sans-tuiles .leaflet-container{background:#FBF8F3}
+.cm-message{position:absolute;z-index:500;top:12px;left:50%;transform:translateX(-50%);margin:0;padding:6px 14px;border:1px solid var(--cm-bord);border-radius:99px;
+  background:#fff;font:600 11.5px/1 var(--cm-texte);color:var(--cm-bronze);box-shadow:0 2px 8px rgba(56,48,44,.06);pointer-events:none}
+.cm .leaflet-control-attribution{background:rgba(255,253,248,.85);color:var(--cm-badge-txt);font-size:10px}
+.cm .leaflet-control-attribution a{color:var(--cm-bronze)}
+.cm .leaflet-bar a{color:var(--cm-encre);background:#fff;border-color:var(--cm-bord)}
+.cm .leaflet-bar a:hover{background:var(--cm-fond)}
+
+/* marqueurs : rond avec le score au centre */
+.cm-marqueur{background:none;border:0}
+.cm-pt{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font:700 12px/1 var(--cm-texte);color:#fff;
+  border:2px solid #fff;box-shadow:0 2px 8px rgba(56,48,44,.28);transition:transform .2s,box-shadow .2s,opacity .2s;cursor:pointer}
+.cm-pt.s75{background:var(--cm-fort)}
+.cm-pt.s50{background:var(--cm-or);color:var(--cm-encre)}
+.cm-pt.s0{background:var(--cm-pale);color:var(--cm-encre)}
+.cm-pt.pale{opacity:.45;box-shadow:none;border-style:dashed;border-color:var(--cm-bronze)}
+.cm-pt.on{transform:scale(1.28);opacity:1;box-shadow:0 0 0 4px rgba(197,168,128,.45),0 6px 16px rgba(56,48,44,.3)}
+/* épingle du lieu (encre, déplaçable) */
+.cm-epingle{background:none;border:0}
+.cm-epingle span{position:relative;display:block;width:26px;height:26px;margin:2px 0 0 1px;border-radius:50% 50% 50% 0;background:var(--cm-encre);transform:rotate(-45deg);
+  box-shadow:0 4px 10px rgba(56,48,44,.35)}
+.cm-epingle span::after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--cm-or)}
+.leaflet-dragging .cm-epingle span{box-shadow:0 10px 18px rgba(56,48,44,.3)}
+
+/* salles connues (bas gauche) et légende (bas droite) */
+.cm-salles,.cm-legende{position:absolute;z-index:500;bottom:26px;display:flex;flex-wrap:wrap;gap:6px;max-width:48%;margin:0;padding:8px;
+  background:rgba(255,253,248,.92);border:1px solid var(--cm-bord);border-radius:14px;box-shadow:0 4px 14px rgba(56,48,44,.08);list-style:none}
+.cm-salles{left:12px;align-items:center}
+.cm-salles>span{font:700 9.5px/1 var(--cm-texte);letter-spacing:.14em;text-transform:uppercase;color:var(--cm-bronze);margin:0 2px}
+.cm-salle{padding:5px 10px;border:1px solid var(--cm-sable);border-radius:99px;background:#fff;font:600 11.5px/1 var(--cm-texte);color:var(--cm-badge-txt);cursor:pointer}
+.cm-salle:hover,.cm-salle[aria-pressed=true]{background:var(--cm-badge);border-color:var(--cm-or);color:var(--cm-encre)}
+.cm-legende{right:12px;flex-direction:column;gap:5px;font-size:11px;color:var(--cm-badge-txt)}
+.cm-legende li{display:flex;align-items:center;gap:7px}
+.cm-pt-l{display:inline-block;width:11px;height:11px;border-radius:50%}
+.cm-pt-l.s75{background:var(--cm-fort)}.cm-pt-l.s50{background:var(--cm-or)}.cm-pt-l.s0{background:var(--cm-pale)}
+.cm-pt-l.pale{background:var(--cm-pale);opacity:.5;box-shadow:inset 0 0 0 1px var(--cm-bronze)}
+.cm-epingle-l{display:inline-block;width:10px;height:10px;border-radius:50% 50% 50% 0;background:var(--cm-encre);transform:rotate(-45deg)}
+
+/* ---- liste « Meilleurs matchs » (420 px) ---- */
+.cm-droite{display:flex;flex-direction:column;min-width:0;max-height:calc(600px + 66px);padding:20px 18px 12px;background:#fff;border:1px solid var(--cm-bord);
+  border-radius:18px;box-shadow:0 1px 2px rgba(56,48,44,.04),0 8px 24px rgba(56,48,44,.05)}
+.cm-droite h2{margin:0;font:400 28px/1.05 var(--cm-display);text-transform:none;letter-spacing:-.01em;color:var(--cm-encre)}
+.cm-droite h2 em{font-style:italic;color:var(--cm-bronze)}
+.cm-compte{margin:6px 0 12px;font-size:12px;color:var(--cm-bronze)}
+.cm-liste{flex:1;margin:0 -6px;padding:0 6px;overflow:auto;list-style:none}
+.cm-item{position:relative;display:grid;grid-template-columns:52px 1fr;gap:12px;padding:14px 10px;border-radius:14px;border:1px solid transparent;
+  cursor:pointer;transition:background .2s,border-color .2s}
+.cm-item+.cm-item{margin-top:4px}
+.cm-item:hover{background:var(--cm-fond)}
+.cm-item.on{background:var(--cm-fond);border-color:var(--cm-or)}
+.cm-item.pale{opacity:.62}
+.cm-item:focus-visible{outline:2px solid var(--cm-or);outline-offset:1px}
+.cm-anneau{--p:0;--c:var(--cm-or);display:grid;place-items:center;width:52px;height:52px;border-radius:50%;
+  background:conic-gradient(var(--c) calc(var(--p)*1%),var(--cm-bord) 0)}
+.cm-anneau b{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#fff;font:400 18px/1 var(--cm-display);color:var(--cm-encre)}
+.cm-anneau.s75{--c:var(--cm-fort)}.cm-anneau.s0{--c:var(--cm-pale)}
+.cm-item h3{margin:2px 0 2px;font:italic 400 18px/1.15 var(--cm-display);text-transform:none;letter-spacing:0;color:var(--cm-encre)}
+.cm-sous{margin:0;font-size:12px;color:var(--cm-bronze)}
+.cm-raisons{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 0;padding:0;list-style:none}
+.cm-raisons li{padding:4px 9px;border-radius:99px;background:var(--cm-badge);color:var(--cm-badge-txt);font:600 11px/1.1 var(--cm-texte)}
+.cm-raisons li.moins{background:#F7E9E4;color:var(--cm-rouge)}
+.cm-raisons li.plus::before{content:"✓ ";opacity:.7}
+.cm-bas{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+.cm-prix{font-size:12px;color:var(--cm-badge-txt)}
+.cm-prix b{font:400 17px/1 var(--cm-display);color:var(--cm-encre)}
+.cm-reserver{padding:7px 14px;border:1px solid var(--cm-sable);border-radius:99px;background:#fff;font:600 12px/1 var(--cm-texte);color:var(--cm-badge-txt);text-decoration:none}
+.cm-reserver:hover{background:var(--cm-badge);border-color:var(--cm-or);color:var(--cm-encre)}
+.cm-meilleur{position:absolute;top:6px;right:10px;font:600 19px/1 var(--cm-main);color:var(--cm-bronze);transform:rotate(-4deg)}
+.cm-vide{padding:28px 10px;text-align:center;color:var(--cm-bronze);font-size:13px}
+
+.cm-indispo{margin-top:10px;padding:36px 24px;text-align:center;background:#fff;border:1px dashed var(--cm-sable);border-radius:18px;color:var(--cm-badge-txt)}
+.cm-indispo b{display:block;margin-bottom:6px;font:italic 400 24px/1.1 var(--cm-display);color:var(--cm-encre)}
+
+/* ---- mobile : la carte au-dessus, la liste en dessous ---- */
+@media (max-width:1080px){
+  .cm{grid-template-columns:1fr}
+  .cm-barre{grid-template-columns:1fr 1fr}
+  .cm-lieu{grid-column:1/-1}
+  .cm-carte-z{min-height:430px}
+  .cm-droite{max-height:none}
+  .cm-liste{overflow:visible}
+}
+@media (max-width:600px){
+  .cm-salles,.cm-legende{position:static;max-width:none;margin:8px;border-radius:12px}
+  .cm-legende{flex-direction:row;gap:6px 14px}
+  .cm-carte-z{display:flex;flex-direction:column;min-height:0}
+  .cm-carte{position:relative;inset:auto;height:380px}
+  .cm-barre{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){.cm-pt,.cm-item,.cm-vue{transition:none}}

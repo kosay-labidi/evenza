@@ -1,0 +1,20 @@
+{% extends "app_base.html" %}{% block title %}Découvrir les événements{% endblock %}
+{% block banner %}{% include "partials/banner.html" with sur_titre="Mon espace" titre="Découvrir les événements" texte="Parcourez les événements à venir et gardez vos coups de cœur dans vos favoris." %}{% endblock %}
+{% block content %}
+{% include "participants/_espace_nav.html" %}
+<form class="filters no-print" method="get" role="search" style="grid-template-columns:1fr auto auto"><input type="search" name="q" value="{{ q }}" placeholder="Titre, ville, catégorie…" aria-label="Rechercher un événement"><button class="btn primary sm" type="submit">Rechercher</button>{% if q %}<a class="btn ghost sm" href="{{ request.path }}">Effacer</a>{% endif %}</form>
+{% if object_list %}<div class="pe-cards">{% for e in object_list %}{% if e.pk in favoris_ids %}{% include "participants/_carte_evenement.html" with favori=True %}{% else %}{% include "participants/_carte_evenement.html" with favori=False %}{% endif %}{% endfor %}</div>
+{% else %}{% include "partials/empty_state.html" with icone="participants" titre="Aucun événement" texte="Aucun événement à venir ne correspond à votre recherche." %}{% endif %}
+{% include "partials/pagination.html" %}
+
+<script>
+document.querySelectorAll("form.js-fav").forEach(f => f.addEventListener("submit", async ev => {
+  const b = f.querySelector("button"); if (!window.fetch) return; ev.preventDefault();
+  try {
+    const r = await fetch(f.action, {method: "POST", headers: {"Accept": "application/json", "X-CSRFToken": f.querySelector("[name=csrfmiddlewaretoken]").value}, credentials: "same-origin"});
+    if (!r.ok) throw 0; const d = await r.json(); b.setAttribute("aria-pressed", d.favori);
+    b.setAttribute('aria-label', (d.favori ? 'Retirer « ' : 'Ajouter « ') + d.titre + (d.favori ? ' » des favoris' : ' » aux favoris'));
+  } catch (e) { f.submit(); }
+}));
+</script>
+{% endblock %}

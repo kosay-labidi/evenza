@@ -1,18 +1,31 @@
 from django.urls import path
 
-from . import views
+from . import views, views_avance, views_calendrier, views_inventaire, views_maintenance, views_qr
 
 app_name = "ressources"
+
 urlpatterns = [
     path("", views.RessourceListView.as_view(), name="liste"),
     path("nouvelle/", views.RessourceCreateView.as_view(), name="creer"),
-    path("evenement/<int:evenement_pk>/affecter/", views.AffectationCreateView.as_view(), name="affecter"),
-    # ressource : détail, modification, suppression
     path("<int:pk>/", views.RessourceDetailView.as_view(), name="detail"),
     path("<int:pk>/modifier/", views.RessourceUpdateView.as_view(), name="modifier"),
     path("<int:pk>/supprimer/", views.RessourceDeleteView.as_view(), name="supprimer"),
-    # affectations : liste, modification, suppression
-    path("affectations/", views.AffectationListView.as_view(), name="affectations"),
-    path("affectation/<int:pk>/modifier/", views.AffectationUpdateView.as_view(), name="affectation_modifier"),
-    path("affectation/<int:pk>/supprimer/", views.AffectationDeleteView.as_view(), name="affectation_supprimer"),
+    path("<int:pk>/affecter/", views.affecter, name="affecter"),
+    path("affectations/<int:pk>/annuler/", views.annuler_affectation, name="annuler_affectation"),
+    # métiers avancés
+    path("disponibilites/", views_avance.disponibilites, name="disponibilites"),
+    path("conflits/", views_avance.conflits, name="conflits"),
+    path("affectation-automatique/", views_avance.auto_affectation, name="auto_affectation"),
+    path("calendrier/", views_calendrier.calendrier_global, name="calendrier"),
+    path("<int:pk>/calendrier/", views_calendrier.calendrier_ressource, name="calendrier_ressource"),
+    # QR code des lots
+    path("scanner/", views_qr.scanner, name="scanner"),
+    path("lots/<uuid:code>/", views_qr.lot, name="lot"),
+    path("lots/<uuid:code>/qr.svg", views_qr.image_qr, name="lot_qr"),
+    path("lots/<uuid:code>/etiquette/", views_qr.etiquette, name="lot_etiquette"),
+    # inventaire physique
+    path("inventaire/", views_inventaire.liste, name="inventaire"),
+    path("<int:pk>/inventaire/", views_inventaire.compter, name="inventaire_compter"),
+    # maintenance préventive
+    path("<int:pk>/revision/", views_maintenance.enregistrer_revision, name="revision"),
 ]

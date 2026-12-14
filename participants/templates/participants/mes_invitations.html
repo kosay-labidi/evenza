@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}{% block title %}Mes invitations{% endblock %}
+{% block banner %}{% include "partials/banner.html" with sur_titre="Mon espace" titre="Mes invitations" texte="Acceptez ou refusez les invitations reçues des organisateurs." %}{% endblock %}
+{% block content %}
+{% include "participants/_espace_nav.html" %}
+<div class="table-wrap"><table class="table"><thead><tr><th>Événement</th><th>Date</th><th>De la part de</th><th>Catégorie</th><th>Statut</th><th></th></tr></thead><tbody>
+{% for inv in object_list %}<tr>
+  <td><a href="{{ inv.evenement.get_absolute_url }}">{{ inv.evenement.titre }}</a>{% if inv.message %}<br><small class="muted">« {{ inv.message }} »</small>{% endif %}</td>
+  <td>{{ inv.evenement.date_debut|date:"d/m/Y H:i" }}</td><td>{{ inv.envoyee_par|default:"—" }}</td>
+  <td><span class="pe-cat {{ inv.categorie|lower }}">{{ inv.get_categorie_display }}</span></td>
+  <td><span class="badge {% if inv.statut == 'ACCEPTEE' %}confirmee{% elif inv.statut == 'REFUSEE' %}annulee{% else %}attente{% endif %}">{{ inv.get_statut_display }}</span></td>
+  <td class="row-actions">{% if inv.statut == "EN_ATTENTE" %}
+    <form method="post" action="{% url 'participants:invitation_repondre' inv.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="action" value="accepter"><button class="btn primary sm" type="submit">Accepter</button></form>
+    <form method="post" action="{% url 'participants:invitation_repondre' inv.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="action" value="refuser"><button class="btn ghost sm" type="submit">Refuser</button></form>
+  {% elif inv.inscription %}<a class="btn ghost sm" href="{{ inv.inscription.get_absolute_url }}">Voir mon billet</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="muted">Aucune invitation reçue.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

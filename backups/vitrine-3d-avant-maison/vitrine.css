@@ -1,0 +1,204 @@
+/* Évenza · vitrine 3D des prestataires (prestataires/vitrine.vz-html). Repris de la maquette « maquette-vitrine.vz-html ».
+   Toutes les classes sont préfixées « vz- » (les boutons du site découpent leur texte en <span class="ch">).
+   Polices et palette du site : Bodoni Moda, Manrope ; #F7F2EA, #E5D5C3, #C5A880, #A58A68, #38302C. */
+body.vz-page{--ivoire:#F7F2EA;--sable:#E5D5C3;--or:#C5A880;--bronze:#A58A68;--encre:#38302C;--rouge:#B5533C;--vert:#5E7A5A;
+ height:100%;overflow:hidden;background:#EFE4D6;font-family:Manrope,sans-serif;color:var(--encre);margin:0;padding:0}
+html:has(body.vz-page){height:100%;overflow:hidden}
+/* remise à zéro sans poids (:where) : les règles .vz-… gardent la main */
+:where(body.vz-page) *{box-sizing:border-box;margin:0;padding:0}
+:where(body.vz-page) button{font-family:inherit;cursor:pointer;text-transform:none;letter-spacing:normal;min-height:0;min-width:0;line-height:normal}
+:where(body.vz-page) a{color:inherit;text-decoration:none}
+/* styles globaux du site neutralisés sur cette page (titres en capitales, champs pleine largeur…) */
+body.vz-page h1,body.vz-page h2,body.vz-page h3{text-transform:none;letter-spacing:normal;color:inherit}
+body.vz-page select,body.vz-page input{width:auto;min-height:0;box-shadow:none}
+body.vz-page label{margin:0}
+.vz-scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.vz-ui{position:fixed;z-index:5}
+.vz-logo{top:22px;left:26px;display:flex;align-items:center;gap:10px}
+.vz-mono{width:34px;height:34px;border-radius:50%;background:var(--encre);color:var(--or);display:grid;place-items:center;font:italic 19px 'Bodoni Moda'}
+.vz-logo b{font:600 15px Manrope;letter-spacing:.32em;transition:color .8s}
+.vz-fil{top:28px;left:200px;font-size:12px;color:var(--bronze)}.vz-fil b{color:var(--encre);font-weight:600}
+.vz-outils{top:20px;right:24px;display:flex;gap:8px;align-items:center}
+.vz-pilule{display:flex;background:rgba(255,253,248,.85);backdrop-filter:blur(8px);border-radius:999px;padding:3px;box-shadow:0 4px 14px rgba(80,60,40,.1)}
+.vz-pilule button{border:0;background:none;height:30px;padding:0 12px;border-radius:999px;font:600 12px Manrope;color:var(--bronze)}
+.vz-pilule button.vz-on{background:var(--encre);color:var(--or)}
+.vz-rond{width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,253,248,.85);backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(80,60,40,.1);position:relative;font-size:15px;color:var(--encre)}
+.vz-rond sup{position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;border-radius:99px;background:var(--rouge);color:#fff;font:700 10px/17px Manrope;text-align:center;display:none}
+.vz-titre{top:62px;left:0;right:0;text-align:center;pointer-events:none;transition:opacity .6s,transform .6s}
+.vz-titre small{display:block;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--bronze);font-weight:700}
+.vz-titre h1{font:italic 400 clamp(44px,6vw,76px)/1 'Bodoni Moda';margin-top:4px;transition:color .8s}
+.vz-titre p{font-size:12px;color:#8a7a6c;margin-top:6px}
+.vz-titre.vz-cache{opacity:0;transform:translateY(-14px)}
+body.vz-soir .vz-titre h1,body.vz-soir .vz-logo b{color:#F7F2EA}body.vz-soir .vz-titre p,body.vz-soir .vz-fil{color:#E5D5C3}body.vz-soir .vz-fil b{color:#fff}
+/* étiquette flottante au survol */
+.vz-nomflot{position:fixed;z-index:4;pointer-events:none;transform:translate(-50%,-100%);background:rgba(255,253,248,.95);border-radius:999px;padding:6px 14px;font:400 15px 'Bodoni Moda';white-space:nowrap;box-shadow:0 6px 16px rgba(60,45,30,.15);opacity:0;transition:opacity .25s}
+.vz-nomflot small{font:600 10px Manrope;color:var(--bronze);margin-left:6px}
+.vz-nomflot.vz-on{opacity:1}
+/* filtres bas */
+.vz-nav{bottom:24px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;background:rgba(255,253,248,.9);backdrop-filter:blur(10px);border-radius:999px;padding:5px 8px;box-shadow:0 8px 24px rgba(80,60,40,.14)}
+.vz-nav span{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--bronze);padding:0 10px 0 8px}
+.vz-nav button{border:0;background:none;padding:8px 13px;font:500 13px Manrope;color:#8d7c6d;border-radius:999px;position:relative}
+.vz-nav button.vz-on{color:var(--encre)}
+.vz-nav button.vz-on:after{content:"";position:absolute;left:13px;right:13px;bottom:4px;height:1.5px;background:var(--rouge)}
+.vz-astuce{bottom:82px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:600;color:var(--bronze);background:rgba(255,253,248,.85);border-radius:99px;padding:6px 14px;transition:opacity .5s;pointer-events:none}
+.vz-astuce.vz-cache{opacity:0}
+/* fiche (étiquette) */
+.vz-tag{top:50%;right:4vw;width:340px;max-height:calc(100vh - 120px);overflow:auto;transform:translate(130%,-50%) rotate(4deg);transition:transform .7s cubic-bezier(.2,.9,.3,1.1);background:#FFFDF8;border-radius:6px 6px 16px 16px;padding:30px 24px 16px;box-shadow:0 24px 60px rgba(60,45,30,.25);scrollbar-width:thin}
+.vz-tag.vz-on{transform:translate(0,-50%) rotate(-1deg)}
+.vz-tag:before{content:"";position:absolute;top:11px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid var(--or);background:var(--ivoire)}
+.vz-tag .vz-x{position:absolute;top:10px;right:12px;border:0;background:none;font-size:16px;color:var(--bronze)}
+.vz-tag small.vz-s{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--bronze);font-weight:700}
+.vz-tag h3{font:400 27px/1.1 'Bodoni Moda';margin:4px 0 2px}
+.vz-tag .vz-meta{font-size:12px;color:var(--bronze)}
+.vz-tag .vz-spec{font:italic 15px 'Bodoni Moda';color:#6e6055;margin:10px 0 4px;border-left:2px solid var(--or);padding-left:10px}
+.vz-tag .vz-lab{display:block;font-size:11px;font-weight:700;color:var(--encre);margin:16px 0 7px}
+.vz-galerie{display:flex;gap:6px;margin-top:12px}
+.vz-galerie div{flex:1;height:62px;border-radius:6px;background-size:cover;background-position:center;cursor:zoom-in;transition:transform .2s}
+.vz-galerie div:hover{transform:scale(1.05)}
+.vz-formules{display:flex;flex-direction:column;gap:6px}
+.vz-formule{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--sable);border-radius:12px;padding:9px 12px;background:#fff;text-align:left;width:100%}
+.vz-formule b{font:400 16px 'Bodoni Moda';display:block}.vz-formule span{font-size:11px;color:var(--bronze)}
+.vz-formule i{font:italic 15px 'Bodoni Moda';font-style:normal;white-space:nowrap}
+.vz-formule.vz-on{border-color:var(--encre);box-shadow:inset 0 0 0 1px var(--encre)}
+.vz-menu{background:var(--ivoire);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:12px;line-height:1.7}
+.vz-menu b{font:400 13px 'Bodoni Moda';color:var(--bronze);display:inline-block;width:64px}
+.vz-cr{display:flex;gap:5px}
+.vz-cr button{flex:1;border:1px solid var(--sable);background:#fff;border-radius:99px;padding:6px 0;font:600 11px Manrope;color:var(--encre)}
+.vz-cr button.vz-on{background:var(--encre);color:var(--ivoire);border-color:var(--encre)}
+.vz-cr button:disabled{opacity:.35;text-decoration:line-through;cursor:not-allowed}
+.vz-qte{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
+.vz-qte .vz-lab{margin:0}
+.vz-qte div{display:flex;align-items:center;gap:12px;border:1px solid var(--sable);border-radius:99px;padding:3px 10px}
+.vz-qte button{border:0;background:none;font-size:15px;color:var(--bronze);width:16px}
+.vz-total{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px}
+.vz-total b{font:400 26px 'Bodoni Moda'}.vz-total span{font-size:11px;color:var(--bronze)}
+.vz-ajout{width:100%;margin-top:12px;border:0;border-radius:999px;padding:13px;background:var(--encre);color:var(--ivoire);font:600 13px Manrope;transition:background .3s}
+.vz-ajout.vz-ok{background:var(--vert)}
+.vz-pied{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:10px;border-top:1px dashed var(--sable);font:600 9px monospace;color:#a6978a}
+.vz-code-barre{height:22px;width:90px;background:repeating-linear-gradient(90deg,var(--encre) 0 1px,transparent 1px 3px,var(--encre) 3px 5px,transparent 5px 6px,var(--encre) 6px 7px,transparent 7px 10px)}
+.vz-fleche{position:fixed;top:50%;z-index:5;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,253,248,.92);box-shadow:0 4px 14px rgba(80,60,40,.15);font-size:16px;display:none}
+.vz-fleche.vz-on{display:block}
+#vzFg{left:4vw}#vzFd{right:calc(4vw + 360px)}
+/* comparer */
+.vz-cmp{bottom:84px;left:50%;transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:.4s;background:var(--encre);color:var(--ivoire);border-radius:16px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.vz-cmp.vz-on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.vz-cmp .vz-av{display:flex}.vz-cmp .vz-av div{width:30px;height:30px;border-radius:50%;border:2px solid var(--encre);margin-left:-8px;background-size:cover;background-position:center}
+.vz-cmp button{border:0;border-radius:999px;padding:8px 14px;background:var(--or);color:#fff;font:600 12px Manrope}
+.vz-tableau{top:50%;left:50%;transform:translate(-50%,-46%) scale(.96);opacity:0;pointer-events:none;transition:.45s;width:min(860px,94vw);background:#FFFDF8;border-radius:22px;padding:28px;box-shadow:0 30px 80px rgba(40,30,20,.35);z-index:9}
+.vz-tableau.vz-on{opacity:1;transform:translate(-50%,-50%);pointer-events:auto}
+.vz-tableau h3{font:400 30px 'Bodoni Moda'}.vz-tableau h3 em{color:var(--bronze)}
+.vz-tableau .vz-x{position:absolute;top:18px;right:20px;border:0;background:none;font-size:18px;color:var(--bronze)}
+.vz-grille{display:grid;gap:0;margin-top:18px;font-size:13px}
+.vz-grille div{padding:10px 12px;border-bottom:1px solid var(--sable)}
+.vz-grille .vz-t{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--bronze)}
+.vz-grille .vz-h{font:400 19px 'Bodoni Moda'}
+.vz-grille .vz-best{color:var(--vert);font-weight:700;background:#eef2ea}
+/* sélection */
+.vz-sac{top:0;right:0;bottom:0;width:min(380px,92vw);background:#FBF7F0;transform:translateX(105%);transition:transform .55s cubic-bezier(.2,.9,.3,1);display:flex;flex-direction:column;padding:24px;box-shadow:-20px 0 50px rgba(60,45,30,.18);z-index:8}
+.vz-sac.vz-on{transform:none}
+.vz-sac h3{font:400 30px 'Bodoni Moda'}.vz-sac h3 span{font:500 12px Manrope;color:var(--bronze);margin-left:8px}
+.vz-sac .vz-x{position:absolute;top:22px;right:22px;border:0;background:none;font-size:18px;color:var(--bronze)}
+.vz-ligne{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid var(--sable);align-items:center}
+.vz-ligne .vz-im{width:54px;height:54px;border-radius:8px;background-size:cover;background-position:center;flex:none}
+.vz-ligne b{font:400 16px 'Bodoni Moda';display:block}.vz-ligne span{font-size:11px;color:var(--bronze)}
+.vz-ligne .vz-p{margin-left:auto;text-align:right;font-size:13px;white-space:nowrap}
+.vz-ligne .vz-p button{display:block;border:0;background:none;font-size:11px;color:var(--rouge);margin-top:4px;margin-left:auto}
+.vz-sac .vz-vide{font:italic 18px 'Bodoni Moda';color:var(--bronze);margin-top:30px}
+.vz-sac .vz-bas{margin-top:auto;padding-top:16px}
+.vz-sac .vz-tot{display:flex;justify-content:space-between;align-items:baseline}.vz-sac .vz-tot b{font:400 26px 'Bodoni Moda'}
+.vz-sac .vz-bas p{font-size:11px;color:#9a8a7c;margin:4px 0 14px}
+.vz-voile{position:fixed;inset:0;background:rgba(56,48,44,.3);z-index:7;opacity:0;pointer-events:none;transition:.4s}.vz-voile.vz-on{opacity:1;pointer-events:auto}
+.vz-zoomimg{position:fixed;inset:0;z-index:12;background:rgba(30,24,20,.85);display:none;place-items:center;cursor:zoom-out}
+.vz-zoomimg.vz-on{display:grid}.vz-zoomimg img{max-width:80vw;max-height:80vh;border:10px solid #FFFDF8;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+.vz-toast{position:fixed;left:50%;top:22px;transform:translate(-50%,-30px);opacity:0;background:var(--encre);color:var(--ivoire);padding:10px 20px;border-radius:999px;font-size:13px;z-index:20;transition:.35s;pointer-events:none}
+.vz-toast.vz-on{opacity:1;transform:translate(-50%,0)}
+.vz-chargement{position:fixed;inset:0;background:#F3EADF;z-index:30;display:grid;place-items:center;transition:opacity .8s}
+.vz-chargement div{text-align:center;font:italic 22px 'Bodoni Moda';color:var(--bronze)}
+@media(max-width:760px){.vz-tag{right:3vw;width:90vw}#vzFd{right:4vw}.vz-fil{display:none}.vz-nav span{display:none}}
+
+.vz-barre-evt{top:20px;left:190px;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--bronze)}
+.vz-barre-evt b{color:var(--encre)}
+.vz-evt{display:flex;align-items:center;gap:8px;background:rgba(255,253,248,.88);backdrop-filter:blur(8px);border-radius:999px;padding:5px 14px;box-shadow:0 4px 14px rgba(80,60,40,.1);color:var(--bronze);font-weight:600}
+.vz-evt select{border:0;background:none;font:italic 400 16px 'Bodoni Moda';color:var(--encre);cursor:pointer;outline:none}
+.vz-evt span{font-weight:500;color:#8a7a6c}
+.vz-pil{border:0;border-radius:999px;padding:8px 14px;background:rgba(255,253,248,.88);box-shadow:0 4px 14px rgba(80,60,40,.1);font:600 12px Manrope;color:var(--encre)}
+.vz-pil.vz-actif{background:var(--encre);color:var(--or)}
+.vz-filtres{top:66px;left:190px;width:300px;background:#FFFDF8;border-radius:16px;padding:16px;box-shadow:0 16px 40px rgba(60,45,30,.2);display:flex;flex-direction:column;gap:12px;opacity:0;transform:translateY(-8px);pointer-events:none;transition:.3s;z-index:9}
+.vz-filtres.vz-on{opacity:1;transform:none;pointer-events:auto}
+.vz-filtres label,.vz-filtres .vz-flabel{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:700;color:var(--bronze);text-transform:uppercase;letter-spacing:.06em}
+.vz-filtres label b,.vz-filtres .vz-flabel b{font:600 12px Manrope;color:var(--encre);text-transform:none;letter-spacing:0}
+.vz-filtres select{font:14px Manrope;border:1px solid var(--sable);border-radius:8px;padding:7px;background:#fff;text-transform:none}
+.vz-filtres input[type=range]{accent-color:var(--or)}
+.vz-filtres .vz-chips{display:flex;gap:5px}.vz-filtres .vz-chips button{flex:1;border:1px solid var(--sable);background:#fff;border-radius:99px;padding:6px;font:600 12px Manrope;color:var(--encre)}
+.vz-filtres .vz-chips button.vz-on{background:var(--encre);color:var(--ivoire);border-color:var(--encre)}
+.vz-filtres .vz-ligne-c{flex-direction:row;align-items:center;text-transform:none;letter-spacing:0;font-size:13px;color:var(--encre);font-weight:600}
+.vz-filtres .vz-ligne-c input{accent-color:var(--vert);width:16px;height:16px}
+.vz-f-bas{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--vert);font-weight:600;border-top:1px solid var(--sable);padding-top:10px}
+.vz-f-bas button{border:0;background:none;color:var(--rouge);font:600 12px Manrope}
+.vz-etagere{bottom:30px;right:30px;display:flex;align-items:center;gap:8px;background:rgba(255,253,248,.9);border-radius:999px;padding:5px;box-shadow:0 8px 24px rgba(80,60,40,.14);font:italic 15px 'Bodoni Moda'}
+.vz-etagere span{padding:0 6px}.vz-etagere button{width:32px;height:32px;border-radius:50%;border:0;background:var(--encre);color:var(--or);font-size:15px}
+.vz-pastille{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.vz-ajout.vz-alerte{background:#fff;color:var(--encre);border:1px solid var(--encre)}
+.vz-amis{display:flex;gap:6px}
+.vz-amis button{flex:1;border:0;background:var(--ivoire);border-radius:10px;padding:6px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.vz-amis button div{height:46px;border-radius:6px;background-size:cover;background-position:center}
+.vz-amis button b{font:400 13px/1.1 'Bodoni Moda';margin-top:3px}.vz-amis button span{font-size:9px;color:var(--bronze)}
+.vz-pill-dem{display:block;margin-top:4px;font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;background:#efe5d8;color:var(--bronze)}
+/* vue liste */
+.vz-liste{position:fixed;inset:0;z-index:3;background:var(--ivoire);overflow:auto;padding:96px 5vw 130px;opacity:0;pointer-events:none;transition:opacity .4s}
+.vz-liste.vz-on{opacity:1;pointer-events:auto}
+.vz-l-tete{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;max-width:1200px;margin:0 auto 26px;border-bottom:1px solid var(--sable);padding-bottom:18px}
+.vz-l-tete small{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--bronze);font-weight:700}
+.vz-l-tete h2{font:400 clamp(44px,6vw,72px)/1 'Bodoni Moda';margin-top:4px}.vz-l-tete h2 em{color:var(--bronze)}
+.vz-l-tete p{font-size:13px;color:#8a7a6c;text-align:right}.vz-l-tete p b{font:italic 400 20px 'Bodoni Moda';color:var(--encre);display:block}
+.vz-l-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:26px;max-width:1200px;margin:0 auto}
+.vz-l-carte{background:#FFFDF8;border-radius:20px;overflow:hidden;cursor:pointer;box-shadow:0 10px 30px rgba(80,60,40,.07);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s;animation:monte .6s both;outline:none}
+.vz-l-carte:hover,.vz-l-carte:focus-visible{transform:translateY(-6px);box-shadow:0 22px 44px rgba(80,60,40,.14)}
+.vz-l-carte:focus-visible{box-shadow:0 0 0 2px var(--or),0 22px 44px rgba(80,60,40,.14)}
+@keyframes monte{from{opacity:0;transform:translateY(18px)}}
+.vz-l-img{position:relative;aspect-ratio:4/3;overflow:hidden}
+.vz-l-img div{position:absolute;inset:0;background-size:cover;background-position:center;transition:transform 1s cubic-bezier(.2,.8,.2,1)}
+.vz-l-carte:hover .vz-l-img div{transform:scale(1.06)}
+.vz-l-img:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(30,24,20,.45))}
+.vz-l-st{position:absolute;left:14px;top:14px;z-index:2;font-size:11px;font-weight:700;padding:5px 11px;border-radius:99px;background:rgba(255,253,248,.92);backdrop-filter:blur(6px)}
+.vz-l-best{position:absolute;right:14px;top:14px;z-index:2;font-size:10px;font-weight:700;padding:5px 10px;border-radius:99px;background:var(--or);color:#fff;letter-spacing:.04em}
+.vz-l-num{position:absolute;left:16px;bottom:10px;z-index:2;font:italic 400 30px 'Bodoni Moda';color:#FFFDF8}
+.vz-l-corps{padding:18px 20px 20px}
+.vz-l-corps small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--bronze);font-weight:700}
+.vz-l-corps h3{font:400 25px/1.1 'Bodoni Moda';margin:4px 0 6px}
+.vz-l-corps p{font:italic 14px/1.45 'Bodoni Moda';color:#7a6b5f;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:40px}
+.vz-l-pied{display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px;padding-top:12px;border-top:1px dashed var(--sable)}
+.vz-l-pied span{font-size:11px;color:var(--bronze)}.vz-l-pied b{display:block;font:400 22px 'Bodoni Moda';color:var(--encre)}
+.vz-l-voir{font:600 12px Manrope;color:var(--encre);border-bottom:1px solid var(--or);padding-bottom:2px;white-space:nowrap}
+.vz-l-sep{grid-column:1/-1;display:flex;align-items:center;gap:14px;font:italic 18px 'Bodoni Moda';color:var(--bronze);margin-top:10px}
+.vz-l-sep:after{content:"";flex:1;height:1px;background:var(--sable)}
+.vz-l-carte.vz-hors{filter:grayscale(.85);opacity:.55}
+.vz-l-carte.vz-hors:hover{opacity:.85;filter:none}
+body.vz-mode-liste .vz-titre,body.vz-mode-liste .vz-astuce,body.vz-mode-liste .vz-etagere,body.vz-mode-liste .vz-fleche,body.vz-mode-liste #vzMoment{display:none!important}
+body.vz-mode-liste .vz-tag{z-index:6}
+body.vz-mode-liste::before{content:"";position:fixed;top:0;left:0;right:0;height:84px;background:linear-gradient(var(--ivoire) 65%,rgba(247,242,234,0));z-index:4;pointer-events:none}
+body.vz-fiche .vz-etagere{display:none}
+@media(max-width:900px){.vz-barre-evt{left:16px;top:66px}.vz-filtres{left:16px;top:110px}.vz-l-ligne{grid-template-columns:70px 1fr}.vz-l-st,.vz-l-px,.vz-l-btn{grid-column:2}}
+
+/* ---- ajouts Django ---- */
+.vz-logo{color:var(--encre)}
+.vz-cmp>span{font-size:12px}
+.vz-ajout.vz-ajout-cmp{background:#fff;color:var(--encre);border:1px solid var(--sable);margin-top:8px}
+.vz-ajout:disabled{opacity:.45;cursor:not-allowed}
+.vz-fiche-lien{display:block;text-align:center;margin-top:10px;font:600 12px Manrope;color:var(--bronze)!important;text-decoration:underline!important}
+.vz-formule i{font-style:normal}
+.vz-vide-svc{grid-column:1/-1;font:italic 22px 'Bodoni Moda';color:var(--bronze);text-align:center;padding:40px 0}
+.vz-vide3d{bottom:50%;left:50%;transform:translate(-50%,50%);font:italic 24px 'Bodoni Moda';color:var(--bronze);background:rgba(255,253,248,.85);padding:14px 24px;border-radius:16px;display:none}
+.vz-noscript{position:fixed;inset:0;display:grid;place-items:center;background:var(--ivoire);z-index:50;font:italic 20px 'Bodoni Moda'}
+.vz-erreur{position:fixed;inset:0;display:grid;place-items:center;text-align:center;font:italic 22px 'Bodoni Moda';color:var(--bronze);background:var(--ivoire);z-index:29;padding:20px}
+.vz-erreur a{display:inline-block;margin-top:14px;font:600 13px Manrope;color:var(--encre);border-bottom:1px solid var(--or)}
+.vz-sans3d #vzVue,.vz-sans3d #vzMoment{display:none}
+.vz-page :focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.vz-page .skip{position:fixed;z-index:40}
+@media (prefers-reduced-motion: reduce){
+ .vz-page *,.vz-page *::before,.vz-page *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+ .vz-l-carte:hover .vz-l-img div{transform:none}
+}
+.vz-nav button .vz-nb{font-size:10px;color:var(--bronze);font-weight:600}
+.vz-refus{display:block;color:var(--rouge)!important;font-size:11px;margin-top:3px}
+.vz-sac .vz-ajout:disabled{background:#8d7c6d}

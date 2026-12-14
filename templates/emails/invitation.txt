@@ -1,0 +1,17 @@
+{% autoescape off %}Bonjour {{ prenom }},
+
+L'équipe Évenza vous a créé un compte {{ role_libelle|lower }}{% if fiche %} pour « {{ fiche.nom }} »{% endif %}. Il ne vous reste qu'à choisir votre mot de passe.
+
+Choisir mon mot de passe :
+
+{{ lien }}
+
+Votre identifiant : {{ compte.username }} (vous pouvez aussi vous connecter avec votre adresse e-mail).
+
+Une fois connecté, ajoutez votre photo dans Mon profil.
+
+Ce lien est personnel et expire dans {{ jours }} jour{{ jours|pluralize }}. Si vous n'attendiez pas cette invitation, ignorez simplement cet e-mail.
+
+{% include "emails/_pied.txt" %}
+Vous recevez cet e-mail parce qu'un compte Évenza a été créé à cette adresse.
+{% endautoescape %}
