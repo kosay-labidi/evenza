@@ -1,8 +1,13 @@
+import json
+from types import SimpleNamespace
 from datetime import timedelta
 
-from django.test import TestCase
+from django.contrib.auth.models import AnonymousUser
+from django.core.cache import cache
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from unittest.mock import patch
 
 from evenements.models import Categorie, Evenement, Lieu
 from utilisateurs.models import Utilisateur
@@ -83,3 +88,222 @@ class ProgrammesPdfPermissionsTests(TestCase):
         for user in (self.participant, self.prestataire, self.client_user):
             self.client.force_login(user)
             self.assertEqual(self.client.get(url).status_code, 404)
+
+
+class ProgrammeSearchApiTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.organizer = Utilisateur.objects.create_user("search-owner", password="Mdp-12345!", role="ORGANISATEUR")
+        cls.other_organizer = Utilisateur.objects.create_user("search-other", password="Mdp-12345!", role="ORGANISATEUR")
+        lieu = Lieu.objects.create(nom="Lieu recherche", adresse="1 rue", ville="Tunis", capacite=100)
+        categorie = Categorie.objects.create(nom="Recherche")
+        cls.event_start = timezone.now() + timedelta(days=5)
+        cls.event_end = cls.event_start + timedelta(hours=4)
+        cls.event = Evenement.objects.create(
+            titre="Programme public recherche", organisateur=cls.organizer, lieu=lieu, categorie=categorie,
+            date_debut=cls.event_start, date_fin=cls.event_end, capacite=50,
+            statut=Evenement.Statut.PUBLIE,
+        )
+        cls.in_period = Seance.objects.create(
+            evenement=cls.event, titre="Pause déjeuner", description="Repas", date=cls.event_start + timedelta(minutes=5)
+        )
+        cls.out_of_period = Seance.objects.create(
+            evenement=cls.event, titre="Retour", description="Retour à l'hôtel", date=cls.event_start + timedelta(hours=2)
+        )
+        cls.other_event = Evenement.objects.create(
+            titre="Autre programme", organisateur=cls.other_organizer, lieu=lieu, categorie=categorie,
+            date_debut=cls.event_start, date_fin=cls.event_end, capacite=50,
+            statut=Evenement.Statut.PUBLIE,
+        )
+        cls.foreign_session = Seance.objects.create(
+            evenement=cls.other_event, titre="Séance étrangère", date=cls.event_start + timedelta(minutes=5)
+        )
+        cls.draft = Evenement.objects.create(
+            titre="Brouillon recherche", organisateur=cls.organizer, lieu=lieu, categorie=categorie,
+            date_debut=cls.event_start, date_fin=cls.event_end, capacite=50,
+        )
+        cls.draft_session = Seance.objects.create(
+            evenement=cls.draft, titre="Séance brouillon", date=cls.event_start + timedelta(minutes=5)
+        )
+
+    def setUp(self):
+        cache.clear()
+        self.client.defaults["REMOTE_ADDR"] = "203.0.113.10"
+        self.url = reverse("programmes:recherche_intelligente")
+
+    @staticmethod
+    def local_minute(value):
+        return timezone.localtime(value).replace(second=0, microsecond=0).strftime("%Y-%m-%dT%H:%M")
+
+    def payload(self, event=None, session_ids=None, start=None, end=None):
+        event = event or self.event
+        return {
+            "question": "Où allons-nous manger ?",
+            "event_id": event.pk,
+            "seance_ids": session_ids if session_ids is not None else [self.in_period.pk],
+            "date_debut": start or self.local_minute(event.date_debut),
+            "date_fin": end or self.local_minute(event.date_debut + timedelta(minutes=10)),
+        }
+
+    def post_search(self, payload):
+        return self.client.post(self.url, json.dumps(payload), content_type="application/json")
+
+    def test_candidate_hors_periode_est_rejetee_avant_appel_groq(self):
+        payload = self.payload(session_ids=[self.out_of_period.pk])
+        with patch("programmes.services.find_relevant_sessions") as search:
+            response = self.post_search(payload)
+        self.assertEqual(response.status_code, 400)
+        search.assert_not_called()
+
+    def test_id_d_un_autre_evenement_est_rejete(self):
+        payload = self.payload(session_ids=[self.foreign_session.pk])
+        with patch("programmes.services.find_relevant_sessions") as search:
+            response = self.post_search(payload)
+        self.assertEqual(response.status_code, 400)
+        search.assert_not_called()
+
+    def test_dates_inversees_et_bornes_hors_evenement_sont_rejetees(self):
+        start = self.local_minute(self.event_start)
+        equal_dates = self.post_search(self.payload(start=start, end=start))
+        outside_dates = self.post_search(self.payload(
+            start=self.local_minute(self.event_start - timedelta(minutes=1)),
+            end=self.local_minute(self.event_start + timedelta(minutes=10)),
+        ))
+        self.assertEqual(equal_dates.status_code, 400)
+        self.assertEqual(outside_dates.status_code, 400)
+
+    def test_borne_datetime_local_a_la_minute_accepte_les_seances_visibles(self):
+        with patch("programmes.services.find_relevant_sessions", return_value=[self.in_period.pk]) as search:
+            response = self.post_search(self.payload())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"seance_ids": [self.in_period.pk]})
+        search.assert_called_once()
+
+    def test_corps_reel_trop_volumineux_refuse_meme_avec_content_length_fausse(self):
+        from . import views
+
+        request = RequestFactory().generic(
+            "POST", self.url, data=b" " * (views.SEARCH_MAX_REQUEST_BYTES + 1), content_type="application/json"
+        )
+        request.META["CONTENT_LENGTH"] = "1"
+        request.user = AnonymousUser()
+        response = views.recherche_intelligente(request)
+        self.assertEqual(response.status_code, 413)
+
+    @override_settings(GROQ_SEARCH_RATE_LIMIT=1, GROQ_SEARCH_RATE_WINDOW=60)
+    def test_limite_ip_evenement_renvoie_429_apres_une_recherche_valide(self):
+        with patch("programmes.services.find_relevant_sessions", return_value=[self.in_period.pk]) as search:
+            first = self.post_search(self.payload())
+            second = self.post_search(self.payload())
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 429)
+        search.assert_called_once()
+
+    @override_settings(GROQ_SEARCH_RATE_LIMIT=1, GROQ_SEARCH_RATE_WINDOW=60)
+    def test_limite_compte_connecte_survit_a_un_changement_d_ip(self):
+        self.client.force_login(self.organizer)
+        with patch("programmes.services.find_relevant_sessions", return_value=[self.in_period.pk]) as search:
+            first = self.post_search(self.payload())
+            self.client.defaults["REMOTE_ADDR"] = "198.51.100.22"
+            second = self.post_search(self.payload())
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 429)
+        search.assert_called_once()
+
+    @override_settings(GROQ_SEARCH_RATE_LIMIT=1, GROQ_SEARCH_RATE_WINDOW=60)
+    def test_requete_invalide_ne_consomme_pas_le_compteur(self):
+        invalid = self.payload(session_ids=[self.out_of_period.pk])
+        with patch("programmes.services.find_relevant_sessions", return_value=[self.in_period.pk]) as search:
+            rejected = self.post_search(invalid)
+            accepted = self.post_search(self.payload())
+        self.assertEqual(rejected.status_code, 400)
+        self.assertEqual(accepted.status_code, 200)
+        search.assert_called_once()
+
+    def test_acces_evenement_public_et_brouillon_conforme_aux_pages(self):
+        from programmes.services import GroqSearchProviderError
+
+        with patch("programmes.services.find_relevant_sessions", return_value=[self.in_period.pk]):
+            public_response = self.post_search(self.payload())
+        self.assertEqual(public_response.status_code, 200)
+
+        draft_payload = self.payload(event=self.draft, session_ids=[self.draft_session.pk])
+        with patch("programmes.services.find_relevant_sessions", return_value=[self.draft_session.pk]) as search:
+            anonymous_response = self.post_search(draft_payload)
+        self.assertEqual(anonymous_response.status_code, 404)
+        search.assert_not_called()
+
+        self.client.force_login(self.other_organizer)
+        with patch("programmes.services.find_relevant_sessions") as search:
+            outsider_response = self.post_search(draft_payload)
+        self.assertEqual(outsider_response.status_code, 404)
+        search.assert_not_called()
+
+        self.client.force_login(self.organizer)
+        with patch("programmes.services.find_relevant_sessions", return_value=[self.draft_session.pk]):
+            owner_response = self.post_search(draft_payload)
+        self.assertEqual(owner_response.status_code, 200)
+        self.client.logout()
+
+        with patch("programmes.services.find_relevant_sessions", side_effect=GroqSearchProviderError("private marker")):
+            provider_error = self.post_search(self.payload())
+        self.assertEqual(provider_error.status_code, 503)
+        self.assertNotContains(provider_error, "private marker", status_code=503)
+
+    def test_erreur_inattendue_est_journalisee_sans_message_sensible_ni_reponse_interne(self):
+        with patch("programmes.services.find_relevant_sessions", side_effect=RuntimeError("private marker")):
+            with self.assertLogs("programmes.views", level="ERROR") as captured:
+                response = self.post_search(self.payload())
+        self.assertEqual(response.status_code, 500)
+        self.assertNotIn("private marker", response.content.decode())
+        self.assertNotIn("private marker", " ".join(captured.output))
+
+class GroqSearchServiceTests(SimpleTestCase):
+    @override_settings(GROQ_API_KEY_SEARCH="PRIVATE_API_KEY_SENTINEL", GROQ_SEARCH_MODEL="qwen/qwen3.8-27b")
+    @patch("groq.Groq")
+    def test_reponse_tronquee_est_journalisee_sans_contenu_et_budget_proportionnel(self, groq_client):
+        from programmes.services import GroqSearchResponseError, find_relevant_sessions
+
+        client = groq_client.return_value
+        client.chat.completions.create.return_value = SimpleNamespace(choices=[SimpleNamespace(
+            finish_reason="length", message=SimpleNamespace(content="PRIVATE_RESPONSE_SENTINEL")
+        )])
+        candidates = [{"id": 7, "titre": "Ouverture", "description": ""}]
+        with self.assertLogs("programmes.services", level="WARNING") as captured:
+            with self.assertRaises(GroqSearchResponseError):
+                find_relevant_sessions("PRIVATE_QUERY_SENTINEL", candidates)
+        self.assertNotIn("PRIVATE_API_KEY_SENTINEL", " ".join(captured.output))
+        self.assertNotIn("PRIVATE_QUERY_SENTINEL", " ".join(captured.output))
+        self.assertNotIn("PRIVATE_RESPONSE_SENTINEL", " ".join(captured.output))
+        self.assertEqual(client.chat.completions.create.call_args.kwargs["max_completion_tokens"], 80)
+
+    @override_settings(GROQ_API_KEY_SEARCH="PRIVATE_API_KEY_SENTINEL", GROQ_SEARCH_MODEL="qwen/qwen3.8-27b")
+    @patch("groq.Groq")
+    def test_json_invalide_est_journalise_sans_enregistrer_le_corps(self, groq_client):
+        from programmes.services import GroqSearchResponseError, find_relevant_sessions
+
+        groq_client.return_value.chat.completions.create.return_value = SimpleNamespace(choices=[SimpleNamespace(
+            finish_reason="stop", message=SimpleNamespace(content="PRIVATE_INVALID_JSON_SENTINEL")
+        )])
+        with self.assertLogs("programmes.services", level="WARNING") as captured:
+            with self.assertRaises(GroqSearchResponseError):
+                find_relevant_sessions("PRIVATE_QUERY_SENTINEL", [{"id": 1, "titre": "Titre", "description": ""}])
+        self.assertNotIn("PRIVATE_INVALID_JSON_SENTINEL", " ".join(captured.output))
+        self.assertNotIn("PRIVATE_QUERY_SENTINEL", " ".join(captured.output))
+
+    @override_settings(GROQ_API_KEY_SEARCH="PRIVATE_API_KEY_SENTINEL", GROQ_SEARCH_MODEL="qwen/qwen3.8-27b")
+    @patch("groq.Groq")
+    def test_delai_depasse_est_journalise_sans_details_de_requete(self, groq_client):
+        import httpx
+        from groq import APITimeoutError
+        from programmes.services import GroqSearchProviderError, find_relevant_sessions
+
+        groq_client.return_value.chat.completions.create.side_effect = APITimeoutError(
+            httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+        )
+        with self.assertLogs("programmes.services", level="WARNING") as captured:
+            with self.assertRaises(GroqSearchProviderError):
+                find_relevant_sessions("PRIVATE_QUERY_SENTINEL", [{"id": 1, "titre": "Titre", "description": ""}])
+        output = " ".join(captured.output)
+        self.assertNotIn("PRIVATE_API_KEY_SENTINEL", output)
+        self.assertNotIn("PRIVATE_QUERY_SENTINEL", output)
