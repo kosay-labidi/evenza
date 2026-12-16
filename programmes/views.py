@@ -1,4 +1,9 @@
+import json
+import logging
+from datetime import datetime, timedelta
+
 from django.contrib import messages
+from django.core.exceptions import RequestDataTooBig
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -6,12 +11,17 @@ from django.http import HttpResponse
 from django.http import JsonResponse
 from django.views.generic import CreateView, DeleteView, ListView, TemplateView, UpdateView
 
+from core import permissions
 from core.mixins import ModuleRequiredMixin, ProprietaireEvenementMixin
 from core.permissions import evenements_geres
 from evenements.models import Evenement
 
 from .forms import SeanceForm
 from .models import Seance
+
+logger = logging.getLogger(__name__)
+SEARCH_MAX_REQUEST_BYTES = 64 * 1024
+SEARCH_MAX_CANDIDATES = 120
 
 
 def _ajax(request):
@@ -43,7 +53,9 @@ class ProgrammesAccueilView(ModuleRequiredMixin, ListView):
         qs = evenements_geres(self.request.user).annotate(nb_seances=Count("seances")).order_by("-date_debut")
         q = self.request.GET.get("q", "").strip()
         if q:
-            qs = qs.filter(Q(titre__icontains=q) | Q(seances__titre__icontains=q)).distinct()
+            # sous-requête : un filtre direct sur les séances fausserait le compteur ci-dessus
+            trouves = Evenement.objects.filter(Q(titre__icontains=q) | Q(seances__titre__icontains=q))
+            qs = qs.filter(pk__in=trouves.values("pk"))
         return qs
 
     def get_context_data(self, **kwargs):
@@ -268,3 +280,132 @@ class ProgrammesPdfView(TemplateView):
         canvas.drawString(18 * mm, 10 * mm, "EVENZA")
         canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"Page {doc.page}")
         canvas.restoreState()
+
+
+def _parse_datetime_local(value):
+    """Parse exactement le format datetime-local (YYYY-MM-DDTHH:MM) en timezone active."""
+    if not isinstance(value, str):
+        return None
+    try:
+        naive = datetime.strptime(value, "%Y-%m-%dT%H:%M")
+        return timezone.make_aware(naive, timezone.get_current_timezone())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _minute_local(value):
+    local_value = timezone.localtime(value)
+    return local_value.replace(second=0, microsecond=0)
+
+
+def recherche_intelligente(request):
+    """API de recherche sémantique sur les candidates d'un événement et d'une période."""
+    if request.method != "POST":
+        return JsonResponse({"error": "Méthode non autorisée."}, status=405)
+    if request.content_type != "application/json":
+        return JsonResponse({"error": "Format de requête invalide."}, status=415)
+
+    try:
+        content_length = int(request.META.get("CONTENT_LENGTH") or 0)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Requête invalide."}, status=400)
+    if content_length > SEARCH_MAX_REQUEST_BYTES:
+        return JsonResponse({"error": "Requête trop volumineuse."}, status=413)
+    try:
+        body = request.body
+    except RequestDataTooBig:
+        return JsonResponse({"error": "Requête trop volumineuse."}, status=413)
+    if len(body) > SEARCH_MAX_REQUEST_BYTES:
+        return JsonResponse({"error": "Requête trop volumineuse."}, status=413)
+
+    try:
+        payload = json.loads(body)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"error": "Requête invalide."}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse({"error": "Requête invalide."}, status=400)
+
+    question = payload.get("question")
+    event_id = payload.get("event_id")
+    session_ids = payload.get("seance_ids")
+    selected_start = _parse_datetime_local(payload.get("date_debut"))
+    selected_end = _parse_datetime_local(payload.get("date_fin"))
+    if (not isinstance(question, str) or not question.strip() or len(question.strip()) > 500
+            or type(event_id) is not int or event_id < 1
+            or not isinstance(session_ids, list) or len(session_ids) > SEARCH_MAX_CANDIDATES
+            or any(type(session_id) is not int or session_id < 1 for session_id in session_ids)
+            or selected_start is None or selected_end is None or selected_start >= selected_end):
+        return JsonResponse({"error": "Données de recherche invalides."}, status=400)
+
+    evenement = Evenement.objects.filter(pk=event_id).first()
+    if evenement is None:
+        return JsonResponse({"error": "Événement introuvable."}, status=404)
+    user = request.user
+    visible = evenement.statut != Evenement.Statut.BROUILLON
+    if user.is_authenticated:
+        visible = visible or permissions.peut_gerer_evenement(user, evenement)
+        visible = visible or (permissions.est_client(user) and evenement.client_id == user.pk)
+    if not visible:
+        return JsonResponse({"error": "Événement introuvable."}, status=404)
+
+    # Les datetime-local et data-local-date de la timeline ont une précision à la minute.
+    # On valide donc contre les bornes affichées, puis on borne la requête aux dates réelles de l'événement.
+    event_start = _minute_local(evenement.date_debut)
+    event_end = _minute_local(evenement.date_fin)
+    if selected_start < event_start or selected_end > event_end:
+        return JsonResponse({"error": "Période de recherche invalide."}, status=400)
+
+    unique_ids = list(dict.fromkeys(session_ids))
+    if not unique_ids:
+        return JsonResponse({"seance_ids": []})
+
+    # La fin du filtre de la timeline est inclusive à la minute affichée.
+    end_exclusive = selected_end + timedelta(minutes=1)
+    candidate_start = max(selected_start, evenement.date_debut)
+    sessions = list(Seance.objects.filter(
+        evenement=evenement,
+        pk__in=unique_ids,
+        date__gte=candidate_start,
+        date__lt=end_exclusive,
+        date__lte=evenement.date_fin,
+    ).only("pk", "titre", "description"))
+    if len(sessions) != len(unique_ids):
+        return JsonResponse({"error": "Séances candidates invalides."}, status=400)
+
+    from .services import (
+        GroqSearchProviderError,
+        GroqSearchResponseError,
+        GroqSearchUnavailable,
+        RateLimitBackendUnavailable,
+        find_relevant_sessions,
+        is_search_rate_limited,
+    )
+
+    try:
+        rate_limited = is_search_rate_limited(
+            event_id=evenement.pk,
+            remote_addr=request.META.get("REMOTE_ADDR"),
+            user_id=user.pk if user.is_authenticated else None,
+        )
+    except RateLimitBackendUnavailable:
+        return JsonResponse({"error": "La recherche intelligente est momentanément indisponible."}, status=503)
+    if rate_limited:
+        return JsonResponse({"error": "Limite de recherche atteinte. Réessayez plus tard."}, status=429)
+
+    candidates = [
+        {"id": session.pk, "titre": session.titre, "description": session.description}
+        for session in sessions
+    ]
+    try:
+        relevant_ids = find_relevant_sessions(question.strip(), candidates)
+    except (GroqSearchUnavailable, GroqSearchProviderError, GroqSearchResponseError):
+        return JsonResponse({"error": "La recherche intelligente est momentanément indisponible."}, status=503)
+    except RateLimitBackendUnavailable:
+        return JsonResponse({"error": "La recherche intelligente est momentanément indisponible."}, status=503)
+    except Exception as exc:
+        logger.error("Unexpected intelligent search failure; exception_type=%s", type(exc).__name__)
+        return JsonResponse({"error": "Erreur interne de recherche."}, status=500)
+
+    candidate_ids = {session.pk for session in sessions}
+    safe_ids = [session_id for session_id in relevant_ids if session_id in candidate_ids]
+    return JsonResponse({"seance_ids": safe_ids})

@@ -4,6 +4,7 @@ from . import views
 
 app_name = "programmes"
 urlpatterns = [
+    path("api/recherche-intelligente/", views.recherche_intelligente, name="recherche_intelligente"),
     path("", views.ProgrammesAccueilView.as_view(), name="index"),            # page d'entrée du module
     path("evenement/<int:evenement_pk>/seance/nouvelle/", views.SeanceCreateView.as_view(), name="seance_creer"),
     path("seance/<int:pk>/modifier/", views.SeanceUpdateView.as_view(), name="seance_modifier"),

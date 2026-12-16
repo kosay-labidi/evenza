@@ -1,0 +1,30 @@
+{% load static %}
+<section class="programme-panel" data-programme-panel data-event-id="{{ object.pk }}" data-programme-search-url="{% url 'programmes:recherche_intelligente' %}" data-event-start="{{ object.date_debut|date:'c' }}" data-event-end="{{ object.date_fin|date:'c' }}"{% if peut_modifier %} data-create-url="{% url 'programmes:seance_creer' object.pk %}" data-update-url-template="{% url 'programmes:seance_modifier' 0 %}"{% endif %}>
+  <div hidden data-programme-csrf>{% csrf_token %}</div>
+  <div class="sec-head"><h2>Programme</h2></div>
+  <div class="programme-filters">
+    <label class="programme-search-label"><span class="sr-only">Rechercher un programme</span><input class="programme-search" type="search" placeholder="Titre..." aria-label="Rechercher un programme" autocomplete="off"></label>
+    <label>Date de début <input {% if is_reference or legacy_id %}id="programme-start"{% else %}id="programme-start-{{ object.pk }}"{% endif %} data-programme-start type="datetime-local" value="{{ object.date_debut|date:'Y-m-d\TH:i' }}" min="{{ object.date_debut|date:'Y-m-d\TH:i' }}" max="{{ object.date_fin|date:'Y-m-d\TH:i' }}"></label>
+    <label>Date de fin <input {% if is_reference or legacy_id %}id="programme-end"{% else %}id="programme-end-{{ object.pk }}"{% endif %} data-programme-end type="datetime-local" value="{{ object.date_fin|date:'Y-m-d\TH:i' }}" min="{{ object.date_debut|date:'Y-m-d\TH:i' }}" max="{{ object.date_fin|date:'Y-m-d\TH:i' }}"></label>
+    <button class="programme-reset" type="button" data-programme-reset {% if is_reference %}id="programme-reset"{% endif %} aria-label="Réinitialiser" title="Réinitialiser"><img src="{% static 'images/reset.png' %}" alt="" aria-hidden="true"></button>
+    {% if peut_modifier %}<button class="btn primary sm" type="button" data-programme-create {% if is_reference %}id="programme-create"{% endif %}>+ Séance</button>{% endif %}
+  </div>
+  <p class="muted programme-search-status" data-programme-search-status role="status" aria-live="polite" hidden><span class="programme-search-spinner" data-programme-search-spinner aria-hidden="true" hidden></span><span data-programme-search-message></span></p>
+  <div class="programme-timeline-viewport"><div class="programme-timeline-track">
+    <div class="programme-axis"><span>{{ object.date_debut|date:"d/m/Y · H:i" }}</span><span>{{ object.date_fin|date:"d/m/Y · H:i" }}</span></div>
+    <ol class="programme-timeline" data-programme-timeline {% if is_reference or legacy_id %}id="programme-timeline"{% else %}id="programme-timeline-{{ object.pk }}"{% endif %}>
+      {% for s in seances %}<li class="programme-item" data-programme-id="{{ s.pk }}" data-local-date="{{ s.date|date:'Y-m-d\TH:i' }}" data-title="{{ s.titre }}" data-description="{{ s.description|default:'' }}" data-detail-date="{{ s.date|date:'l d F Y à H:i' }}"{% if peut_modifier %} data-update-url="{% url 'programmes:seance_modifier' s.pk %}" data-delete-url="{% url 'programmes:seance_supprimer' s.pk %}"{% endif %}>
+        <button class="programme-title" type="button">{{ s.titre }}</button><span class="programme-time">{{ s.date|date:"d/m/Y · H:i" }}</span><button class="programme-details" type="button">Voir détails</button>
+      </li>{% empty %}<li class="muted">Programme à venir.</li>{% endfor %}
+    </ol>
+  </div></div>
+  {% if peut_modifier or show_empty_period %}<p class="muted programme-empty-period" data-programme-empty-period hidden>Aucun programme dans cette période</p>{% endif %}
+  <div class="programme-export"><a class="btn primary" href="{% url 'programmes:export_pdf' object.pk %}">⇩ Exporter le programme en PDF</a></div>
+  <div class="programme-modal" data-programme-modal {% if is_reference %}id="programme-modal"{% endif %} hidden role="dialog" aria-modal="true" {% if peut_modifier %}aria-label="Modifier la séance"{% else %}aria-labelledby="programme-modal-title-{{ object.pk }}"{% endif %}>
+    <div class="programme-modal-inner"><button class="programme-modal-close" type="button" aria-label="Fermer">×</button>
+      {% if peut_modifier %}<form data-programme-form method="post">{% csrf_token %}<label>Titre<input name="titre" maxlength="30" required></label><label>Date et heure<input name="date" type="datetime-local" required min="{{ object.date_debut|date:'Y-m-d\TH:i' }}" max="{{ object.date_fin|date:'Y-m-d\TH:i' }}"></label><label>Description<textarea name="description" rows="3"></textarea></label><p class="form-error" data-programme-error hidden></p><div class="row-actions"><button class="btn primary" type="submit">Valider</button><button class="btn ghost" data-programme-clear type="button">Vider</button><button class="btn ghost" type="button" data-close-modal>Retour</button><button class="btn ghost danger-text" data-programme-delete type="button">Supprimer</button></div></form>
+      {% else %}<h3 id="programme-modal-title-{{ object.pk }}" data-programme-title></h3><p data-programme-date></p><p data-programme-description></p><button class="btn ghost" type="button" data-close-modal>Retour</button>{% endif %}
+    </div>
+  </div>
+  {% if peut_modifier %}<div class="programme-modal" data-programme-confirm {% if is_reference %}id="programme-confirm"{% endif %} hidden role="dialog" aria-modal="true" aria-labelledby="programme-confirm-title-{{ object.pk }}"><div class="programme-modal-inner"><h3 id="programme-confirm-title-{{ object.pk }}">Supprimer la séance ?</h3><p>Cette action est définitive.</p><p class="form-error" data-programme-delete-error hidden></p><div class="row-actions"><button class="btn danger" type="button" data-programme-confirm-delete>Confirmer</button><button class="btn ghost" type="button" data-close-confirm>Annuler</button></div></div></div>{% endif %}
+</section>
