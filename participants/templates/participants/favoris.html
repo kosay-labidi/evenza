@@ -1,0 +1,8 @@
+{% extends "app_base.html" %}{% block title %}Mes favoris{% endblock %}
+{% block banner %}{% include "partials/banner.html" with sur_titre="Mon espace" titre="Mes événements favoris" texte="Les événements que vous avez gardés de côté." %}{% endblock %}
+{% block content %}
+{% include "participants/_espace_nav.html" %}
+{% if object_list %}<div class="pe-cards">{% for f in object_list %}{% include "participants/_carte_evenement.html" with e=f.evenement favori=True %}{% endfor %}</div>
+{% else %}{% include "partials/empty_state.html" with icone="participants" titre="Aucun favori" texte="Ajoutez un événement avec le cœur depuis la page « Découvrir »." %}{% endif %}
+{% include "partials/pagination.html" %}
+{% endblock %}

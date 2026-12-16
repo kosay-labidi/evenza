@@ -1,0 +1,9 @@
+{% autoescape off %}Bonjour {{ prenom }},
+
+Bonne nouvelle : la fiche « {{ fiche.nom }} » est approuvée. Elle apparaît maintenant dans le catalogue de l'agence, et les organisateurs peuvent vous réserver.
+{% if bouton_url %}
+{{ bouton_texte }} : {{ bouton_url }}
+{% endif %}
+{% include "emails/_pied.txt" %}
+Vous recevez cet e-mail parce que votre fiche prestataire a été validée par l'agence.
+{% endautoescape %}

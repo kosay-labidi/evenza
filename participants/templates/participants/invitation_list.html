@@ -1,0 +1,26 @@
+{% extends "list_base.html" %}{% block title %}Invitations{% endblock %}
+{% block eyebrow %}Participants{% endblock %}{% block heading %}Invitations{% endblock %}
+{% block intro %}{{ compte.EN_ATTENTE }} en attente · {{ compte.ACCEPTEE }} acceptée{{ compte.ACCEPTEE|pluralize }} · {{ compte.REFUSEE }} refusée{{ compte.REFUSEE|pluralize }}.{% endblock %}
+{% block page_actions %}{% if evenement_filtre %}<a class="btn primary" href="{% url 'participants:invitation_envoyer' evenement_filtre %}">Inviter une personne</a>{% endif %}{% endblock %}
+{% block filters %}
+<form class="filters" method="get" style="grid-template-columns:1fr 1fr auto auto">
+  <select name="evenement" aria-label="Événement"><option value="">Tous les événements</option>{% for e in evenements_choix %}<option value="{{ e.pk }}" {% if evenement_filtre == e.pk %}selected{% endif %}>{{ e.titre }}</option>{% endfor %}</select>
+  <select name="statut" aria-label="Statut"><option value="">Tous les statuts</option>{% for val, nom in statuts %}<option value="{{ val }}" {% if statut == val %}selected{% endif %}>{{ nom }}</option>{% endfor %}</select>
+  <button class="btn primary sm" type="submit">Filtrer</button>{% if statut or evenement_filtre %}<a class="btn ghost sm" href="{{ request.path }}">Effacer</a>{% endif %}
+</form>
+<form class="filters" id="inv-nouvelle" onsubmit="return false" style="grid-template-columns:1fr auto;margin-top:10px;border-left:3px solid #C5A880">
+  <select id="inv-evt" aria-label="Événement pour lequel inviter"><option value="">Inviter quelqu'un à un événement : choisissez l'événement…</option>{% for e in evenements_choix %}<option value="{% url 'participants:invitation_envoyer' e.pk %}" {% if evenement_filtre == e.pk %}selected{% endif %}>{{ e.titre }}</option>{% endfor %}</select>
+  <button class="btn primary sm" type="button" id="inv-go">+ Inviter une personne</button>
+</form>
+<script>(function(){var s=document.getElementById("inv-evt");document.getElementById("inv-go").onclick=function(){if(s.value){location.href=s.value}else{s.focus();s.style.outline="2px solid #C5A880"}};})();</script>
+{% endblock %}
+{% block list %}
+{% if object_list %}<div class="table-wrap"><table class="table"><thead><tr><th>Invité</th><th>Événement</th><th>Catégorie</th><th>Envoyée le</th><th>Statut</th></tr></thead><tbody>
+{% for inv in object_list %}<tr><td>{{ inv.invite }}{% if inv.invite.email %}<br><small class="muted">{{ inv.invite.email }}</small>{% endif %}</td>
+<td><a href="{{ inv.evenement.get_absolute_url }}">{{ inv.evenement.titre }}</a></td><td><span class="pe-cat {{ inv.categorie|lower }}">{{ inv.get_categorie_display }}</span></td>
+<td>{{ inv.date_envoi|date:"d/m/Y H:i" }}</td>
+<td><span class="badge {% if inv.statut == 'ACCEPTEE' %}confirmee{% elif inv.statut == 'REFUSEE' %}annulee{% else %}attente{% endif %}">{{ inv.get_statut_display }}</span>{% if inv.date_reponse %}<br><small class="muted">le {{ inv.date_reponse|date:"d/m/Y H:i" }}</small>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}{% include "partials/empty_state.html" with icone="participants" titre="Aucune invitation" texte="Aucune invitation ne correspond à vos filtres. Sélectionnez un événement pour inviter quelqu'un." %}{% endif %}
+{% include "participants/_pe_style.html" %}
+{% endblock %}

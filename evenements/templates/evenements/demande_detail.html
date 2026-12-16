@@ -1,0 +1,69 @@
+{% extends "detail_base.html" %}{% block title %}{{ demande }}{% endblock %}
+{% block eyebrow %}{% if vue_client %}Mes demandes{% else %}Demande d'organisation{% endif %}{% endblock %}
+{% block heading %}{{ demande.titre }}{% endblock %}
+{% block intro_wrap %}<p><span class="badge {{ demande.classe_badge }}">{{ demande.get_statut_display }}</span> · déposée le {{ demande.date_creation|date:"d/m/Y" }} par {{ demande.client }}</p>{% endblock %}
+{% block page_actions %}{% if retour_url %}<a class="btn ghost" href="{{ retour_url }}">← {% if vue_client %}Mes demandes{% else %}Demandes clients{% endif %}</a>{% endif %}{% endblock %}
+{% block detail %}
+<div class="panel-head"><h2>Avancement</h2></div>
+<ul class="timeline">
+  {% for e in demande.etapes %}<li class="{% if e.etat == 'a_venir' %}muted{% endif %}"><span>{% if e.etat == 'courant' %}<b>{{ e.libelle }}</b> · étape actuelle{% elif e.etat == 'fait' %}{{ e.libelle }} ✓{% else %}{{ e.libelle }}{% endif %}</span></li>{% endfor %}
+</ul>
+{% if demande.statut == "REFUSEE" or demande.statut == "ANNULEE" or demande.statut == "DEVIS_REFUSE" %}
+<p class="muted"><b>{{ demande.get_statut_display }}</b>{% if demande.motif_refus %} : {{ demande.motif_refus|linebreaksbr }}{% endif %}</p>
+{% endif %}
+
+<div class="panel-head" style="margin-top:28px"><h2>Le projet</h2></div>
+<dl class="dl">
+  <dt>Type</dt><dd>{{ demande.type_evenement|default:"Non précisé" }}</dd>
+  <dt>Date souhaitée</dt><dd>{{ demande.date_souhaitee|date:"l d F Y" }}</dd>
+  <dt>Ville</dt><dd>{{ demande.ville|default:"Non précisée" }}</dd>
+  <dt>Invités</dt><dd>{{ demande.nb_invites }}</dd>
+  <dt>Budget indicatif</dt><dd>{% if demande.budget_indicatif is not None %}{{ demande.budget_indicatif|floatformat:2 }} DT{% else %}Non précisé{% endif %}</dd>
+  <dt>Responsable agence</dt><dd>{{ demande.responsable|default:"Pas encore attribuée" }}</dd>
+</dl>
+<p>{{ demande.description|linebreaksbr }}</p>
+
+{% if demande.montant_devis %}
+<div class="panel-head" style="margin-top:28px"><h2>Devis</h2></div>
+<p><b>{{ demande.montant_devis|floatformat:2 }} DT</b></p>
+{% if demande.message_devis %}<p>{{ demande.message_devis|linebreaksbr }}</p>{% endif %}
+{% endif %}
+
+{% if evenement_suivi %}
+<p style="margin-top:20px"><a class="btn dark" href="{% url 'evenements:suivi' evenement_suivi.pk %}">Suivre l'événement « {{ evenement_suivi }} »</a></p>
+{% endif %}
+
+{% if a_une_action %}
+<div class="panel-head" style="margin-top:28px"><h2>Actions</h2></div>
+<div class="actions" style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+  {% if actions.repondre_devis %}
+  <form method="post" action="{% url 'evenements:demande_action' demande.pk 'accepter_devis' %}">{% csrf_token %}
+    <button class="btn primary" type="submit">Accepter le devis</button></form>
+  <form method="post" action="{% url 'evenements:demande_action' demande.pk 'refuser_devis' %}" class="form">{% csrf_token %}
+    {% include "partials/form_fields.html" with form=motif_form %}
+    <button class="btn ghost" type="submit">Refuser le devis</button></form>
+  {% endif %}
+  {% if actions.annuler %}
+  <form method="post" action="{% url 'evenements:demande_action' demande.pk 'annuler' %}">{% csrf_token %}
+    <button class="btn danger" type="submit">Annuler ma demande</button></form>
+  {% endif %}
+  {% if actions.prendre_en_charge %}
+  <form method="post" action="{% url 'evenements:demande_agence_action' demande.pk 'prendre_en_charge' %}">{% csrf_token %}
+    <button class="btn primary" type="submit">Prendre en charge</button></form>
+  {% endif %}
+  {% if actions.proposer_devis %}
+  <form method="post" action="{% url 'evenements:demande_agence_action' demande.pk 'proposer_devis' %}" class="form">{% csrf_token %}
+    {% include "partials/form_fields.html" with form=devis_form %}
+    <button class="btn primary" type="submit">{% if demande.statut == "DEVIS_REFUSE" %}Proposer un nouveau devis{% else %}Proposer le devis{% endif %}</button></form>
+  {% endif %}
+  {% if actions.refuser %}
+  <form method="post" action="{% url 'evenements:demande_agence_action' demande.pk 'refuser' %}" class="form">{% csrf_token %}
+    {% include "partials/form_fields.html" with form=motif_form %}
+    <button class="btn danger" type="submit">Refuser la demande</button></form>
+  {% endif %}
+  {% if actions.creer_evenement %}
+  <a class="btn primary" href="{% url 'evenements:demande_creer_evenement' demande.pk %}">Créer l'événement</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

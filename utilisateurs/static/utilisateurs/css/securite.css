@@ -1,0 +1,182 @@
+/* « Mon profil », onglet Sécurité : « Centre de sécurité » (Tâche 16 B).
+   Uniquement les jetons de style.css (DESIGN.md) : aucune couleur en dur, aucun vert.
+   --cs-bronze-fonce : bronze assombri par l'encre (≈ 5:1 sur crème), pour le petit texte bronze, car le bronze
+   du site (2,9:1) n'est pas assez contrasté sur fond crème. */
+.cs{--cs-bronze-fonce:color-mix(in srgb,var(--bronze) 62%,var(--ink));--cs-ecart:28px}
+/* Espacement régulier entre les blocs (bandeau, tuiles, formulaire ouvert, Vos appareils, Activité de sécurité) :
+   gap d'une colonne flex, indépendant des marges propres à chaque bloc. Un bloc masqué ([hidden]) ou le titre de
+   section masqué visuellement (position absolue, avec JS) ne crée pas d'écart. */
+.cs:not([hidden]){display:flex;flex-direction:column;gap:var(--cs-ecart)}
+.cs > *{margin-top:0;margin-bottom:0}
+.cs ul{margin:0;padding:0;list-style:none}
+.cs-surtitre{margin:0 0 8px;font:600 12px/1.3 var(--font-body);letter-spacing:.22em;text-transform:uppercase;color:var(--cs-bronze-fonce)}
+.cs-aide{margin:0;font-size:14px;color:var(--color-text-muted)}
+.cs-aide[hidden]{display:none}
+.cs-bloc-titre{margin:0;font-family:var(--font-display);font-size:22px;font-weight:500;line-height:1.1;letter-spacing:.01em;
+  text-transform:uppercase;color:var(--ink)}
+.cs-grand{font-size:26px}
+.cs-entete{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px;margin-bottom:18px}
+
+/* liens d'action « … → » : cible de 44 px, flèche qui glisse de 2 px */
+.cs-lien{display:inline-flex;align-items:center;gap:6px;min-height:44px;font:600 13px/1.2 var(--font-body);letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink);text-decoration:none}
+.cs-lien [aria-hidden]{transition:transform var(--dur) var(--ease-out)}
+.cs-lien:hover{text-decoration:none;color:var(--cs-bronze-fonce)}
+.cs-lien:hover [aria-hidden]{transform:translateX(2px)}
+.cs-lien:focus-visible,.cs-plus:focus-visible,.cs-menu-item:focus-visible,.cs-ajout-btn:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:var(--radius-sm)}
+
+/* ---- 1. Bandeau « Centre de sécurité » ---- */
+.cs-bandeau{display:flex;align-items:center;gap:40px;padding:clamp(26px,4vw,40px) clamp(22px,4vw,40px);border-radius:var(--radius-lg);
+  background:var(--color-surface);border:1px solid var(--color-border);box-shadow:var(--shadow-sm)}
+.cs-anneau{position:relative;flex:none;width:168px;height:168px}
+.cs-anneau svg{display:block;fill:none}
+.cs-anneau-fond{stroke:var(--sand);stroke-width:12}
+.cs-anneau-arc{stroke:var(--gold);stroke-width:12;stroke-linecap:round;animation:cs-arc 1.2s var(--ease-out) .15s both}
+@keyframes cs-arc{from{stroke-dashoffset:var(--cs-circ)}}
+.cs-anneau-centre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.cs-anneau-centre b{font-family:var(--font-display);font-size:48px;font-weight:500;line-height:1;color:var(--ink)}
+.cs-anneau-centre small{font:600 10.5px/1 var(--font-body);letter-spacing:.2em;text-transform:uppercase;color:var(--cs-bronze-fonce)}
+.cs-bandeau-txt{min-width:0}
+.cs-titre{margin:0;font-family:var(--font-display);font-size:clamp(28px,3.4vw,38px);font-weight:500;line-height:1.02;letter-spacing:.01em;
+  text-transform:uppercase;color:var(--ink)}
+.cs-titre em{font-style:italic;text-transform:none;color:var(--cs-bronze-fonce)}
+.cs-phrase{margin:12px 0 0;max-width:52ch;font-size:15px;line-height:1.6;color:var(--color-text-muted)}
+.cs-bandeau-btn{margin-top:20px}
+
+/* ---- 2. Trois tuiles ---- */
+.cs-tuiles,.cs-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+.cs-tuile{display:flex;flex-direction:column;padding:24px;border-radius:var(--radius-lg);background:var(--color-surface);
+  border:1px solid var(--color-border);box-shadow:var(--shadow-sm);
+  transition:transform var(--dur) var(--ease-out),box-shadow var(--dur) var(--ease-out),border-color var(--dur) var(--ease-out)}
+.cs-tuile:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:var(--color-accent)}
+.cs-tuile-tete{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
+.cs-tuile-ico{width:48px;height:48px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--sand);color:var(--ink)}
+.cs-tuile-titre{margin:0 0 6px;font-family:var(--font-display);font-size:22px;font-weight:500;line-height:1.1;text-transform:uppercase;color:var(--ink)}
+.cs-tuile-txt{margin:0 0 14px;font-size:14px;line-height:1.55;color:var(--color-text-muted)}
+.cs-tuile .cs-lien,.cs-email{margin-top:auto}
+.cs-email{display:flex;align-items:center;min-height:44px;margin-bottom:0;font-size:14px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.cs-statut{display:inline-flex;align-items:center;min-height:26px;padding:4px 11px;border-radius:var(--radius-pill);
+  font:600 11.5px/1.2 var(--font-body);letter-spacing:.06em;white-space:nowrap}
+.cs-actif{background:var(--ink);color:var(--color-on-dark)}
+.cs-inactif{background:var(--sand);color:var(--ink)}
+.cs-or{background:var(--gold);color:var(--ink)}
+/* tuile Face ID mise en avant : encre, texte crème, accents or */
+.cs-tuile-sombre{background:var(--ink);border-color:var(--ink);color:var(--color-on-dark)}
+.cs-tuile-sombre:hover{border-color:var(--gold)}
+.cs-tuile-sombre .cs-tuile-ico{background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--gold)}
+.cs-tuile-sombre .cs-tuile-titre{color:var(--color-on-dark)}
+.cs-tuile-sombre .cs-tuile-txt{color:var(--color-on-dark-muted)}
+.cs-tuile-sombre .cs-lien{color:var(--gold)}
+.cs-tuile-sombre .cs-lien:hover{color:var(--color-on-dark)}
+.cs-tuile-sombre .cs-lien:focus-visible{outline-color:var(--gold)}
+
+/* formulaire de mot de passe (ouvert par « Modifier → ») */
+.cs .cs-form-mdp{max-width:none;padding:24px 28px;border:1px solid var(--color-border);border-radius:var(--radius-lg);
+  background:var(--color-surface);box-shadow:var(--shadow-sm)}
+.cs-form-mdp > .pf-champ,.cs-form-mdp > .msg{max-width:520px}
+
+/* ---- 3. Vos appareils ---- */
+.cs-appareil{position:relative;display:flex;flex-direction:column;gap:4px;padding:22px;border-radius:var(--radius-lg);
+  background:var(--color-surface);border:1px solid var(--color-border);box-shadow:var(--shadow-sm)}
+.cs-appareil.is-courant{border:2px solid var(--gold);padding:21px}
+.cs-appareil-tete{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+.cs-appareil-ico{display:grid;place-items:center;color:var(--ink);margin-right:auto}
+.cs-courant{align-self:center;padding:4px 10px;border-radius:var(--radius-pill);background:var(--gold);color:var(--ink);
+  font:700 10.5px/1.2 var(--font-body);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.cs-courant[hidden]{display:none}
+.cs-menu-zone{position:relative;flex:none;margin:-8px -8px 0 0}
+.cs-plus{width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid transparent;border-radius:50%;
+  background:none;color:var(--ink);cursor:pointer;transition:background var(--dur) var(--ease-out)}
+.cs-plus:hover,.cs-plus[aria-expanded=true]{background:var(--sand)}
+.cs-plus:focus-visible{border-radius:50%}
+.cs-plus[hidden]{display:none}
+.cs-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:200px;padding:6px;border-radius:var(--radius);
+  background:var(--color-surface);border:1px solid var(--color-border);box-shadow:var(--shadow)}
+.cs-menu[hidden]{display:none}
+.cs-menu-item{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:9px 12px;border:0;border-radius:var(--radius-sm);
+  background:none;font:inherit;font-size:14px;font-weight:500;color:var(--color-text);text-align:left;cursor:pointer}
+.cs-menu-item:hover,.cs-menu-item:focus{background:color-mix(in srgb,var(--sand) 55%,transparent)}
+.cs-danger,.cs-menu-item.cs-danger{color:var(--err)}
+.cs-appareil-nom{font-size:17px;font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.cs-appareil-meta{font-size:13.5px;color:var(--color-text-muted)}
+.cs-action{margin-top:12px}
+.cs-action summary{list-style:none;cursor:pointer}
+.cs-action summary::-webkit-details-marker{display:none}
+.cs-appareils.is-js .cs-action > summary{display:none}            /* avec JS : ouvert depuis le menu « ⋯ » */
+.cs-appareils.is-js .cs-action:not([open]){display:none}
+.cs-action .pf-cle-form{min-width:0}
+.cs-form-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.cs-form-actions [hidden]{display:none}
+
+/* carte « + Ajouter un appareil » */
+.cs-ajout{display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:200px;padding:20px;border:1.5px dashed var(--gold);
+  border-radius:var(--radius-lg);background:color-mix(in srgb,var(--sand) 18%,transparent)}
+.cs-ajout-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:158px;padding:12px;
+  border:0;border-radius:var(--radius);background:none;font:inherit;color:var(--ink);cursor:pointer;text-align:center}
+.cs-ajout-btn[hidden]{display:none}
+.cs-ajout-btn b{font-size:16px;font-weight:700}
+.cs-ajout-btn > span:last-child{font-size:13.5px;color:var(--color-text-muted)}
+.cs-ajout-plus{width:48px;height:48px;display:grid;place-items:center;margin-bottom:6px;border-radius:50%;background:var(--sand);color:var(--ink);
+  transition:transform var(--dur) var(--ease-out)}
+.cs-ajout-btn:hover .cs-ajout-plus{transform:scale(1.06)}
+.cs-ajout .pf-cle-ajout,.cs-vide .pf-cle-ajout{max-width:none;width:100%;margin-top:0}
+.cs-ajout .cs-aide{text-align:center}
+
+/* état vide : une seule grande carte */
+.cs-vide{display:flex;flex-direction:column;align-items:center;gap:10px;padding:clamp(28px,5vw,44px) 24px;text-align:center;
+  border:1.5px dashed var(--color-border-strong);border-radius:var(--radius-lg);background:var(--color-surface)}
+.cs-vide-ico{width:64px;height:64px;display:grid;place-items:center;border-radius:50%;background:var(--sand);color:var(--ink)}
+.cs-vide-titre{margin:6px 0 0;max-width:28ch;font-family:var(--font-display);font-size:24px;font-weight:500;line-height:1.15;
+  text-transform:uppercase;color:var(--ink)}
+.cs-vide .btn{margin-top:8px}
+.cs-vide .btn[hidden]{display:none}
+.cs-vide .pf-cle-ajout{max-width:420px;text-align:left}
+.cs-confidentialite{margin-top:14px;font-size:13px}
+
+/* ---- 4. Dernières connexions ---- */
+.cs-activites{padding:24px 28px;border-radius:var(--radius-lg);background:var(--color-surface);border:1px solid var(--color-border);box-shadow:var(--shadow-sm)}
+.cs-activites .cs-entete{align-items:center;margin-bottom:6px}
+.cs-liste li{display:flex;align-items:center;gap:14px;padding:13px 0;border-top:1px solid var(--color-border)}
+.cs-liste li:first-child{border-top:0}
+.cs-liste b{flex:1;min-width:0;font-size:15px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.cs-liste time{flex:none;font-size:13.5px;color:var(--color-text-muted);white-space:nowrap}
+.cs-liste-ico{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--sand);color:var(--ink)}
+
+/* ---- Mobile ---- */
+@media (max-width:700px){
+  .cs-bandeau{flex-direction:column;gap:22px;text-align:center}
+  .cs-phrase{margin-inline:auto}
+  .cs-tuiles,.cs-grille{grid-template-columns:minmax(0,1fr)}
+  .cs .cs-form-mdp,.cs-activites{padding:20px 18px}
+  .cs-liste li{flex-wrap:wrap;gap:4px 12px}
+  .cs-liste time{width:100%;padding-left:50px}
+}
+@media (prefers-reduced-motion:reduce){
+  .cs-anneau-arc{animation:none}
+  .cs-tuile,.cs-lien [aria-hidden],.cs-plus,.cs-ajout-plus{transition:none}
+  .cs-tuile:hover{transform:none}
+  .cs-lien:hover [aria-hidden],.cs-ajout-btn:hover .cs-ajout-plus{transform:none}
+}
+
+/* ---- Tâche 17 : « Télécharger mes données » (onglet Mes données) ---- */
+.pf-export{margin-bottom:24px}
+.pf-export-form{max-width:520px;margin-top:20px;padding-top:20px;border-top:1px solid var(--color-border)}
+.pf-export-form .pf-cle-message{margin-top:12px}
+.pf-export-form [hidden]{display:none}
+
+/* ---- Tâche 17 : tuiles « Double authentification » et « Compte Google », « Sessions actives » ---- */
+.cs-tuile-form{margin-top:auto}
+button.cs-lien{padding:0;border:0;background:none;color:var(--ink);cursor:pointer;text-transform:uppercase}
+.cs-tuile-note{margin:auto 0 0;font-size:13.5px;line-height:1.5;color:var(--color-text-muted)}
+.cs-tuile-ico-google{background:var(--color-surface);border:1px solid var(--color-border)}
+.cs-sessions{padding:24px 28px;border-radius:var(--radius-lg);background:var(--color-surface);border:1px solid var(--color-border);box-shadow:var(--shadow-sm)}
+.cs-sessions .cs-entete{align-items:center;margin-bottom:6px}
+.cs-sessions form{margin:0}
+.cs-session-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cs-session-meta{font-size:13.5px;color:var(--color-text-muted);overflow-wrap:anywhere}
+.cs-sessions .cs-courant{flex:none}
+@media (max-width:640px){
+  .cs-sessions{padding:20px 18px}
+  .cs-sessions .cs-liste li>form,.cs-sessions .cs-liste li>.cs-courant{margin-left:50px}
+}
+.cs-sessions .btn.sm{min-height:44px;white-space:normal}   /* cible tactile de 44 px, libellé long sur mobile */

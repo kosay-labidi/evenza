@@ -1,0 +1,135 @@
+/* ===== Mode sombre de tout le site (static/css/theme-sombre.css, chargé par templates/base.html après toutes
+   les autres feuilles). Activé par html[data-theme=dark] : choix gardé sur l'appareil (localStorage « evz-theme »),
+   sinon préférence du système. Bouton : static/js/theme.js.
+
+   Principe : la palette est inversée. --ink (texte, fonds foncés) devient clair et --cream (fonds) devient foncé ;
+   chaque couple « encre sur crème » devient « crème sur encre » et reste lisible. Les zones volontairement foncées
+   (barre latérale, pied de page, sections .on-dark) gardent leur palette d'origine, en plus sombre.
+   Les couleurs codées en dur dans les feuilles des modules sont reprises plus bas, module par module. ===== */
+
+/* ---------- 1. Jetons ---------- */
+html[data-theme=dark]{color-scheme:dark;
+  --cream:#1C1714;--sand:#3A302A;--ink:#EDE3D6;--gold:#C5A880;--bronze:#CDAE7E;
+  --color-background:#1C1714;--color-surface:#241E1A;
+  --color-text:#EDE3D6;--color-text-muted:rgba(237,227,214,.68);
+  --color-primary:#EDE3D6;--color-primary-dark:#F3EADF;--color-primary-hover:#D9C29A;
+  --color-accent-text:#CDAE7E;--color-accent-soft:#3A302A;--color-soft-pink:#3A302A;
+  --color-border:#3A302A;--color-border-strong:rgba(197,168,128,.4);
+  --color-on-dark:#1C1714;--color-on-dark-muted:#3A302A;
+  --color-overlay:rgba(0,0,0,.6);
+  --ok:#8CCBA5;--ok-bg:#1E3127;--warn:#E5BC6C;--warn-bg:#3A2D16;--err:#F0A08B;--err-bg:#3E231C;
+  --info:#EDE3D6;--info-bg:#3A302A}
+html[data-theme=dark] body{background:var(--color-background);color:var(--color-text)}
+html[data-theme=dark] ::placeholder{color:rgba(237,227,214,.42);opacity:1}
+
+/* Zones foncées d'origine (barre latérale, pied de page, bandeaux, héros, cartes « encre »…) : on leur rend la
+   palette claire-sur-foncé, sur un fond plus profond que la page. Les petits éléments encre (pastilles, avatars,
+   boutons) s'inversent simplement avec le reste. */
+html[data-theme=dark] :is(.app-side,.footer,.on-dark,.hero,.cta-band,.cat-card,.stats-band,.detail-head,.page-banner.has-img,
+  .intro--logo,.ecard-img,.auth-visual,.ac-pan,.es,.kpi:first-child,.toast,.sup-carte,.pf-bande,.cs-tuile-sombre,.nu-action,
+  .pr-bandeau,.pr-couverture){
+  --ink:#120E0C;--cream:#F7F2EA;--sand:#E5D5C3;--gold:#C5A880;--bronze:#A58A68;
+  --color-primary:#120E0C;--color-primary-dark:#120E0C;--color-background:#F7F2EA;--color-surface:#F7F2EA;
+  --color-text:#120E0C;--color-text-muted:rgba(56,48,44,.7);--color-border:#E5D5C3;--color-border-strong:rgba(165,138,104,.45);
+  --color-accent-text:#A58A68;--color-accent-soft:#E5D5C3;--color-soft-pink:#E5D5C3;
+  --color-on-dark:#F7F2EA;--color-on-dark-muted:#E5D5C3;
+  --ok:#3D6B4F;--ok-bg:#E6EFE6;--warn:#8A5F1E;--warn-bg:#F7EBD6;--err:#9E3B3B;--err-bg:#F6E1DF;--info:#120E0C;--info-bg:#E5D5C3}
+html[data-theme=dark] .app-side{border-color:rgba(247,242,234,.1)}
+
+/* ---------- 2. Barres du haut ---------- */
+html[data-theme=dark] .app-top{background:rgba(28,23,20,.88)}
+html[data-theme=dark] .nav.scrolled,html[data-theme=dark] body.home .nav,html[data-theme=dark] body.home .nav.scrolled{background:rgba(28,23,20,.88)}
+
+/* ---------- 3. Boutons ---------- */
+html[data-theme=dark] .btn.primary,html[data-theme=dark] .btn.gold{color:#1C1714}
+html[data-theme=dark] .btn.danger{color:#1C1714}
+html[data-theme=dark] .btn.ghost{background:transparent}
+
+/* ---------- 4. Composants communs (style.css, dashboard.css, auth, connexion…) ---------- */
+html[data-theme=dark] .chip{background:rgba(28,23,20,.9);color:var(--color-text)}
+html[data-theme=dark] .chip.soft{background:var(--color-accent-soft)}
+html[data-theme=dark] .table tbody tr:hover{background:#2C2520}
+html[data-theme=dark] .tkt input:checked+.tkt-in,html[data-theme=dark] .role input:checked+span{background:#2C2520}
+html[data-theme=dark] .badge.termine{background:#3A302A;color:var(--color-text-muted)}
+html[data-theme=dark] .kpi:first-child .kpi-ico{background:rgba(28,23,20,.25)}
+html[data-theme=dark] .cx-tape{background:rgba(28,23,20,.75)}
+html[data-theme=dark] .cx-flash{background:#2C2520}
+html[data-theme=dark] .bv-txt{background:rgba(28,23,20,.9)}
+html[data-theme=dark] .bv-init,html[data-theme=dark] .bv-nm,html[data-theme=dark] .bv-role{color:var(--color-text)}
+/* tableau de bord administrateur (adm-) : la feuille définit sa palette sur .adm */
+html[data-theme=dark] .adm{--adm-creme:#241E1A;--adm-sable:#3A302A;--adm-bronze:#CDAE7E;--adm-encre:#EDE3D6;
+  --adm-ombre:0 1px 2px rgba(0,0,0,.2),0 18px 40px -26px rgba(0,0,0,.6)}
+html[data-theme=dark] .adm-mur{background:repeating-linear-gradient(135deg,#2C2520 0 14px,#342B25 14px 15px)}
+html[data-theme=dark] .adm-polaroid,html[data-theme=dark] .adm-tuile{background:#2C2520}
+html[data-theme=dark] .adm-ligne:hover{background:rgba(58,48,42,.6)}
+html[data-theme=dark] :is(.adm-vide,.adm-ligne-meta,.adm-tuile span:last-child,.adm-pol-vide .adm-pol-legende,.adm-tache-txt small){color:var(--color-text-muted)}
+html[data-theme=dark] .chemin .ch-categorie,html[data-theme=dark] .ag-date{background:rgba(36,30,26,.94);color:var(--color-text)}
+/* pages publiques avec leur propre palette : détail d'un événement (ed-), agenda (ag-) */
+html[data-theme=dark] .ed{--ed-cream:#1C1714;--ed-sand:#3A302A;--ed-bronze:#CDAE7E;--ed-ink:#EDE3D6;--ed-mute:#B5A694;--ed-line:#3A302A}
+html[data-theme=dark] .ed-chip{background:rgba(28,23,20,.9);color:var(--color-text)}
+html[data-theme=dark] .ed-ticket{background:var(--color-surface)}
+html[data-theme=dark] .ag{--ag-cream:#1C1714;--ag-sand:#3A302A;--ag-bronze:#CDAE7E;--ag-ink:#EDE3D6;--ag-mute:#B5A694;--ag-line:#3A302A}
+/* agenda public (chemin) : la feuille définit sa palette sur .chemin */
+html[data-theme=dark] .chemin{--c-cream:#1C1714;--c-sand:#3A302A;--c-bronze:#CDAE7E;--c-ink:#EDE3D6;--c-mute:#B5A694;--c-paper:#241E1A}
+html[data-theme=dark] .chemin .ch-pied{border-top-color:#3A302A}
+html[data-theme=dark] .chemin .ch-anneau-fond{stroke:#3A302A}
+/* Le QR code reste noir sur blanc : sinon les lecteurs ne le reconnaissent pas. */
+html[data-theme=dark] #qr,html[data-theme=dark] .t-stub{background:#fff;color:#000}
+
+/* module Ressources : bouton de période actif du calendrier */
+html[data-theme=dark] .occ-nav .btn.actif{background:var(--color-primary);color:var(--color-background)}
+
+/* ---------- 5. Prestataires ---------- */
+html[data-theme=dark] .pr-esp-service.est-inactif,html[data-theme=dark] .pr-esp-jour.est-pris{background:#2C2520}
+html[data-theme=dark] .pr-esp-jour.est-libre{color:var(--ok)}
+html[data-theme=dark] :is(.pr-esp-intro,.pr-esp-service-desc,.pr-esp-ajout.est-complet,.pr-esp-curseur label small,.pr-esp-cal-jour,
+  .pr-esp-legende,.pr-esp-frise time,.pr-esp-creneaux tbody th,.pr-esp-case.est-ferme,.pr-esp-jour.est-pris,
+  .pr-esp-lettre-attente,.pr-esp-citation figcaption){color:var(--color-text-muted)}
+/* liste (pl-) : la feuille redéfinit sa propre palette sur .pl */
+html[data-theme=dark] .pl{--ivoire:#1C1714;--creme:#241E1A;--sable:#3A302A;--bronze:#CDAE7E;--encre:#EDE3D6;--champagne:#4A3D2A;--filet:#3A302A}
+html[data-theme=dark] :is(.pl-tampon,.pl .pr-chip,.pl-coeur,.pl-cmp){background:var(--color-surface);color:var(--color-text)}
+html[data-theme=dark] .pl-dispo.complet{background:var(--err-bg);color:var(--err)}
+/* carte + meilleurs matchs (cm-) */
+html[data-theme=dark] :is(.cm,.cm-vues,.cm-indispo){--cm-fond:#241E1A;--cm-bord:#3A302A;--cm-sable:#4A3E35;--cm-bronze:#CDAE7E;
+  --cm-fort:#D9C29A;--cm-pale:#5A4C40;--cm-encre:#EDE3D6;--cm-badge:#3A302A;--cm-badge-txt:#D9C8B4}
+html[data-theme=dark] :is(.cm-vues,.cm-gauche,.cm-droite,.cm-message,.cm-salles,.cm-legende,.cm-salle,.cm-reserver,.cm-indispo,.cm-anneau b,
+  .cm .leaflet-control-attribution,.cm .leaflet-bar a){background:var(--color-surface);color:var(--color-text)}
+html[data-theme=dark] .cm-raisons li.moins{background:var(--err-bg);color:var(--err)}
+/* fiche du prestataire (mf-) et suivi (su-) */
+html[data-theme=dark] :is(.mf-ecran .app-content,.mf-carte,.mf-apercu .pl .pl-carte){background:var(--color-surface);color:var(--color-text)}
+html[data-theme=dark] .mf-voile{background:rgba(28,23,20,.7)}
+html[data-theme=dark] :is(.su,.su-barre,.su-seg,.su-btn,.su-choix,.su-masques button,.su-avis-carte textarea,.su-note,.su-tiroir,.su-fermer,
+  .su-t-pied input,.su-toast){background:var(--color-surface);color:var(--color-text)}
+html[data-theme=dark] :is(.su-presta:hover,.su-choix:hover){background:#2C2520}
+html[data-theme=dark] .su-ok{background:var(--ok-bg);color:var(--ok)}
+html[data-theme=dark] .su-badge.su-attente{background:var(--warn-bg);color:var(--warn)}
+html[data-theme=dark] .su-badge.su-annule{background:var(--err-bg);color:var(--err)}
+/* vitrine publique (vz-) */
+html[data-theme=dark] body.vz-page{--ivoire:#1C1714;--creme:#241E1A;--sable:#3A302A;--bronze:#CDAE7E;--encre:#EDE3D6;
+  --doux:rgba(237,227,214,.72);--verre:rgba(36,30,26,.86)}
+
+/* ---------- 6. Participants (styles écrits dans les gabarits) ---------- */
+html[data-theme=dark] :is(.pe-nav a,.pe-card,.pe-stat,.av-card,.avr-card,.avr-empty,.dc-req,.ticket.bc-tk){background:var(--color-surface);color:var(--color-text)}
+html[data-theme=dark] :is(.pe-cat,.pe-reply,.bc-stepper b){background:#2C2520;color:var(--color-text)}
+html[data-theme=dark] .ticket.bc-tk{border-color:#3A302A}
+html[data-theme=dark] .bc-tk .t-info{color:var(--color-text-muted)}
+html[data-theme=dark] .bc-tk .t-info b{color:var(--color-text)}
+html[data-theme=dark] .bc-stepper li{color:var(--color-text-muted)}
+html[data-theme=dark] .bc-stepper b{border-color:#3A302A}
+html[data-theme=dark] .bc-stepper::before{background:#3A302A}
+/* le talon du billet (QR) reste blanc, texte foncé */
+html[data-theme=dark] .ticket.bc-tk .t-stub,html[data-theme=dark] .bc-tk .t-stub code{background:#fff;color:#38302C}
+
+/* ---------- 7. Atelier des événements (pg-) ---------- */
+html[data-theme=dark] .pg{--pg-paper:#241E1A;--pg-wash:#2C2520;--pg-ink:#EDE3D6;--pg-ink2:#C8BAA9;--pg-taupe:#AD9A84;--pg-line:#382F29;--pg-line2:#4A3E35;--pg-gold:#CDAE7E;--pg-gold-soft:#7D6A50;
+  --pg-field:#1C1714;--pg-on-ink:#1C1714;--pg-ok:#8CCBA5;--pg-ok-bg:#1E3127;--pg-warn:#E5BC6C;--pg-warn-bg:#3A2D16;--pg-bad:#F0A08B;--pg-bad-bg:#3E231C;--pg-info:#AABBDD;--pg-info-bg:#232A39}
+html[data-theme=dark] .pg-dlg::backdrop{background:rgba(0,0,0,.6)}
+html[data-theme=dark] .pg-toast,html[data-theme=dark] .pg-bulk{border:1px solid rgba(247,242,234,.14)}
+
+/* ---------- 8. Bouton de bascule (barre du haut de l'espace et du site public) ---------- */
+.evz-theme{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);cursor:pointer;transition:border-color .3s,transform .4s var(--ease-out)}
+.evz-theme:hover{border-color:var(--color-accent)}
+.evz-theme svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.evz-theme .sun,html[data-theme=dark] .evz-theme .moon{display:none}
+html[data-theme=dark] .evz-theme .sun{display:block}
+@media (prefers-reduced-motion:no-preference){html.theme-anim,html.theme-anim *{transition:background-color .35s,border-color .35s,color .35s!important}}

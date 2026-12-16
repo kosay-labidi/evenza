@@ -1,0 +1,18 @@
+{% autoescape off %}Bonjour {{ invite.get_full_name|default:invite.username }},
+
+{% if invitation.envoyee_par %}{{ invitation.envoyee_par.get_full_name|default:invitation.envoyee_par.username }}{% else %}L'organisateur{% endif %} vous invite à un événement.
+
+Événement : {{ evenement.titre }}
+Date : {{ evenement.date_debut|date:"l d F Y à H:i" }}
+Lieu : {{ evenement.lieu.nom }}, {{ evenement.lieu.adresse }}, {{ evenement.lieu.ville }}
+Catégorie proposée : {{ invitation.get_categorie_display }}
+{% if invitation.message %}
+Son message :
+« {{ invitation.message }} »
+{% endif %}
+Pour accepter ou refuser, ouvrez « Mes invitations » :
+{{ lien }}
+
+À bientôt,
+L'équipe Évenza
+{% endautoescape %}

@@ -1,0 +1,32 @@
+{% extends "list_base.html" %}{% block title %}Demandes clients{% endblock %}
+{% block eyebrow %}Événements{% endblock %}
+{% block heading %}Demandes clients{% endblock %}
+{% block intro %}Prenez en charge les demandes d'organisation, proposez un devis, puis créez l'événement une fois le devis accepté.{% endblock %}
+{% block filters %}
+<form class="filters app-filters" method="get">
+  <a class="btn {% if not onglet_a_prendre %}primary{% else %}ghost{% endif %} sm" href="{{ request.path }}">Toutes ({{ nb_total }})</a>
+  <a class="btn {% if onglet_a_prendre %}primary{% else %}ghost{% endif %} sm" href="?onglet=a_prendre">À prendre en charge ({{ nb_a_prendre }})</a>
+  {% if onglet_a_prendre %}<input type="hidden" name="onglet" value="a_prendre">{% endif %}
+  <select name="statut" aria-label="Filtrer par statut" onchange="this.form.submit()">
+    <option value="">Tous les statuts</option>
+    {% for code, libelle in statuts %}<option value="{{ code }}"{% if code == statut_actif %} selected{% endif %}>{{ libelle }}</option>{% endfor %}
+  </select>
+  <noscript><button class="btn primary sm" type="submit">Filtrer</button></noscript>
+</form>
+{% endblock %}
+{% block list %}
+{% if demandes %}
+<div class="table-wrap"><table class="table"><thead><tr><th>Demande</th><th>Client</th><th>Date souhaitée</th><th>Invités</th><th>Budget</th><th>Responsable</th><th>Statut</th><th><span class="sr-only">Action</span></th></tr></thead><tbody>
+{% for d in demandes %}<tr>
+  <td>{{ d.titre }}{% if d.type_evenement %}<br><small class="muted">{{ d.type_evenement }}</small>{% endif %}</td>
+  <td>{{ d.client }}</td><td>{{ d.date_souhaitee|date:"d/m/Y" }}</td><td>{{ d.nb_invites }}</td>
+  <td>{% if d.budget_indicatif is not None %}{{ d.budget_indicatif|floatformat:0 }} DT{% else %}<span class="muted">—</span>{% endif %}</td>
+  <td>{{ d.responsable|default:"—" }}</td>
+  <td><span class="badge {{ d.classe_badge }}">{{ d.get_statut_display }}</span></td>
+  <td><a href="{{ d.get_absolute_url }}">Ouvrir →</a></td>
+</tr>{% endfor %}
+</tbody></table></div>
+{% else %}
+{% include "partials/empty_state.html" with icone="evenements" titre="Aucune demande" texte="Les demandes déposées par les clients apparaîtront ici." %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "app_base.html" %}{% block title %}Réclamation{% endblock %}
+{% block banner %}{% include "partials/banner.html" with sur_titre=r.evenement.titre titre=r.objet texte="" %}{% endblock %}
+{% block content %}{% include "participants/_pe_style.html" %}
+<div class="dash-grid one"><section class="panel"><div class="panel-head"><h2>Réclamation</h2><span class="badge {% if r.statut == 'RESOLUE' %}confirmee{% elif r.statut == 'REJETEE' %}annulee{% else %}attente{% endif %}">{{ r.get_statut_display }}</span></div>
+<ul class="tlist"><li><span class="muted">Participant</span><b>{{ r.auteur }}</b></li><li><span class="muted">Déposée le</span><b>{{ r.date_creation|date:"d/m/Y H:i" }}</b></li></ul>
+<p style="white-space:pre-line">{{ r.message }}</p></section>
+<section class="panel"><div class="panel-head"><h2>Réponse</h2></div>
+{% if r.reponse %}<div class="pe-reply">{{ r.reponse }}</div><p class="muted small">Par {{ r.traitee_par|default:"l'organisateur" }}{% if r.date_reponse %} le {{ r.date_reponse|date:"d/m/Y H:i" }}{% endif %}</p>{% else %}<p class="muted">Pas encore de réponse.</p>{% endif %}</section>
+{% if gestionnaire %}<section class="card form-card"><form method="post" class="form">{% csrf_token %}<div class="panel-head"><h2>Traiter la réclamation</h2></div>{% include "partials/form_fields.html" %}<div class="actions"><button class="btn primary" type="submit">Enregistrer</button></div></form></section>{% endif %}
+</div><div class="actions"><a class="btn ghost" href="{% if auteur %}{% url 'participants:mes_reclamations' %}{% else %}{% url 'participants:reclamations_gestion' %}{% endif %}">← Retour</a></div>
+{% endblock %}

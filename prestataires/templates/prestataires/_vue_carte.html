@@ -1,0 +1,37 @@
+{% load static %}{% comment %} Vue Carte + « Meilleurs matchs » de la liste des prestataires (?vue=carte). Classes cm-.
+   Réglages passés au JS par json_script « cm-config » (PrestataireListView.carte) ; carte.js (Leaflet auto-hébergé)
+   charge le classement en JSON (prestataires:matching) et enregistre le lieu (prestataires:lieu_evenement).
+   La zone est rechargée en fetch quand l'invitation de devant change : carte.js se réinitialise (pl:recharge). {% endcomment %}
+{% if carte.disponible %}
+<section class="cm" data-cm data-cm-contour="{% static 'prestataires/geo/tunisie.json' %}" aria-label="Carte des prestataires et meilleurs matchs">
+  {{ carte|json_script:"cm-config" }}{% csrf_token %}
+  <div class="cm-gauche">
+    <div class="cm-barre">
+      <p class="cm-lieu"><span>Ton lieu :</span> <b data-cm-lieu>{{ carte.lieu.nom }}</b><small>Glisse l'épingle ou clique sur la carte.</small></p>
+      <label class="cm-curseur"><span>Rayon <output data-cm-rayon-txt>{{ carte.lieu.rayon }} km</output></span>
+        <input type="range" min="10" max="250" step="5" value="{{ carte.lieu.rayon }}" data-cm-rayon aria-label="Rayon autour du lieu, en kilomètres"></label>
+      <label class="cm-curseur"><span>Budget max <output data-cm-budget-txt>{% if carte.budget %}{{ carte.budget|floatformat:"0g" }} DT{% else %}aucun{% endif %}</output></span>
+        <input type="range" min="0" max="20000" step="50" value="{% if carte.budget %}{{ carte.budget|floatformat:'0' }}{% else %}0{% endif %}" data-cm-budget aria-label="Budget maximum par prestataire, en dinars (0 : sans budget)"></label>
+    </div>
+    <div class="cm-carte-z">
+      <div class="cm-carte" data-cm-carte role="region" aria-label="Carte : lieu de l'événement et prestataires"></div>
+      {% if carte.salles %}<div class="cm-salles" aria-label="Salles connues"><span>Salles :</span>{% for s in carte.salles %}<button type="button" class="cm-salle" data-cm-salle="{{ forloop.counter0 }}" title="{{ s.nom }} · {{ s.ville }}">{{ s.nom }}</button>{% endfor %}</div>{% endif %}
+      <ul class="cm-legende" aria-label="Légende">
+        <li><i class="cm-pt-l s75"></i>75 et +</li><li><i class="cm-pt-l s50"></i>50 à 74</li><li><i class="cm-pt-l s0"></i>moins de 50</li>
+        <li><i class="cm-pt-l pale"></i>hors rayon ou complet</li><li><i class="cm-epingle-l"></i>ton lieu</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="cm-droite" aria-labelledby="cm-titre">
+    <h2 id="cm-titre">Meilleurs <em>matchs</em></h2>
+    <p class="cm-compte" data-cm-compte aria-live="polite">Calcul des scores…</p>
+    <ol class="cm-liste" data-cm-liste></ol>
+  </aside>
+</section>
+{% else %}
+<div class="cm-indispo">
+  <b>La carte suit tes événements</b>
+  <p>{% if user.est_admin %}La carte et le matching sont réservés à l'organisateur de l'événement.{% else %}Crée un événement (ou choisis l'un des tiens dans la pile) pour voir les prestataires autour de ton lieu.{% endif %}</p>
+  <a class="pl-btn encre" href="{{ liens_vue.grille }}">Revenir à la grille</a>
+</div>
+{% endif %}

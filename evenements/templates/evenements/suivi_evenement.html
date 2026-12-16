@@ -1,0 +1,35 @@
+{% extends "detail_base.html" %}{% block title %}Suivi · {{ object }}{% endblock %}
+{% block eyebrow %}Suivi de l'événement{% endblock %}
+{% block heading %}{{ object.titre }}{% endblock %}
+{% block intro_wrap %}<p><span class="badge {{ object.statut|lower }}">{{ object.get_statut_display }}</span> · {{ object.date_debut|date:"d/m/Y H:i" }} → {{ object.date_fin|date:"d/m/Y H:i" }} · {{ object.lieu }}</p>{% endblock %}
+{% block page_actions %}{% if demande %}<a class="btn ghost" href="{{ demande.get_absolute_url }}">Voir la demande</a>{% endif %}{% if object.statut != "BROUILLON" %}<a class="btn ghost" href="{{ object.get_absolute_url }}">Page publique</a>{% endif %}{% endblock %}
+{% block detail %}
+<div class="panel-head"><h2>Remplissage</h2></div>
+<p>{{ object.nb_inscrits }} / {{ object.capacite }} places réservées · {{ object.taux_remplissage }} %</p>
+<span class="fill" title="{{ object.nb_inscrits }} / {{ object.capacite }} places"><i style="width: {{ object.taux_remplissage }}%"></i></span>
+<p class="muted">Organisé par {{ object.organisateur }}{% if object.client %} pour {{ object.client }}{% endif %}.</p>
+{% endblock %}
+{% block related %}
+<section class="panel">
+  <div class="panel-head"><h2>Programme</h2></div>
+  {% if seances %}
+  <ul class="timeline">{% for s in seances %}<li><time>{{ s.date|date:"d/m H:i" }}</time><span>{{ s }}</span></li>{% endfor %}</ul>
+  {% else %}{% include "partials/empty_state.html" with icone="programmes" titre="Programme en préparation" %}{% endif %}
+</section>
+<section class="panel">
+  <div class="panel-head"><h2>Prestataires</h2></div>
+  {% if reservations %}
+  <div class="table-wrap flat"><table class="table"><thead><tr><th>Prestataire</th><th>Service</th><th>Statut</th></tr></thead><tbody>
+  {% for r in reservations %}<tr><td>{{ r.prestataire }}</td><td>{{ r.service|default:"—" }}</td><td><span class="badge {{ r.statut|lower }}">{{ r.get_statut_display }}</span></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}{% include "partials/empty_state.html" with icone="prestataires" titre="Aucun prestataire réservé pour l'instant" %}{% endif %}
+</section>
+<section class="panel">
+  <div class="panel-head"><h2>Ressources</h2></div>
+  {% if affectations %}
+  <div class="table-wrap flat"><table class="table"><thead><tr><th>Ressource</th><th>Quantité</th></tr></thead><tbody>
+  {% for a in affectations %}<tr><td>{{ a.ressource }}</td><td>{{ a.quantite }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}{% include "partials/empty_state.html" with icone="ressources" titre="Aucune ressource affectée pour l'instant" %}{% endif %}
+</section>
+{% endblock %}

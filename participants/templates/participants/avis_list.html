@@ -1,0 +1,38 @@
+{% extends "list_base.html" %}{% block title %}Avis{% endblock %}
+{% block heading %}Avis{% endblock %}
+{% block intro %}Notes et commentaires laissés par les participants sur vos événements. Vous pouvez supprimer un avis inapproprié.{% endblock %}
+{% block kpis %}
+<div class="kpi-grid stagger">
+  <div class="kpi"><span class="kpi-ico">{% include "partials/icon.html" with nom="participants" taille=22 %}</span><b>{{ paginator.count }}</b><span>Avis</span></div>
+  <div class="kpi"><span class="kpi-ico">{% include "partials/icon.html" with nom="prestataires" taille=22 %}</span><b>{% if moyenne %}{{ moyenne|floatformat:1 }}/5{% else %}—{% endif %}</b><span>Note moyenne</span></div>
+</div>
+{% endblock %}
+{% block filters %}
+<form class="filters" method="get" role="search" style="grid-template-columns:1.6fr 1fr 1fr auto auto">
+  <input type="search" name="q" value="{{ q }}" placeholder="Commentaire, participant ou événement…" aria-label="Rechercher un avis">
+  <select name="evenement" aria-label="Événement"><option value="">Tous les événements</option>{% for e in evenements_choix %}<option value="{{ e.pk }}" {% if evenement_filtre == e.pk %}selected{% endif %}>{{ e.titre }}</option>{% endfor %}</select>
+  <select name="note" aria-label="Note"><option value="">Toutes les notes</option>{% for n in notes %}<option value="{{ n }}" {% if note_filtre == n %}selected{% endif %}>{{ n }}/5</option>{% endfor %}</select>
+  <button class="btn primary sm" type="submit">Filtrer</button>
+  {% if q or evenement_filtre or note_filtre %}<a class="btn ghost sm" href="{{ request.path }}">Effacer</a>{% endif %}
+</form>
+{% endblock %}
+{% block list %}
+{% include "participants/_avis_style.html" %}
+{% if object_list %}
+<div class="avr-grid avr-list">
+{% for a in object_list %}{% with p=a.inscription.participant %}
+  <article class="avr-card">
+    <div class="avr-evt"><a href="{{ a.inscription.evenement.get_absolute_url }}">{{ a.inscription.evenement.titre }}</a></div>
+    <div class="avr-top"><div class="avr-note">{% include "participants/_avis_etoiles.html" with note=a.note %}<b>{{ a.note }}<small>/5</small></b></div>
+      <div class="avr-act">{% url 'participants:avis_detail' a.pk as u_voir %}{% url 'participants:avis_supprimer' a.pk as u_sup %}{% include "partials/crud_actions.html" with voir=u_voir supprimer=u_sup %}</div></div>
+    {% if a.commentaire %}<p class="avr-txt">{{ a.commentaire|truncatechars:280 }}</p>{% else %}<p class="avr-txt vide">Aucun commentaire.</p>{% endif %}
+    <div class="avr-who"><span class="avr-av" aria-hidden="true">{{ p.first_name|default:p.username|slice:":1"|upper }}</span>
+      <div><b><a href="{% url 'participants:inscription_detail' a.inscription_id %}">{{ p }}</a></b><span>{{ a.date|date:"d F Y" }}</span></div></div>
+  </article>
+{% endwith %}{% endfor %}
+</div>
+{% else %}
+<div class="avr-empty">{% include "participants/_avis_etoiles.html" with note=0 %}<h3>{% if q or evenement_filtre or note_filtre %}Aucun avis ne correspond{% else %}Aucun avis pour le moment{% endif %}</h3><p>{% if q or evenement_filtre or note_filtre %}Modifiez ou effacez les filtres pour voir les autres avis.{% else %}Les notes et commentaires de vos participants apparaîtront ici après vos événements.{% endif %}</p></div>
+{% endif %}
+{% include "participants/_avis_js.html" %}
+{% endblock %}

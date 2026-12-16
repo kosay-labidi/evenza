@@ -1,0 +1,202 @@
+{% extends "app_base.html" %}{% load static %}
+{% block title %}{% if object %}Modifier « {{ object }} »{% else %}Nouvel événement{% endif %}{% endblock %}
+{% block app_head %}<script>/* thème clair/sombre : appliqué avant le premier rendu (pas de flash) */(()=>{let t=null;try{t=localStorage.getItem("evz-theme")}catch{}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})()</script><link rel="stylesheet" href="{% static 'css/atelier-base.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/evenement-form.css' %}?v=2"><link rel="stylesheet" href="{% static 'css/theme-sombre.css' %}?v=2">{% endblock %}
+{% block content %}
+{{ formulaire_json|json_script:"evz-data" }}
+
+
+<div class="pg">
+  <div class="pg-head">
+    <div>{% if object %}<div class="pg-k">Événements · Modification</div><h1>Modifier <em>{{ object.titre }}</em></h1><p>Les changements sont visibles dès l'enregistrement{% if object.statut == "PUBLIE" %} : l'événement est publié{% endif %}.</p>{% elif demande %}<div class="pg-k">Demande client · {{ demande.client }}</div><h1>Événement pour <em>{{ demande }}</em></h1><p>Prérempli depuis la demande. Il sera créé en <b>brouillon</b>.</p>{% else %}<div class="pg-k">Événements · Création</div><h1>Nouvel <em>événement</em></h1>
+      <p>Il sera créé en <b>brouillon</b> : personne ne le voit tant que vous ne l'avez pas publié.</p>{% endif %}</div>
+    <div class="pg-acts"><span class="pg-saved" id="pg-saved" hidden></span><a class="pg-btn" href="{% if object %}{% url 'evenements:gestion' object.pk %}{% else %}{% url 'evenements:mes_evenements' %}{% endif %}">Annuler</a></div>
+  </div>
+  <div class="pg-restore" id="pg-restore" hidden><span id="pg-restore-t"></span><button class="pg-btn is-sm is-dark" data-restore>Reprendre</button><button class="pg-btn is-sm" data-discard>Effacer</button></div>
+
+  <nav class="pg-steps" aria-label="Étapes du formulaire" id="pg-steps">
+    <a href="#s1" data-step="s1"><b><span>1</span></b>L'essentiel</a>
+    <a href="#s2" data-step="s2"><b><span>2</span></b>Date</a>
+    <a href="#s3" data-step="s3"><b><span>3</span></b>Lieu</a>
+    <a href="#s4" data-step="s4"><b><span>4</span></b>Billetterie</a>
+    <a href="#s5" data-step="s5"><b><span>5</span></b>Accès</a>
+    <a href="#s6" data-step="s6"><b><span>6</span></b>Ventes</a>
+    <a href="#s7" data-step="s7"><b><span>7</span></b>Affiche</a>
+  </nav>
+
+  <div class="pg-new">
+    {% if form.non_field_errors %}<div class="pg-note is-warn" role="alert" style="margin-top:14px">{% for e in form.non_field_errors %}{{ e }}<br>{% endfor %}</div>{% endif %}
+<form id="pg-form" method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      <section class="pg-sec" id="s1" aria-labelledby="h1">
+        <header><i>I</i><div><h2 id="h1">L'essentiel</h2><p>Ce que verra le public.</p></div></header>
+        <div class="pg-grid">
+          <div class="pg-field"><label for="titre">Titre <em id="c-titre">0 / 150</em></label>
+            {{ form.titre }}{% for e in form.titre.errors %}<span class="pg-err" data-server data-for="titre">{{ e }}</span>{% endfor %}</div>
+          <fieldset class="pg-field" style="border:0;padding:0;margin:0"><legend class="pg-label">Catégorie</legend><div class="pg-cats" id="pg-cats" role="radiogroup" aria-label="Catégorie"></div>{% for e in form.categorie.errors %}<span class="pg-err" data-server data-for="categorie">{{ e }}</span>{% endfor %}</fieldset>
+          <div class="pg-field"><label for="description">Description <em id="c-desc">0 caractère</em></label>
+            {{ form.description }}{% for e in form.description.errors %}<span class="pg-err" data-server data-for="description">{{ e }}</span>{% endfor %}
+            <p class="pg-help">Deux ou trois phrases suffisent. Elles apparaissent sur la page publique de l'événement.</p></div>
+        </div>
+      </section>
+
+      <section class="pg-sec" id="s2" aria-labelledby="h2">
+        <header><i>II</i><div><h2 id="h2">Date</h2><p>Début et fin, heure de Tunis.</p></div></header>
+        <div class="pg-grid">
+          <div class="pg-two">
+            <div class="pg-field"><label for="date_debut">Début</label>{{ form.date_debut }}{% for e in form.date_debut.errors %}<span class="pg-err" data-server data-for="date_debut">{{ e }}</span>{% endfor %}</div>
+            <div class="pg-field"><label for="date_fin">Fin</label>{{ form.date_fin }}{% for e in form.date_fin.errors %}<span class="pg-err" data-server data-for="date_fin">{{ e }}</span>{% endfor %}</div>
+          </div>
+          <div class="pg-presets" aria-label="Horaires rapides"><span class="pg-sub" style="align-self:center">Horaires rapides :</span>
+            <button type="button" class="pg-chip" data-preset="9,18">Journée 9 h – 18 h</button>
+            <button type="button" class="pg-chip" data-preset="19,23">Soirée 19 h – 23 h</button>
+            <button type="button" class="pg-chip" data-preset="20,26">Nuit 20 h – 2 h</button></div>
+          <div class="pg-dur" id="pg-dur" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="pg-sec" id="s3" aria-labelledby="h3">
+        <header><i>III</i><div><h2 id="h3">Lieu</h2><p>Sa capacité limite celle de l'événement.</p></div></header>
+        <div class="pg-grid">
+          <input type="search" id="pg-vq" placeholder="Chercher un lieu ou une ville…" aria-label="Chercher un lieu">
+          <div class="pg-venues" id="pg-venues" role="radiogroup" aria-label="Lieu"></div>{% for e in form.lieu.errors %}<span class="pg-err" data-server data-for="lieu">{{ e }}</span>{% endfor %}
+        </div>
+      </section>
+
+      <section class="pg-sec" id="s4" aria-labelledby="h4">
+        <header><i>IV</i><div><h2 id="h4">Billetterie</h2><p>Places et prix.</p></div></header>
+        <div class="pg-grid">
+          <div class="pg-field"><label for="capacite">Capacité <em id="pg-capmax"></em></label>
+            <div class="pg-cap">{{ form.capacite }}
+              <div><input type="range" class="pg-range" id="pg-caprange" min="1" max="100" aria-label="Capacité (curseur)"><div class="pg-gauge"><span>1</span><span id="pg-gmax">—</span></div></div></div>{% for e in form.capacite.errors %}<span class="pg-err" data-server data-for="capacite">{{ e }}</span>{% endfor %}</div>
+          <div class="pg-two">
+            <div class="pg-field"><label for="prix">Prix de base</label><div class="pg-money">{{ form.prix }}<span>DT</span></div>{% for e in form.prix.errors %}<span class="pg-err" data-server data-for="prix">{{ e }}</span>{% endfor %}</div>
+            <div class="pg-field"><span class="pg-label">&nbsp;</span><div style="min-height:40px;display:flex;align-items:center"><label class="pg-switch"><input type="checkbox" id="pg-free" style="width:18px;height:18px"> Entrée gratuite</label></div></div>
+          </div>
+          <div class="pg-eb">
+            <label class="pg-switch"><input type="checkbox" id="pg-eb" name="early_bird" style="width:18px;height:18px"> Tarif early-bird <em>· prix réduit jusqu'à une date</em></label>
+            <div class="pg-two" id="pg-eb-f" hidden>
+              <div class="pg-field"><label for="prix_early">Prix early-bird</label><div class="pg-money"><input type="number" id="prix_early" name="prix_early" min="0" step="0.5" inputmode="decimal"><span>DT</span></div>{% for e in form.prix_early.errors %}<span class="pg-err" data-server data-for="prix_early">{{ e }}</span>{% endfor %}</div>
+              <div class="pg-field"><label for="early_jusqu_au">Jusqu'au (inclus)</label><input type="date" id="early_jusqu_au" name="early_jusqu_au">{% for e in form.early_jusqu_au.errors %}<span class="pg-err" data-server data-for="early_jusqu_au">{{ e }}</span>{% endfor %}</div>
+            </div>
+            <p class="pg-help" id="pg-eb-help">L'ancien prix reste affiché, barré, pour montrer l'économie. Le prix passe tout seul au tarif normal le lendemain.</p>
+            <p class="pg-note is-warn" id="pg-eb-types" hidden>Avec des types de billets, chaque type garde son prix : l'early-bird ne s'applique qu'au prix de base.</p>
+          </div>
+          <div class="pg-field"><span class="pg-label">Types de billets <em>facultatif</em></span>
+            <div class="pg-tk-h" id="pg-tk-h" hidden><span>Nom</span><span>Prix (DT)</span><span>Quota</span><span></span></div>
+            <div class="pg-tickets" id="pg-tickets"></div>
+            <div><button type="button" class="pg-btn is-sm" data-addticket>+ Ajouter un type de billet</button></div>
+            <div class="pg-note" id="pg-tk-note" hidden></div>
+            <p class="pg-help">Sans type de billet, le prix de base s'applique à toutes les places.</p></div>
+        </div>
+      </section>
+
+      <section class="pg-sec" id="s5" aria-labelledby="h5">
+        <header><i>V</i><div><h2 id="h5">Accès</h2><p>Qui peut réserver.</p></div></header>
+        <div class="pg-grid">
+          <fieldset class="pg-field" style="border:0;padding:0;margin:0"><legend class="pg-label">Réservation</legend>
+            <div class="pg-opts">
+              <label class="pg-opt"><input type="radio" name="acces" value="ouvert" checked><b>Ouverte à tous</b><small>La place est confirmée dès la réservation.</small></label>
+              <label class="pg-opt"><input type="radio" name="acces" value="invitation"><b>Sur invitation</b><small>Chaque demande reste « en attente » jusqu'à ce que vous l'acceptiez ou la refusiez.</small></label>
+            </div></fieldset>
+          <div class="pg-two">
+            <div class="pg-field"><label for="age_min">Âge minimum</label><select id="age_min" name="age_min"><option value="">Aucun</option><option value="16">16 ans</option><option value="18">18 ans</option><option value="21">21 ans</option></select></div>
+            <p class="pg-help" id="pg-age-help" style="align-self:end;padding-bottom:10px">Aucune vérification d'âge.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="pg-sec" id="s6" aria-labelledby="h6">
+        <header><i>VI</i><div><h2 id="h6">Ventes</h2><p>Ouverture, codes promo, options.</p></div></header>
+        <div class="pg-grid">
+          <fieldset class="pg-field" style="border:0;padding:0;margin:0"><legend class="pg-label">Ouverture des ventes</legend>
+            <div class="pg-opts">
+              <label class="pg-opt"><input type="radio" name="ouverture" value="publication" checked><b>Dès la publication</b><small>On peut réserver dès que l'événement est publié.</small></label>
+              <label class="pg-opt"><input type="radio" name="ouverture" value="date"><b>À une date et une heure</b><small>La fiche est visible avant ; un compte à rebours annonce l'ouverture.</small></label>
+            </div>
+            <div class="pg-two" id="pg-ouv-f" hidden style="margin-top:12px">
+              <div class="pg-field"><label for="ventes_debut">Ouverture le</label><input type="datetime-local" id="ventes_debut" name="ventes_debut">{% for e in form.ventes_debut.errors %}<span class="pg-err" data-server data-for="ventes_debut">{{ e }}</span>{% endfor %}</div>
+              {# File d'attente virtuelle : pas encore réalisée côté serveur, l'interrupteur reste masqué. #}<div class="pg-field" hidden><span class="pg-label">&nbsp;</span><div style="min-height:40px;display:flex;align-items:center"><label class="pg-switch"><input type="checkbox" id="file_attente" name="file_attente" style="width:18px;height:18px"> File d'attente à l'ouverture</label></div></div>
+            </div>
+            <p class="pg-help" id="pg-ouv-help" hidden style="margin-top:8px">Avec la file d'attente, chacun est rangé dans l'ordre d'arrivée et a 10 minutes pour réserver quand vient son tour : personne ne se bat sur la page de paiement.</p>
+          </fieldset>
+          <div class="pg-field"><span class="pg-label">Codes promo <em>facultatif</em></span>
+            <div class="pg-tk-h" id="pg-pc-h" hidden><span>Code</span><span>Réduction</span><span>Utilisations max.</span><span></span></div>
+            <div class="pg-tickets" id="pg-promos"></div><input type="hidden" name="pc_present" value="1">
+            <div><button type="button" class="pg-btn is-sm" data-addpromo>+ Ajouter un code promo</button></div>
+            <p class="pg-help">Le participant le saisit en réservant : la réduction s'affiche aussitôt dans son total.</p></div>
+          <fieldset class="pg-field" style="border:0;padding:0;margin:0"><legend class="pg-label">Réservations</legend>
+            {# Billet cadeau, amis, sans compte, badge : parcours complets pas encore réalisés, masqués. #}<div class="pg-opts" hidden>
+              <label class="pg-opt"><input type="checkbox" name="billet_cadeau" checked><b>Billet cadeau</b><small>Offrir une place par lien ; la personne l'associe à son compte.</small></label>
+              <label class="pg-opt"><input type="checkbox" name="amis" checked><b>Venir à plusieurs</b><small>Montrer quels amis y vont et réserver plusieurs places d'un coup.</small></label>
+              <label class="pg-opt" id="pg-sc"><input type="checkbox" name="sans_compte" id="sans_compte"><b>Juste un e-mail, un nom</b><small id="pg-sc-help">Réserver sans créer de compte. Pour les événements gratuits.</small></label>
+              <label class="pg-opt"><input type="checkbox" name="badge"><b>Badge participant</b><small>Créé automatiquement après la réservation : nom et code QR, à imprimer ou à montrer.</small></label>
+            </div>
+            <div class="pg-two" style="margin-top:12px"><div class="pg-field"><label for="groupe_max">Places max. par réservation</label><select id="groupe_max" name="groupe_max"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option selected>10</option></select></div>
+              <p class="pg-help" style="align-self:end;padding-bottom:10px">Au-delà, la réservation est refusée.</p></div>
+          </fieldset>
+        </div>
+      </section>
+
+      <section class="pg-sec" id="s7" aria-labelledby="h7">
+        <header><i>VII</i><div><h2 id="h7">Affiche</h2><p>Facultative.</p></div></header>
+        <div class="pg-grid">
+          <label class="pg-drop" id="pg-drop"><input type="file" id="affiche" name="affiche" accept="image/jpeg,image/png,image/webp" aria-describedby="pg-drop-help">{% if object.affiche %}<input type="checkbox" name="affiche-clear" id="affiche-clear" hidden>{% endif %}
+            <span id="pg-drop-empty"><b>Déposez une image ici</b><br><span class="pg-sub" id="pg-drop-help">ou cliquez pour choisir · JPG, PNG ou WebP · 5 Mo maximum</span></span></label>
+          {% for e in form.affiche.errors %}<span class="pg-err" data-server data-for="affiche">{{ e }}</span>{% endfor %}<p class="pg-help">Sans affiche, la photo de la catégorie est utilisée automatiquement.</p>
+          <fieldset class="pg-field" style="border:0;padding:0;margin:0"><legend class="pg-label">Couleur d'accent <em>de la page publique</em></legend>
+            <div class="pg-swatches">
+              <label class="pg-sw"><input type="radio" name="couleur" value="#B8996F" checked><i style="background:#B8996F"></i>Doré</label>
+              <label class="pg-sw"><input type="radio" name="couleur" value="#B2502E"><i style="background:#B2502E"></i>Terracotta</label>
+              <label class="pg-sw"><input type="radio" name="couleur" value="#3E6B52"><i style="background:#3E6B52"></i>Vert</label>
+              <label class="pg-sw"><input type="radio" name="couleur" value="#6C4A6B"><i style="background:#6C4A6B"></i>Prune</label>
+              <label class="pg-sw"><input type="radio" name="couleur" value="autre"><input type="color" id="pg-col" name="couleur_perso" value="#3F5E8C" aria-label="Choisir une autre couleur">Autre</label>
+            </div>
+            <p class="pg-help" id="pg-col-help">Titres, filets et bandeau de la vignette prennent cette couleur.</p></fieldset>
+        </div>
+      </section>
+
+      <div class="pg-submit">
+        <span class="pg-sub" id="pg-left" aria-live="polite"></span>
+        {% if not object and not demande %}<button type="submit" class="pg-btn" name="_ensuite" value="autre">Créer et en ajouter un autre</button>{% endif %}
+        <button type="submit" class="pg-btn is-dark" id="pg-go">{% if object %}Enregistrer{% else %}Créer le brouillon{% endif %} <kbd style="font:600 10.5px var(--font-sans,Manrope);opacity:.6;margin-left:4px">Ctrl ↵</kbd></button>
+      </div>
+    </form>
+
+    <aside class="pg-aside" aria-label="Aperçu">
+      <div class="pg-seg pg-pvseg" role="group" aria-label="Type d'aperçu"><button type="button" data-pv="inv" aria-pressed="true">Invitation</button><button type="button" data-pv="vit" aria-pressed="false">Vignette du catalogue</button></div>
+      <div class="pg-pvvit" id="pv-vit" hidden aria-label="Aperçu de la vignette du catalogue"><img id="pv-vimg" alt="">
+        <div class="pg-pvtags" id="pv-vtags"></div>
+        <div class="pg-pvtxt"><span id="pv-vdate">Date à choisir</span><h3 id="pv-vtitre" class="is-empty">Titre de l'événement</h3><p id="pv-vwhere">Lieu à choisir</p><span class="pg-pvcat" id="pv-vcat">Catégorie</span><div class="pg-pvprice" id="pv-vprice"></div></div>
+      </div>
+      <div class="pg-inv" id="pv-inv" aria-label="Aperçu de l'invitation">
+        <div class="pg-ph"><img id="pv-img" alt=""><span class="pg-st {{ object.statut|default:'BROUILLON' }}">{% if object %}{{ object.get_statut_display }}{% else %}Brouillon{% endif %}</span><small id="pv-imgnote">photo de catégorie</small></div>
+        <div class="pg-txt"><div class="pg-lead">Vous êtes convié·e à</div><h3 id="pv-titre" class="is-empty">Titre de l'événement</h3>
+          <div class="pg-orn" id="pv-cat">Catégorie</div><div class="pg-when" id="pv-when">Date à choisir</div><div class="pg-where" id="pv-where">Lieu à choisir</div>
+          <div class="pg-pvmeta" id="pv-meta"></div><div class="pg-pvprice" id="pv-price"></div></div>
+      </div>
+      <div class="pg-check"><h4>À compléter <span class="pg-ring" id="pg-ring" style="--p:0"><span id="pg-ringv">0 %</span></span></h4><ul id="pg-check"></ul></div>
+    </aside>
+  </div>
+</div>
+
+<dialog class="pg-dlg pg" id="pg-dlg"><form method="dialog"><div class="pg-k" id="pg-dk"></div><h2 id="pg-dt"></h2><p id="pg-dp"></p>
+  <div class="pg-row"><button class="pg-btn" value="no">Retour</button><button class="pg-btn is-dark" value="ok" id="pg-dok">Confirmer</button></div></form></dialog>
+<!-- nouveau lieu sans quitter la page (POST /evenements/lieux/nouveau/) -->
+<div class="pg pg-drawer" id="pg-lieu" aria-hidden="true"><div class="pg-veil" data-closedrawer></div>
+  <form class="pg-sheet" id="pg-lieu-form" role="dialog" aria-modal="true" aria-labelledby="pg-lieu-t" novalidate>
+    <div class="pg-sheet-h"><div><div class="pg-k">Lieux</div><h2 id="pg-lieu-t">Nouveau lieu</h2></div><button type="button" class="pg-x" data-closedrawer aria-label="Fermer">✕</button></div>
+    <div class="pg-sheet-b pg-grid">
+      <div class="pg-field"><label for="l-nom">Nom</label><input id="l-nom" name="nom" maxlength="120" required></div>
+      <div class="pg-field"><label for="l-adresse">Adresse</label><input id="l-adresse" name="adresse" maxlength="200" required></div>
+      <div class="pg-two"><div class="pg-field"><label for="l-ville">Ville</label><input id="l-ville" name="ville" maxlength="80" list="pg-villes" required></div>
+        <div class="pg-field"><label for="l-capacite">Capacité</label><input id="l-capacite" name="capacite" type="number" min="1" required></div></div>
+      <datalist id="pg-villes"></datalist>
+      <div class="pg-match" id="pg-lieu-match" aria-live="polite"></div>
+    </div>
+    <div class="pg-sheet-f"><button class="pg-btn is-dark" type="submit">Ajouter le lieu</button><button class="pg-btn" type="button" data-closedrawer>Annuler</button></div>
+  </form></div>
+<div class="pg pg-toasts" id="pg-toasts" aria-live="polite" style="display:grid"></div>
+
+
+{% endblock %}
+{% block extra_js %}{{ block.super }}<script>window.EVZ_LIVE = true;</script><script src="{% static 'js/atelier-base.js' %}?v=2"></script><script src="{% static 'js/evenement-form.js' %}?v=2"></script><script src="{% static 'js/theme.js' %}?v=2"></script>{% endblock %}

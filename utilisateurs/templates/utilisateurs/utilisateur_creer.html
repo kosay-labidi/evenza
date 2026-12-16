@@ -1,0 +1,107 @@
+{% extends "app_base.html" %}{% load static %}
+{% block title %}Nouvel utilisateur{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=12"><link rel="stylesheet" href="{% static 'utilisateurs/css/carte_membre.css' %}?v=1"><link rel="stylesheet" href="{% static 'utilisateurs/css/nouvel_utilisateur.css' %}?v=2">{% endblock %}
+{% comment %}
+  Tâche 21 : page « Nouvel utilisateur » (maquette validée). Formulaire en trois cartes (Identité, Contact, Rôle),
+  barre d'action, aperçu à droite (mini carte de membre, accès du rôle). Les règles ne changent pas : rôles proposés
+  par le champ (Prestataire exclu), compte sans mot de passe, invitation, identifiant généré (Tâche 20).
+  Sans JavaScript, tout fonctionne : les cartes de rôle restent des boutons radio, l'aperçu montre le rôle par défaut
+  (ou celui renvoyé après une erreur), rendu par le serveur.
+{% endcomment %}
+{% block banner %}
+<section class="page-banner nu-tete"><div class="container">
+  <div>
+    <span class="eyebrow"><a href="{% url 'utilisateurs:utilisateur_liste' %}">Utilisateurs</a> · Nouveau compte</span>
+    <h1>Accueillir un <em>nouveau membre</em></h1>
+  </div>
+  <p class="nu-tete-note">Aucun mot de passe à saisir : la personne reçoit une invitation et choisit le sien.</p>
+</div></section>
+{% endblock %}
+{% block content %}
+<div class="nu" data-nu>
+  <form method="post" class="nu-form" novalidate data-nu-form>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="msg error" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% if form.errors %}<p class="sr-only" role="alert">Certains champs sont à corriger : ils sont signalés sous chaque champ.</p>{% endif %}
+
+    {# ---- 1. Identité ---- #}
+    <fieldset class="nu-carte" aria-labelledby="nu-t1">
+      <legend class="nu-carte-tete"><span class="nu-num" aria-hidden="true">1</span><span id="nu-t1">Identité</span></legend>
+      <div class="nu-deux">
+        {% include "utilisateurs/_nu_champ.html" with champ=form.first_name %}
+        {% include "utilisateurs/_nu_champ.html" with champ=form.last_name %}
+      </div>
+      <p class="nu-identifiant identifiant-apercu" data-identifiant-apercu aria-live="polite">Identifiant généré : <em data-identifiant-valeur>{{ identifiant_apercu|default:"à partir du prénom et du nom" }}</em></p>
+    </fieldset>
+
+    {# ---- 2. Contact ---- #}
+    <fieldset class="nu-carte" aria-labelledby="nu-t2">
+      <legend class="nu-carte-tete"><span class="nu-num" aria-hidden="true">2</span><span id="nu-t2">Contact</span></legend>
+      <div class="nu-deux">
+        {% include "utilisateurs/_nu_champ.html" with champ=form.email %}
+        {% include "utilisateurs/_nu_champ.html" with champ=form.telephone libelle="Téléphone · facultatif" %}
+      </div>
+    </fieldset>
+
+    {# ---- 3. Rôle : vrais boutons radio, visuellement cachés dans des cartes (flèches du clavier natives) ---- #}
+    <fieldset class="nu-carte{% if form.role.errors %} has-error{% endif %}" aria-labelledby="nu-t3"{% if form.role.errors %} aria-describedby="nu-role-err"{% endif %}>
+      <legend class="nu-carte-tete"><span class="nu-num" aria-hidden="true">3</span><span id="nu-t3">{{ form.role.label }}</span></legend>
+      <div class="nu-roles">
+        {% for valeur, libelle, icone, phrase in form.cartes_roles %}
+        <label class="nu-role">
+          <input type="radio" class="nu-radio" name="role" value="{{ valeur }}"{% if valeur == role_choisi %} checked{% endif %}{% if form.role.field.widget.attrs.autofocus and forloop.first %} autofocus{% endif %} data-nu-role>
+          <span class="nu-role-ico" aria-hidden="true">{% include "partials/icon.html" with nom=icone taille=22 %}</span>
+          <span class="nu-role-txt"><b>{{ libelle }}</b><small>{{ phrase }}</small></span>
+        </label>
+        {% endfor %}
+      </div>
+      {% for e in form.role.errors %}<small class="err" id="nu-role-err">{{ e }}</small>{% endfor %}
+      <p class="nu-aide">Pour un prestataire, ouvrez sa fiche et utilisez « Inviter le prestataire ».</p>
+    </fieldset>
+
+    {# ---- Barre d'action ---- #}
+    <div class="nu-action">
+      <p class="nu-action-txt">{% include "partials/icon.html" with nom="enveloppe" taille=20 %}
+        <span data-nu-invitation aria-live="polite">{% if form.email.value %}Une invitation sera envoyée à <b>{{ form.email.value }}</b>{% else %}Saisissez l'e-mail : l'invitation y sera envoyée.{% endif %}</span></p>
+      <div class="nu-action-btns">
+        <a class="nu-btn nu-btn-contour" href="{% url 'utilisateurs:utilisateur_liste' %}">Annuler</a>
+        <button class="nu-btn nu-btn-or" type="submit">Créer et inviter <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+  </form>
+
+  {# ---- Aperçu ---- #}
+  <aside class="nu-apercu" aria-labelledby="nu-apercu-t">
+    <h2 class="sr-only" id="nu-apercu-t">Aperçu du compte</h2>
+    <div class="cm-scene nu-mini" aria-hidden="true">
+      <span class="cm-face cm-recto">
+        <span class="cm-cadre"></span>
+        <span class="cm-filigrane">É</span>
+        <span class="cm-haut">
+          <span class="cm-marque"><span class="cm-mono">É</span>ÉVENZA</span>
+          <span class="cm-titre">Carte de membre</span>
+        </span>
+        <span class="cm-bas">
+          <span class="cm-photo"><span class="cm-initiales" data-nu-initiales>{{ initiales_apercu }}</span></span>
+          <span class="cm-identite">
+            <span class="cm-nom" data-nu-nom>{{ nom_apercu }}</span>
+            <span class="cm-meta"><span class="u-role u-role-{{ role_choisi|lower }}" data-nu-pastille>{{ role_apercu.libelle }}</span>
+              <span class="cm-depuis" data-nu-identifiant>{% if identifiant_apercu %}@{{ identifiant_apercu }}{% else %}@identifiant{% endif %}</span></span>
+          </span>
+        </span>
+      </span>
+    </div>
+
+    <section class="nu-acces" aria-live="polite">
+      <span class="eyebrow">Accès de ce rôle</span>
+      <h3 data-nu-libelle>{{ role_apercu.libelle }}</h3>
+      <p data-nu-description>{{ role_apercu.description }}</p>
+      <ul class="nu-modules" data-nu-modules>{% for m in role_apercu.modules %}<li>{{ m }}</li>{% empty %}<li class="is-vide">Aucun module de gestion</li>{% endfor %}</ul>
+    </section>
+
+    <p class="nu-note">{% include "partials/icon.html" with nom="photo" taille=18 %}<span>La photo, c'est le membre qui l'ajoute lui-même dans « Mon profil ». En attendant, ses initiales s'affichent.</span></p>
+  </aside>
+</div>
+{{ catalogue_roles|json_script:"catalogue-roles" }}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'utilisateurs/js/nouvel_utilisateur.js' %}?v=1" defer></script><script src="{% static 'js/identifiant_apercu.js' %}?v=2" defer></script>{% endblock %}

@@ -1,0 +1,15 @@
+{% comment %}Saisie d'un code à 6 chiffres (double authentification). Collage accepté : le serveur ne garde que les
+   chiffres. static/js/code_verification.js retire les autres caractères et décompte « Renvoyer le code ».{% endcomment %}
+<form method="post" class="aform" novalidate>{% csrf_token %}
+  <div class="afield{% if erreur %} has-error{% endif %}">
+    <label for="id_code">Code à 6 chiffres</label>
+    <div class="ainput"><input type="text" name="code" id="id_code" class="code-saisie" inputmode="numeric" autocomplete="one-time-code"
+           maxlength="9" required autofocus{% if erreur %} aria-invalid="true" aria-describedby="code-err"{% endif %} data-code-saisie></div>
+    {% if erreur %}<small class="err" id="code-err" role="alert">{{ erreur }}</small>{% endif %}
+  </div>
+  <button class="btn primary full" type="submit">Valider</button>
+</form>
+<form method="post" class="code-renvoi" data-code-renvoi data-attente="{{ attente_renvoi }}">{% csrf_token %}
+  <button class="btn ghost full" type="submit" name="renvoyer" value="1" data-code-renvoi-btn>Renvoyer le code</button>
+  <p class="muted code-renvoi-aide" aria-live="polite" data-code-renvoi-aide>{% if attente_renvoi %}Vous pourrez demander un nouveau code dans {{ attente_renvoi }} secondes.{% else %}Un nouveau code est possible une fois par minute.{% endif %}</p>
+</form>
