@@ -1,7 +1,8 @@
 from django import forms
 from django.contrib.auth import get_user_model
 
-from .models import Avis, CategorieParticipant, Document, Inscription, Reclamation, TypeBillet, traiter_photo_badge
+from .models import (MESSAGE_ACCORD_BILLET, MESSAGE_ACCORD_PLACES, Avis, CategorieParticipant, Document,
+                     Inscription, Reclamation, TypeBillet, traiter_photo_badge)
 
 
 class TransfertForm(forms.Form):
@@ -113,12 +114,18 @@ class ModificationReservationForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.inscription = inscription
         maxi = inscription.evenement.groupe_max or 10           # places max. par réservation (comme ReservationForm)
+        if inscription.soumise_a_accord:                        # sur invitation : réduction seulement
+            maxi = min(maxi, inscription.quantite)
+            self.fields["quantite"].error_messages["invalid_choice"] = MESSAGE_ACCORD_PLACES
         self.fields["quantite"].choices = [(i, i) for i in range(1, maxi + 1)]
         types = inscription.evenement.types_billet.all()
+        if inscription.soumise_a_accord:                        # sur invitation : type accordé seulement
+            types = types.filter(pk=inscription.type_billet_id)
+            self.fields["type_billet"].error_messages["invalid_choice"] = MESSAGE_ACCORD_BILLET
         self.fields["type_billet"].queryset = types
         self.fields["type_billet"].required = types.exists()
         if not types.exists():
-            del self.fields["type_billet"]                   # événement sans types : prix de l'événement
+            del self.fields["type_billet"]                   # aucun type à choisir : le billet reste tel quel
         if not self.is_bound:
             self.initial.update(type_billet=inscription.type_billet_id, quantite=inscription.quantite)
 

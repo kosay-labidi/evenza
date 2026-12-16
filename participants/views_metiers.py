@@ -68,7 +68,8 @@ class ParticipationAjouterView(ProprietaireEvenementMixin, FormView):
             form.add_error(None, "On ne peut pas ajouter de participant à un événement annulé ou terminé.")
             return self.form_invalid(form)
         try:
-            insc = Inscription.inscrire(e, d["destinataire"], d.get("type_billet"), d["quantite"], categorie=d["categorie"])
+            insc = Inscription.inscrire(e, d["destinataire"], d.get("type_billet"), d["quantite"], categorie=d["categorie"],
+                                        par_organisateur=True)
         except ValidationError as err:
             form.add_error(None, err)
             return self.form_invalid(form)
@@ -107,7 +108,7 @@ class ParticipationModifierView(ModuleRequiredMixin, FormView):
         type_billet = d.get("type_billet", insc.type_billet)
         try:
             if (getattr(type_billet, "pk", None), d["quantite"]) != (insc.type_billet_id, insc.quantite):
-                insc.modifier(type_billet, d["quantite"])
+                insc.modifier(type_billet, d["quantite"], par_organisateur=True)
         except ValidationError as err:
             form.add_error(None, err)
             return self.form_invalid(form)
