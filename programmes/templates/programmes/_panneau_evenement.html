@@ -3,7 +3,7 @@
   <div hidden data-programme-csrf>{% csrf_token %}</div>
   <div class="sec-head"><h2>Programme</h2></div>
   <div class="programme-filters">
-    <label class="programme-search-label"><span class="sr-only">Rechercher un programme</span><input class="programme-search" type="search" placeholder="Titre..." aria-label="Rechercher un programme" autocomplete="off"></label>
+    {% if not sans_recherche %}<label class="programme-search-label"><span class="sr-only">Rechercher un programme</span><input class="programme-search" type="search" placeholder="Titre..." aria-label="Rechercher un programme" autocomplete="off"></label>{% endif %}
     <label>Date de début <input {% if is_reference or legacy_id %}id="programme-start"{% else %}id="programme-start-{{ object.pk }}"{% endif %} data-programme-start type="datetime-local" value="{{ object.date_debut|date:'Y-m-d\TH:i' }}" min="{{ object.date_debut|date:'Y-m-d\TH:i' }}" max="{{ object.date_fin|date:'Y-m-d\TH:i' }}"></label>
     <label>Date de fin <input {% if is_reference or legacy_id %}id="programme-end"{% else %}id="programme-end-{{ object.pk }}"{% endif %} data-programme-end type="datetime-local" value="{{ object.date_fin|date:'Y-m-d\TH:i' }}" min="{{ object.date_debut|date:'Y-m-d\TH:i' }}" max="{{ object.date_fin|date:'Y-m-d\TH:i' }}"></label>
     <button class="programme-reset" type="button" data-programme-reset {% if is_reference %}id="programme-reset"{% endif %} aria-label="Réinitialiser" title="Réinitialiser"><img src="{% static 'images/reset.png' %}" alt="" aria-hidden="true"></button>

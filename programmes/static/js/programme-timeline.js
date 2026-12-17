@@ -34,7 +34,7 @@
     };
     const renderItems = () => {
       const candidates = dateCandidates();
-      const query = searchInput.value.trim();
+      const query = searchInput ? searchInput.value.trim() : '';
       const noDateCandidates = candidates.length === 0 && (hasFiltered || query.length > 0);
 
       if (noDateCandidates) {
@@ -97,7 +97,7 @@
       if (searchTimer !== null) { clearTimeout(searchTimer); searchTimer = null; }
       if (searchController) { searchController.abort(); searchController = null; }
       const requestId = ++searchRequestId;
-      const question = searchInput.value.trim();
+      const question = searchInput ? searchInput.value.trim() : '';
       searchActive = Boolean(question);
       searchPending = Boolean(question);
       searchMatches = null;
@@ -217,7 +217,7 @@
       filter(true);
       scheduleSearch();
     }));
-    searchInput.addEventListener('input', scheduleSearch);
+    if (searchInput) searchInput.addEventListener('input', scheduleSearch);
     root.querySelector('[data-programme-reset]').addEventListener('click', () => {
       start.value = start.defaultValue; end.value = end.defaultValue; hasFiltered = false;
       filter();

@@ -105,11 +105,14 @@ class CrudEtPermissionsTests(TestCase):
                     self.assertEqual(self.client.post(url, self.donnees()).status_code, 403)
         self.assertEqual(list(Seance.objects.values_list("titre", flat=True)), ["Ouverture"])
 
-    def test_page_du_module_charge_script_et_styles(self):
+    def test_pages_du_module_chargent_scripts_et_styles(self):
         self.seance()
         self.client.force_login(self.orga)
-        r = self.client.get(reverse("programmes:index"))
-        for attendu in ("js/programme-timeline.js", "programmes/css/recherche.css", "images/reset.png",
+        r = self.client.get(reverse("programmes:planning"))
+        for attendu in ("js/programme-timeline.js", "programmes/css/recherche.css", "images/reset.png"):
+            self.assertContains(r, attendu)
+        r = self.client.get(reverse("programmes:recherche"))
+        for attendu in ("programmes/js/recherche.js", "programmes/css/recherche.css",
                         reverse("programmes:recherche_intelligente")):
             self.assertContains(r, attendu)
 
@@ -157,3 +160,64 @@ class AncienneBaseTests(TestCase):
         self.e.delete()
         connection.check_constraints()
         self.assertEqual(self.liens(), [])
+
+
+class NavigationTests(TestCase):
+    """Trois sous-menus, leurs états actifs, les droits côté serveur et le choix de l'événement."""
+    PAGES = (("programmes:index", "Mes programmes"), ("programmes:planning", "Planning et séances"),
+             ("programmes:recherche", "Recherche intelligente"))
+
+    @classmethod
+    def setUpTestData(cls):
+        def compte(nom, role):
+            return Utilisateur.objects.create_user(username=nom, password="x", email=f"{nom}@e.tn", role=role)
+
+        cls.orga = compte("orga_nav", "ORGANISATEUR")
+        cls.autre = compte("autre_nav", "ORGANISATEUR")
+        cls.admin = compte("admin_nav", "ADMIN")
+        cls.refuses = [compte("part_nav", "PARTICIPANT"), compte("client_nav", "CLIENT"), compte("presta_nav", "PRESTATAIRE")]
+        debut = timezone.now() + timedelta(days=10)
+        lieu = Lieu.objects.create(nom="Salle", adresse="1 rue", ville="Tunis", capacite=50)
+        cat = Categorie.objects.create(nom="Conf")
+        cls.e = Evenement.objects.create(titre="Forum nav", categorie=cat, lieu=lieu, organisateur=cls.orga,
+                                         date_debut=debut, date_fin=debut + timedelta(hours=8), capacite=50)
+        Seance.objects.create(evenement=cls.e, titre="Ouverture", date=debut)
+
+    def test_sous_menus_et_etat_actif(self):
+        for user in (self.orga, self.admin):
+            self.client.force_login(user)
+            for nom, libelle in self.PAGES:
+                with self.subTest(role=user.role, page=nom):
+                    r = self.client.get(reverse(nom))
+                    sous = r.context["nav_espace"]["actif"]["sous_liens"]
+                    self.assertEqual([s["label"] for s in sous], [l for _, l in self.PAGES])
+                    self.assertEqual([s["label"] for s in sous if s["actif"]], [libelle])
+
+    def test_droits_cote_serveur(self):
+        for nom, _ in self.PAGES:
+            self.client.logout()
+            self.assertEqual(self.client.get(reverse(nom)).status_code, 302, nom)
+            for user in self.refuses:
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(reverse(nom)).status_code, 403, f"{user.role} {nom}")
+
+    def test_un_autre_organisateur_ne_voit_pas_l_evenement(self):
+        self.client.force_login(self.autre)
+        for nom, _ in self.PAGES:
+            self.assertNotContains(self.client.get(reverse(nom)), "Forum nav")
+        for nom in ("programmes:planning", "programmes:recherche"):
+            self.assertEqual(self.client.get(reverse(nom), {"evenement": self.e.pk}).status_code, 404)
+
+    def test_choix_d_evenement_invalide(self):
+        self.client.force_login(self.orga)
+        for valeur in ("abc", "²", "9" * 30, "999999"):
+            self.assertEqual(self.client.get(reverse("programmes:planning"), {"evenement": valeur}).status_code, 404, valeur)
+
+    def test_filtres_de_mes_programmes(self):
+        self.client.force_login(self.orga)
+        url = reverse("programmes:index")
+        for params, attendu in (({"periode": "a_venir"}, 1), ({"periode": "passes"}, 0), ({"contenu": "avec"}, 1),
+                                ({"contenu": "sans"}, 0), ({"statut": self.e.statut}, 1), ({"statut": "n'importe"}, 1),
+                                ({"q": "ouverture"}, 1), ({"q": "introuvable"}, 0)):
+            with self.subTest(params=params):
+                self.assertEqual(len(self.client.get(url, params).context["evenements"]), attendu)
