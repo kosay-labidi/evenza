@@ -118,6 +118,11 @@ class InscriptionQuerySet(models.QuerySet):
         return self.filter(statut="CONFIRMEE", present=True, evenement__date_debut__lte=timezone.now())
 
 
+MESSAGE_ACCORD_PLACES = ("Événement sur invitation : ajouter des places demande l'accord de l'organisateur. "
+                         "Vous pouvez seulement réduire leur nombre.")
+MESSAGE_ACCORD_BILLET = "Événement sur invitation : changer de type de billet demande l'accord de l'organisateur."
+
+
 class Inscription(models.Model):
     """Classe d'association Participant–Événement. Le code sert de billet (QR)."""
     Categorie = CategorieParticipant
@@ -135,6 +140,8 @@ class Inscription(models.Model):
     quantite = models.PositiveSmallIntegerField("nombre de places", default=1,
                                                 validators=[MinValueValidator(1), MaxValueValidator(10)])
     montant = models.DecimalField(max_digits=10, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    code_promo = models.ForeignKey("evenements.CodePromo", null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="inscriptions", verbose_name="code promo utilisé")
     code_billet = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     present = models.BooleanField(default=False)
     absent = models.BooleanField("absent", default=False, help_text="Absence constatée par l'organisateur (exclusif de « présent »).")
@@ -271,7 +278,8 @@ class Inscription(models.Model):
                               f"« {autre.evenement.titre} » ({quand}), au même moment que cet événement.")
 
     @classmethod
-    def inscrire(cls, evenement, participant, type_billet=None, quantite=1, categorie=None):
+    def inscrire(cls, evenement, participant, type_billet=None, quantite=1, categorie=None, code_promo=None,
+                 par_organisateur=False):
         """Règle métier : s'il n'y a plus assez de places, la réservation passe en liste d'attente.
 
         Tout se fait dans une transaction, avec un verrou sur la ligne de l'événement :
@@ -279,6 +287,15 @@ class Inscription(models.Model):
         Lève ValidationError si le participant a déjà une réservation active, s'il est pris au même moment par un
         autre événement, ou si le quota du type est épuisé. Une ancienne réservation annulée est conservée
         (historique) : la réinscription crée une nouvelle ligne.
+
+        Ajouts « atelier » : les ventes doivent être ouvertes ; au-delà de ``groupe_max`` places la réservation
+        est refusée ; sur un événement « sur invitation », la réservation devient une demande (statut « en attente »)
+        que l'organisateur accepte ou refuse ; le prix est celui du moment (early-bird) et le code promo,
+        vérifié sous verrou, est compté une fois.
+
+        ``par_organisateur`` : ajout ou invitation décidés par l'organisateur. L'accord est donc déjà donné et
+        l'ouverture des ventes (réglage destiné au public) ne s'applique pas. Capacité, quotas et places
+        maximum restent vérifiés.
         """
         with transaction.atomic():
             evenement = Evenement.objects.select_for_update().get(pk=evenement.pk)
@@ -290,13 +307,30 @@ class Inscription(models.Model):
                 type_billet = TypeBillet.objects.get(pk=type_billet.pk, evenement=evenement)
                 if type_billet.restants is not None and quantite > type_billet.restants:
                     raise ValidationError(f"Il ne reste que {type_billet.restants} billet(s) « {type_billet.nom} ».")
-            prix = type_billet.prix if type_billet else evenement.prix
-            statut = cls.Statut.ATTENTE if evenement.places_restantes < quantite else cls.Statut.CONFIRMEE
+            if not (par_organisateur or evenement.ventes_ouvertes):
+                raise ValidationError("Les ventes ouvrent le "
+                                      f"{timezone.localtime(evenement.ventes_debut):%d/%m/%Y à %H:%M}.")
+            if quantite > evenement.groupe_max:
+                raise ValidationError(f"{evenement.groupe_max} place(s) au maximum par réservation.")
+            montant = evenement.prix_unitaire(type_billet) * quantite
+            if code_promo is not None:
+                code_promo = evenement.codes_promo.select_for_update().get(pk=code_promo.pk)
+                if code_promo.epuise:
+                    raise ValidationError(f"Le code {code_promo.code} n'est plus valable.")
+                montant = code_promo.appliquer(montant)
+                code_promo.utilisations += 1
+                code_promo.save(update_fields=["utilisations"])
+            a_approuver = evenement.acces == Evenement.Acces.INVITATION and not par_organisateur
+            if a_approuver or evenement.places_restantes < quantite:
+                statut = cls.Statut.ATTENTE
+            else:
+                statut = cls.Statut.CONFIRMEE
             if categorie is None:      # un billet « VIP » donne par défaut la catégorie VIP ; modifiable ensuite
                 vip = type_billet is not None and "vip" in type_billet.nom.lower()
                 categorie = CategorieParticipant.VIP if vip else CategorieParticipant.STANDARD
             return cls.objects.create(evenement=evenement, participant=participant, type_billet=type_billet,
-                                      quantite=quantite, montant=prix * quantite, statut=statut, categorie=categorie)
+                                      quantite=quantite, montant=montant, statut=statut, categorie=categorie,
+                                      code_promo=code_promo)
 
     def annuler(self):
         """Libère les places et confirme, dans l'ordre d'inscription, les réservations en attente
@@ -311,9 +345,24 @@ class Inscription(models.Model):
             self.statut = self.Statut.ANNULEE
             self.date_annulation = timezone.now()
             self.save(update_fields=["statut", "date_annulation"])
+            actuelle.liberer_code_promo()
             if not etait_confirmee:
                 return
             self._promouvoir_liste_attente(evenement)
+
+    def liberer_code_promo(self):
+        """Rend l'utilisation du code promo comptée par ``inscrire()`` (jamais en dessous de 0).
+        À appeler quand la réservation passe à ANNULEE, dans la même transaction : le code est verrouillé
+        (select_for_update) pour que deux annulations simultanées ne faussent pas le compteur."""
+        from evenements.models import CodePromo
+
+        if not self.code_promo_id:
+            return
+        with transaction.atomic():
+            code = CodePromo.objects.select_for_update().filter(pk=self.code_promo_id).first()
+            if code is not None and code.utilisations > 0:
+                code.utilisations -= 1
+                code.save(update_fields=["utilisations"])
 
     # ---- modification de la réservation par le participant ----
     def motif_refus_modification(self):
@@ -328,7 +377,14 @@ class Inscription(models.Model):
     def modifiable(self):
         return self.motif_refus_modification() is None
 
-    def modifier(self, type_billet, quantite):
+    @property
+    def soumise_a_accord(self):
+        """Sur invitation, le billet et les places d'une réservation confirmée sont ceux que l'organisateur a
+        accordés : le participant ne peut que réduire le nombre de places."""
+        return (self.statut == self.Statut.CONFIRMEE
+                and self.evenement.acces == Evenement.Acces.INVITATION)
+
+    def modifier(self, type_billet, quantite, par_organisateur=False):
         """Change le type de billet et/ou le nombre de places, puis recalcule le montant (prix × quantité).
 
         Même protection que ``inscrire()`` : transaction + verrou sur la ligne de l'événement, donc deux
@@ -339,6 +395,8 @@ class Inscription(models.Model):
         une réservation confirmée qui ne tient plus est refusée, jamais rétrogradée.
         Si des places se libèrent (quantité réduite, changement de type), la liste d'attente est servie dans
         l'ordre d'inscription, avec la même règle que ``annuler()`` (capacité ET quota de leur type).
+        Sur invitation, augmenter les places ou changer le type de billet d'une réservation confirmée est réservé à
+        l'organisateur (``par_organisateur``) ; les autres règles s'appliquent aussi à lui.
         """
         with transaction.atomic():
             evenement = Evenement.objects.select_for_update().get(pk=self.evenement_id)
@@ -351,11 +409,20 @@ class Inscription(models.Model):
                     type_billet = TypeBillet.objects.get(pk=type_billet.pk, evenement=evenement)
                 except TypeBillet.DoesNotExist:
                     raise ValidationError("Ce type de billet n'existe pas pour cet événement.")
-            elif evenement.types_billet.exists():
-                raise ValidationError("Choisissez un type de billet.")
             type_id = type_billet.pk if type_billet else None
+            actuelle.evenement = evenement                            # réglages lus sous verrou
+            accord_requis = not par_organisateur and actuelle.soumise_a_accord
+            if accord_requis and type_id != actuelle.type_billet_id:
+                raise ValidationError(MESSAGE_ACCORD_BILLET)
+            # un billet accordé sans type (invitation acceptée) peut le rester tant que l'organisateur ne le change pas
+            if type_billet is None and not accord_requis and evenement.types_billet.exists():
+                raise ValidationError("Choisissez un type de billet.")
             if type_id == actuelle.type_billet_id and quantite == actuelle.quantite:
                 return self                                           # rien à changer
+            if accord_requis and quantite > actuelle.quantite:
+                raise ValidationError(MESSAGE_ACCORD_PLACES)
+            if quantite > evenement.groupe_max:                       # même règle que inscrire()
+                raise ValidationError(f"{evenement.groupe_max} place(s) au maximum par réservation.")
 
             confirmee = actuelle.statut == self.Statut.CONFIRMEE
             if confirmee:                                             # une réservation en attente ne retient aucune place
@@ -367,8 +434,10 @@ class Inscription(models.Model):
                 if quantite > type_billet.restants + deja:
                     raise ValidationError(f"Il ne reste que {type_billet.restants + deja} billet(s) « {type_billet.nom} ».")
 
-            prix = type_billet.prix if type_billet else evenement.prix
-            self.type_billet, self.quantite, self.montant = type_billet, quantite, prix * quantite
+            montant = evenement.prix_unitaire(type_billet) * quantite
+            if actuelle.code_promo_id:                                # le code déjà utilisé reste appliqué
+                montant = actuelle.code_promo.appliquer(montant)
+            self.type_billet, self.quantite, self.montant = type_billet, quantite, montant
             self.save(update_fields=["type_billet", "quantite", "montant"])
             self._promouvoir_liste_attente(evenement)
             self.refresh_from_db(fields=["statut"])                   # elle-même a pu être promue
@@ -386,6 +455,8 @@ class Inscription(models.Model):
         from .notifications import notifier_promotion          # import tardif : notifications importe ce module
 
         promues = []
+        if evenement.acces == Evenement.Acces.INVITATION:        # sur invitation : c'est l'organisateur qui décide
+            return promues
         for attente in (evenement.inscriptions.filter(statut=cls.Statut.ATTENTE)
                         .select_related("type_billet").order_by("date_inscription", "pk")):
             if attente.quantite > evenement.places_restantes:
@@ -526,7 +597,8 @@ class Invitation(models.Model):
             motif = actuelle.motif_refus_reponse()
             if motif:
                 raise ValidationError(motif)
-            insc = Inscription.inscrire(actuelle.evenement, actuelle.invite, categorie=actuelle.categorie)
+            insc = Inscription.inscrire(actuelle.evenement, actuelle.invite, categorie=actuelle.categorie,
+                                        par_organisateur=True)
             self.statut, self.date_reponse, self.inscription = self.Statut.ACCEPTEE, timezone.now(), insc
             self.save(update_fields=["statut", "date_reponse", "inscription"])
             transaction.on_commit(partial(notifier_reponse_invitation, self.pk))

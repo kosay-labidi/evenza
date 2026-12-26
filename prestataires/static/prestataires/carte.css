@@ -16,8 +16,8 @@
 .cm{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:18px;margin-top:8px;font-family:var(--cm-texte);color:var(--cm-encre)}
 .cm-gauche{display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid var(--cm-bord);border-radius:18px;overflow:hidden;
   box-shadow:0 1px 2px rgba(56,48,44,.04),0 8px 24px rgba(56,48,44,.05)}
-.cm-barre{display:grid;grid-template-columns:minmax(0,1fr) 190px 190px;align-items:center;gap:12px 24px;padding:14px 18px;border-bottom:1px solid var(--cm-bord);background:var(--cm-fond)}
-.cm-lieu{min-width:0;margin:0;font-size:13px;color:var(--cm-badge-txt)}
+.cm-barre{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:12px 24px;padding:14px 18px;border-bottom:1px solid var(--cm-bord);background:var(--cm-fond)}
+.cm-lieu{grid-column:1/-1;min-width:0;margin:0;font-size:13px;color:var(--cm-badge-txt)}
 .cm-lieu b{font:italic 400 18px/1.1 var(--cm-display);color:var(--cm-encre)}
 .cm-lieu small{display:block;margin-top:3px;font-size:11px;color:var(--cm-bronze)}
 .cm-curseur{display:flex;flex-direction:column;gap:6px;min-width:170px;font:700 10px/1 var(--cm-texte);letter-spacing:.14em;text-transform:uppercase;color:var(--cm-bronze)}

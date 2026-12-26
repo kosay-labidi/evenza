@@ -1,4 +1,4 @@
-{% extends "list_base.html" %}{% block title %}Badges{% endblock %}
+{% extends "list_base.html" %}{% load static %}{% block title %}Badges{% endblock %}
 {% block eyebrow %}{{ evenement }}{% endblock %}{% block heading %}Badges{% endblock %}
 {% block intro %}{{ badges|length }} badge{{ badges|length|pluralize }} — participants confirmés{% if categorie %}, catégorie filtrée{% endif %}. Sélectionnez les badges à imprimer, ou imprimez-les tous.{% endblock %}
 {% block page_actions %}<a class="btn ghost" href="{% url 'participants:liste' evenement.pk %}">← Participants</a>{% endblock %}
@@ -45,7 +45,7 @@
   {% if i.piece_identite_manquante %}<span class="bg-flag" title="Pièce d'identité obligatoire non déposée">Pièce d'identité manquante</span>{% endif %}</div></div>{% endfor %}</div>
 {% else %}{% include "partials/empty_state.html" with icone="participants" titre="Aucun badge" texte="Aucune réservation confirmée ne correspond." %}{% endif %}
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="{% static 'vendor/qrcode.min.js' %}"></script>
 <script>
 document.querySelectorAll(".bg-qr").forEach(el => { if (window.QRCode) new QRCode(el, {text: el.dataset.code, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M}); });
 (function () {

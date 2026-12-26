@@ -1,0 +1,169 @@
+/* Formulaire « Nouvel événement » / « Modifier ». Préfixe pg-. */
+
+/* ===== Page « Nouvel événement » (dans Django : static/css/evenement-form.css) ===== */
+.pg-new{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:36px;align-items:start}
+.pg-steps{display:flex;gap:0;margin:18px 0 4px;position:sticky;top:var(--top-h);z-index:12;background:var(--color-background,#F7F2EA);padding:10px 0;border-bottom:1px solid var(--pg-line);overflow-x:auto}
+.pg-steps a{display:flex;align-items:center;gap:9px;padding:6px 16px 6px 0;margin-right:16px;text-decoration:none;color:var(--pg-taupe);font-weight:600;font-size:13px;white-space:nowrap;border-right:1px solid var(--pg-line)}
+.pg-steps a:last-child{border-right:0}
+.pg-steps a b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--pg-line2);font:500 12px var(--pg-serif);color:var(--pg-ink);background:var(--pg-paper);transition:all .3s}
+.pg-steps a.is-done b{background:var(--pg-ink);border-color:var(--pg-ink);color:#fff}
+.pg-steps a.is-done b span{display:none}.pg-steps a.is-done b:after{content:"✓";font:700 11px var(--font-sans,Manrope)}
+.pg-steps a.is-error b{border-color:var(--pg-bad);color:var(--pg-bad)}
+.pg-steps a.is-here{color:var(--pg-ink)}
+.pg-sec{display:grid;grid-template-columns:120px minmax(0,1fr);gap:0 28px;padding:30px 0;border-bottom:1px solid var(--pg-line);scroll-margin-top:calc(var(--top-h) + 70px)}
+.pg-sec>header{position:sticky;top:calc(var(--top-h) + 76px);align-self:start}
+.pg-sec>header i{display:block;font:italic 400 52px/1 var(--pg-serif);color:var(--pg-gold-soft)}
+.pg-sec>header h2{font:500 21px/1.2 var(--pg-serif);margin:6px 0 4px}
+.pg-sec>header p{margin:0;font-size:12.5px;color:var(--pg-taupe)}
+.pg-grid{display:grid;gap:18px}
+.pg-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+/* catégories en cartes photo */
+.pg-cats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.pg-cat{position:relative;display:block;cursor:pointer;border-radius:var(--pg-r);overflow:hidden;aspect-ratio:3/4;border:1px solid var(--pg-line2);background:#2B231F;transition:transform .35s var(--pg-ease),box-shadow .35s}
+.pg-cat input{position:absolute;opacity:0;pointer-events:none}
+.pg-cat img{width:100%;height:100%;object-fit:cover;display:block;opacity:.85;transition:transform .7s var(--pg-ease),opacity .3s}
+.pg-cat span{position:absolute;left:0;right:0;bottom:0;padding:22px 10px 10px;background:linear-gradient(transparent,rgba(30,24,20,.85));color:#fff;font:500 16px var(--pg-serif)}
+.pg-cat:hover{transform:translateY(-2px)}.pg-cat:hover img{transform:scale(1.06);opacity:1}
+.pg-cat:has(input:checked){box-shadow:0 0 0 2px var(--pg-paper),0 0 0 4px var(--pg-gold);transform:translateY(-2px)}
+.pg-cat:has(input:checked) img{opacity:1}
+.pg-cat:has(input:checked):after{content:"✓";position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;background:var(--pg-gold);color:#231B17;display:grid;place-items:center;font-weight:700;font-size:12px}
+.pg-cat:has(input:focus-visible){outline:2px solid var(--pg-gold);outline-offset:3px}
+/* durée et raccourcis */
+.pg-presets{display:flex;gap:6px;flex-wrap:wrap}
+.pg-dur{font:italic 500 15px var(--pg-serif);color:var(--pg-ink2)}
+/* lieux en cartes */
+.pg-venues{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;max-height:320px;overflow:auto;padding:2px}
+.pg-venue{position:relative;display:grid;gap:2px;padding:12px 14px;border:1px solid var(--pg-line2);border-radius:var(--pg-r);background:var(--pg-paper);cursor:pointer;transition:border-color .2s,background .2s}
+.pg-venue input{position:absolute;opacity:0;pointer-events:none}
+.pg-venue b{font:500 16px/1.2 var(--pg-serif)}
+.pg-venue small{font-size:12px;color:var(--pg-taupe)}
+.pg-venue em{font-style:normal;font-size:12px;font-weight:700;color:var(--pg-ink2);margin-top:4px}
+.pg-venue:hover{border-color:var(--pg-gold)}
+.pg-venue:has(input:checked){border-color:var(--pg-ink);background:var(--pg-wash);box-shadow:inset 3px 0 0 var(--pg-gold)}
+.pg-venue:has(input:focus-visible){outline:2px solid var(--pg-gold);outline-offset:2px}
+.pg-venue.is-new{border-style:dashed;place-content:center;text-align:center;color:var(--pg-gold);font-weight:700}
+/* capacité */
+.pg-cap{display:grid;grid-template-columns:110px minmax(0,1fr);gap:16px;align-items:center}
+.pg-range{width:100%!important;min-height:0!important;padding:0!important;border:0!important;background:none!important;accent-color:var(--pg-gold);display:block}
+.pg-gauge{display:flex;justify-content:space-between;font-size:11.5px;color:var(--pg-taupe);margin-top:2px}
+.pg-money{position:relative}.pg-money input{padding-right:42px!important}.pg-money span{position:absolute;right:12px;top:50%;translate:0 -50%;font-weight:700;color:var(--pg-taupe);font-size:12.5px}
+.pg-switch{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer}
+/* types de billets */
+.pg-tickets{display:grid;gap:8px}
+.pg-tk{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,.8fr) 36px;gap:8px;align-items:start;animation:pg-rise .3s var(--pg-ease)}
+.pg-tk-h{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,.8fr) 36px;gap:8px}
+.pg-tk-h span{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--pg-taupe)}
+.pg-rm{width:36px;height:40px;border:1px solid var(--pg-line);border-radius:var(--pg-r);background:var(--pg-paper);cursor:pointer;color:var(--pg-taupe)}
+.pg-rm:hover{color:var(--pg-bad);border-color:#E7C4BA}
+.pg-note{background:var(--pg-wash);border-left:2px solid var(--pg-gold);padding:10px 14px;font-size:12.5px;color:var(--pg-ink2);border-radius:0 var(--pg-r) var(--pg-r) 0}
+.pg-note.is-warn{border-left-color:var(--pg-warn);background:var(--pg-warn-bg)}
+/* affiche */
+.pg-drop{position:relative;display:grid;place-items:center;text-align:center;gap:6px;min-height:190px;border:1.5px dashed var(--pg-line2);border-radius:var(--pg-r);background:var(--pg-paper);cursor:pointer;transition:border-color .2s,background .2s;overflow:hidden}
+.pg-drop:hover,.pg-drop.is-over{border-color:var(--pg-gold);background:var(--pg-wash)}
+.pg-drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.pg-drop b{font:500 18px var(--pg-serif)}
+.pg-drop.has-img{border-style:solid;padding:0}
+.pg-drop.has-img img{width:100%;max-height:300px;object-fit:cover;display:block}
+.pg-drop .pg-drop-acts{position:absolute;right:10px;bottom:10px;display:flex;gap:6px;z-index:2}
+/* aperçu : la carte d'invitation */
+.pg-aside{position:sticky;top:calc(var(--top-h) + 72px);display:grid;gap:14px}
+.pg-inv{position:relative;background:var(--pg-paper);border:1px solid var(--pg-line2);box-shadow:0 24px 50px -24px rgba(56,48,44,.55);overflow:hidden}
+.pg-inv:after{content:"";position:absolute;inset:9px;border:1px solid var(--pg-gold-soft);pointer-events:none}
+.pg-inv .pg-ph{position:relative;aspect-ratio:4/3;background:#2B231F;overflow:hidden}
+.pg-inv .pg-ph img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .35s}
+.pg-inv .pg-ph .pg-st{position:absolute;top:18px;right:18px}
+.pg-inv .pg-ph small{position:absolute;left:18px;bottom:14px;background:rgba(56,48,44,.75);color:#F5EDE2;font-size:10.5px;padding:2px 7px;border-radius:3px}
+.pg-inv .pg-txt{padding:18px 24px 24px;text-align:center}
+.pg-lead{font:italic 400 14px var(--pg-serif);color:var(--pg-taupe)}
+.pg-inv h3{font:500 24px/1.15 var(--pg-serif);margin:5px 0 9px;min-height:1.15em;word-break:break-word}
+.pg-inv h3.is-empty{color:var(--pg-line2)}
+html[data-theme=dark] .pg-inv h3.is-empty{color:#6E5F52}
+.pg-orn{display:flex;align-items:center;gap:10px;justify-content:center;font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;font-weight:700;color:var(--pg-gold)}
+.pg-orn:before,.pg-orn:after{content:"";width:34px;height:1px;background:currentColor;opacity:.5}
+.pg-when{font:italic 500 15px var(--pg-serif);margin-top:7px}
+.pg-where{font-size:12.5px;color:var(--pg-ink2)}
+.pg-check{background:var(--pg-paper);border:1px solid var(--pg-line);border-radius:var(--pg-r);padding:14px 16px}
+.pg-check h4{margin:0 0 8px;font:500 16px var(--pg-serif);display:flex;justify-content:space-between;align-items:center}
+.pg-check ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.pg-check li{display:flex;gap:9px;align-items:center;font-size:13px;color:var(--pg-ink2);cursor:pointer;padding:3px 0}
+.pg-check li:before{content:"";width:14px;height:14px;border-radius:50%;border:1.5px solid var(--pg-line2);flex:none;transition:all .25s}
+.pg-check li.is-ok{color:var(--pg-taupe)}
+.pg-check li.is-ok:before{background:var(--pg-ok);border-color:var(--pg-ok);box-shadow:inset 0 0 0 3px var(--pg-paper)}
+.pg-check li.is-opt:after{content:"facultatif";margin-left:auto;font-size:11px;color:var(--pg-taupe)}
+.pg-ring{--p:0;width:40px;height:40px;border-radius:50%;background:conic-gradient(var(--pg-gold) calc(var(--p)*1%),var(--pg-line) 0);display:grid;place-items:center;transition:--p .5s}
+.pg-ring span{width:30px;height:30px;border-radius:50%;background:var(--pg-paper);display:grid;place-items:center;font-size:10.5px;font-weight:700}
+.pg-saved{font-size:12px;color:var(--pg-taupe);display:flex;align-items:center;gap:6px}
+.pg-saved:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--pg-ok)}
+/* barre d'enregistrement */
+.pg-submit{position:sticky;bottom:0;z-index:15;display:flex;align-items:center;gap:10px;padding:14px 0;margin-top:10px;background:linear-gradient(transparent,var(--color-background,#F7F2EA) 30%)}
+.pg-submit .pg-sub{margin-right:auto}
+.pg-restore{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding:12px 16px;border:1px solid var(--pg-line);border-left:2px solid var(--pg-gold);background:var(--pg-paper);border-radius:var(--pg-r)}
+.pg-restore span{margin-right:auto}
+
+/* ======================================================================
+   Ajouts : tarif early-bird, accès (sur invitation, âge minimum),
+   couleur d'accent, aperçu « vignette du catalogue » (zone G + E),
+   reconnaissance d'un lieu existant
+   ====================================================================== */
+.pg-eb{display:grid;gap:12px;padding:12px 14px;border:1px dashed var(--pg-line2);border-radius:var(--pg-r)}
+.pg-switch em{font-style:normal;font-weight:500;color:var(--pg-taupe)}
+.pg-switch:has(input:disabled){opacity:.5;cursor:not-allowed}
+.pg-opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.pg-opt{position:relative;display:grid;gap:3px;padding:12px 14px 12px 42px;border:1px solid var(--pg-line2);border-radius:var(--pg-r);background:var(--pg-paper);cursor:pointer;transition:border-color .2s,background .2s}
+.pg-opt input{position:absolute;left:15px;top:16px;width:16px;height:16px;margin:0}
+.pg-opt:has(input:disabled){opacity:.5;cursor:not-allowed}
+.pg-pc,#pg-pc-h{grid-template-columns:minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,.8fr) 36px}
+.pg-cell{display:grid;gap:4px;min-width:0}
+.pg-pcv{display:flex;gap:6px}.pg-pcv select{width:72px!important;flex:none}
+.pg-pc [data-pc=code]{text-transform:uppercase;letter-spacing:.06em}
+.pg-opt b{font:500 17px/1.2 var(--pg-serif)}.pg-opt small{font-size:12.5px;color:var(--pg-taupe);line-height:1.4}
+.pg-opt:hover{border-color:var(--pg-gold)}
+.pg-opt:has(input:checked){border-color:var(--pg-ink);background:var(--pg-wash);box-shadow:inset 3px 0 0 var(--pg-gold)}
+.pg-swatches{display:flex;gap:8px;flex-wrap:wrap}
+.pg-sw{position:relative;display:inline-flex;align-items:center;gap:8px;padding:5px 13px 5px 5px;border:1px solid var(--pg-line2);border-radius:999px;background:var(--pg-paper);cursor:pointer;font-size:13px;font-weight:600;transition:border-color .2s,box-shadow .2s}
+.pg-sw input[type=radio]{position:absolute;opacity:0;pointer-events:none}
+.pg-sw i{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+.pg-sw:hover{border-color:var(--pg-gold)}
+.pg-sw:has(input[type=radio]:checked){border-color:var(--pg-ink);box-shadow:0 0 0 1px var(--pg-ink)}
+.pg-sw:has(input:focus-visible){outline:2px solid var(--pg-gold);outline-offset:2px}
+.pg .pg-sw input[type=color]{width:24px!important;height:24px;min-height:0!important;padding:0!important;border:0!important;border-radius:50%;background:none!important;cursor:pointer;flex:none}
+.pg-sw input[type=color]::-webkit-color-swatch-wrapper{padding:0}.pg-sw input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+.pg-sw input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
+/* aperçu : couleur d'accent, accès, prix */
+.pg-aside{--acc:#B8996F}
+.pg-inv:after{border-color:color-mix(in srgb,var(--acc) 65%,transparent)}
+.pg-inv .pg-orn{color:var(--acc)}
+.pg-pvseg{display:flex}.pg-pvseg button{flex:1;justify-content:center}
+.pg-pvmeta{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pg-pvmeta:empty{display:none}
+.pg-pvtag{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--acc);color:var(--acc)}
+.pg-pvprice{font-size:13px;color:var(--pg-ink2);margin-top:8px}
+.pg-pvprice b{color:var(--pg-ink);font-weight:700}.pg-pvprice s{color:var(--pg-taupe);margin-left:4px}
+/* vignette du catalogue, comme dans « Mes événements » (vue vitrine) */
+.pg-pvvit{position:relative;aspect-ratio:4/5;border-radius:14px;overflow:hidden;background:#2B231F;color:#fff;isolation:isolate;box-shadow:0 24px 50px -24px rgba(56,48,44,.6)}
+.pg-pvvit>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.pg-pvvit:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(30,24,20,.35),rgba(30,24,20,0) 28%,rgba(30,24,20,.5) 55%,rgba(30,24,20,.94))}
+.pg-pvvit:before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--acc);z-index:2}
+.pg-pvtags{position:absolute;top:16px;left:14px;right:14px;display:flex;gap:6px;flex-wrap:wrap}
+.pg-pvtags span{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.pg-pvtags .is-new{background:#3E6B52;color:#fff}
+.pg-pvtags .is-glass{background:rgba(255,253,249,.82);color:#38302C;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.pg-pvtxt{position:absolute;left:0;right:0;bottom:0;padding:18px 18px 20px}
+.pg-pvtxt>span{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#E8D9BE}
+.pg-pvtxt h3{font:500 27px/1.08 var(--pg-serif);margin:6px 0 4px;color:#fff;text-wrap:balance;word-break:break-word}
+.pg-pvtxt h3.is-empty{color:rgba(255,255,255,.45)}
+.pg-pvtxt p{margin:0;font-size:13px;color:#E8D9BE}
+.pg-pvtxt .pg-pvprice{color:#F3E9D8;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.18)}
+.pg-pvtxt .pg-pvprice b{color:#fff}.pg-pvtxt .pg-pvprice s{color:rgba(243,233,216,.6)}
+.pg-pvcat{display:inline-block;margin-top:8px;font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:var(--acc);filter:brightness(1.35) saturate(1.1)}
+/* tiroir « nouveau lieu » : lieu existant reconnu */
+.pg-sheet-b.pg-grid{align-content:start}
+.pg-match{display:grid;align-content:start;gap:8px;background:var(--pg-warn-bg);border-left:2px solid var(--pg-warn);padding:10px 14px;font-size:12.5px;border-radius:0 var(--pg-r) var(--pg-r) 0}
+.pg-match:empty{display:none}
+.pg-match div{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:760px){.pg-opts{grid-template-columns:1fr}}
+
+@media (max-width:1280px){.pg-new{grid-template-columns:minmax(0,1fr) 300px;gap:24px}.pg-cats{grid-template-columns:repeat(5,minmax(0,1fr))}.pg-sec{grid-template-columns:1fr}.pg-sec>header{position:static;display:flex;gap:14px;align-items:baseline;margin-bottom:14px}.pg-sec>header i{font-size:34px}}
+@media (max-width:1024px){.pg-new{grid-template-columns:1fr}.pg-aside{position:static;grid-template-columns:1fr 1fr;order:-1}.pg-inv .pg-ph{aspect-ratio:16/9}}
+@media (max-width:760px){.pg-aside{display:none}.pg-submit{background:var(--color-background,#F7F2EA);border-top:1px solid var(--pg-line);padding:10px 0}.pg-submit .pg-btn{flex:1}.pg-cats{grid-template-columns:repeat(3,minmax(0,1fr))}.pg-two{grid-template-columns:1fr}.pg-cap{grid-template-columns:1fr}
+  .pg-tk,.pg-tk-h{grid-template-columns:minmax(0,1fr) 80px 70px 36px}.pg-submit{flex-wrap:wrap}.pg-submit .pg-sub{flex:1 1 100%}}

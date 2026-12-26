@@ -1,0 +1,37 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}Recherche intelligente{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'programmes/css/recherche.css' %}?v=1"><link rel="stylesheet" href="{% static 'programmes/css/programmes.css' %}?v=1">{% endblock %}
+{% block banner %}
+<section class="page-banner">
+  <div><span class="eyebrow">Programmes</span><h1>Recherche <em>intelligente</em></h1><p>Décrivez ce que vous cherchez, en français, en anglais ou en arabe.</p></div>
+</section>
+{% endblock %}
+{% block content %}
+{% if evenement %}
+  {% include "programmes/_choix_evenement.html" %}
+  {% if not recherche_configuree %}
+  <div class="msg warning" role="status">La recherche intelligente n'est pas configurée : ajoutez <code>GROQ_API_KEY_SEARCH</code> dans le fichier <code>.env</code>, puis redémarrez le serveur.</div>
+  {% endif %}
+  <section class="panel">
+    <form class="pg-recherche" data-recherche data-url="{% url 'programmes:recherche_intelligente' %}" data-event-id="{{ evenement.pk }}" data-max="{{ max_candidates }}">
+      {% csrf_token %}
+      <label class="pg-question">Votre question<input type="search" name="question" maxlength="500" required autocomplete="off" placeholder="Où allons-nous manger ?"></label>
+      <label>De<input type="datetime-local" name="date_debut" required value="{{ evenement.date_debut|date:'Y-m-d\TH:i' }}" min="{{ evenement.date_debut|date:'Y-m-d\TH:i' }}" max="{{ evenement.date_fin|date:'Y-m-d\TH:i' }}"></label>
+      <label>À<input type="datetime-local" name="date_fin" required value="{{ evenement.date_fin|date:'Y-m-d\TH:i' }}" min="{{ evenement.date_debut|date:'Y-m-d\TH:i' }}" max="{{ evenement.date_fin|date:'Y-m-d\TH:i' }}"></label>
+      <button class="btn primary sm" type="submit"{% if not recherche_configuree %} disabled{% endif %}>Rechercher</button>
+    </form>
+    <p class="muted small">La question et les titres et descriptions des séances de la période sont transmis au service Groq.</p>
+    <p class="muted programme-search-status" data-etat role="status" aria-live="polite" hidden><span class="programme-search-spinner" data-chargement aria-hidden="true" hidden></span><span data-message></span></p>
+  </section>
+  <ul class="pg-resultats" data-resultats>
+    {% for s in seances %}<li class="panel" data-id="{{ s.pk }}" data-date="{{ s.date|date:'Y-m-d\TH:i' }}" hidden>
+      <time class="muted">{{ s.date|date:"d/m/Y · H:i" }}</time><h3>{{ s.titre }}</h3>
+      {% if s.description %}<p>{{ s.description }}</p>{% endif %}
+      <a href="{% url 'programmes:planning' %}?evenement={{ evenement.pk }}">Voir dans le planning</a>
+    </li>{% endfor %}
+  </ul>
+{% else %}
+  {% url 'evenements:creer' as u_creer %}
+  {% include "partials/empty_state.html" with icone="programmes" titre="Aucun événement" texte="Créez un événement pour composer son programme." action_url=u_creer action_label="Créer un événement" %}
+{% endif %}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'programmes/js/recherche.js' %}?v=1" defer></script><script src="{% static 'programmes/js/choix.js' %}?v=1" defer></script>{% endblock %}
