@@ -28,12 +28,22 @@
   {% if q or categorie or statut %}<a class="btn ghost sm" href="{% url 'ressources:liste' %}">Effacer</a>{% endif %}
 </form>
 
+<div class="card res-ia-search" style="margin-bottom:20px;padding:16px 20px">
+  <label style="font-weight:600;margin-bottom:8px;display:block">✨ Recherche intelligente (IA)</label>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <input type="text" id="ia-search-input" placeholder="Ex : tables pour 200 personnes, micro sans fil, véhicule utilitaire…" style="flex:1 1 300px;min-width:200px">
+    <button type="button" id="ia-search-btn" class="btn primary sm">Chercher</button>
+    <button type="button" id="ia-search-reset" class="btn ghost sm" hidden>Réinitialiser</button>
+  </div>
+  <p id="ia-search-status" style="margin:8px 0 0;font-size:13px;color:var(--color-text-muted)"></p>
+</div>
+
 {% if ressources %}
 <div class="table-wrap"><table class="table">
   <thead><tr><th><span class="sr-only">Photo</span></th><th>Ressource</th><th>Catégorie</th><th>Quantité</th><th>Affectations à venir</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead>
   <tbody>
   {% for r in ressources %}
-    <tr>
+    <tr data-res-id="{{ r.pk }}">
       <td>{% include "ressources/_photo.html" with ressource=r %}</td>
       <td><a class="res-nom" href="{% url 'ressources:detail' r.pk %}">{{ r.nom }}</a></td>
       <td>{{ r.get_categorie_display }}</td>
@@ -61,4 +71,55 @@
   {% url 'ressources:creer' as u_creer %}
   {% include "partials/empty_state.html" with icone="ressources" titre="Aucune ressource" texte="Aucun résultat. Modifiez les filtres ou ajoutez une ressource." action_url=u_creer action_label="+ Ajouter une ressource" %}
 {% endif %}
+
+<script>
+(function () {
+  var btn = document.getElementById('ia-search-btn');
+  var reset = document.getElementById('ia-search-reset');
+  var input = document.getElementById('ia-search-input');
+  var status = document.getElementById('ia-search-status');
+  if (!btn || !input) return;
+
+  function allRows() { return document.querySelectorAll('tr[data-res-id]'); }
+
+  btn.addEventListener('click', function () {
+    var q = input.value.trim();
+    if (!q) { status.textContent = 'Saisissez une question.'; return; }
+    btn.disabled = true;
+    status.textContent = 'Recherche en cours…';
+    fetch('{% url "ressources:ia_recherche" %}?q=' + encodeURIComponent(q))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.indisponible) {
+          status.textContent = 'Recherche IA non configurée (clé API manquante).';
+          btn.disabled = false;
+          return;
+        }
+        if (data.error) { status.textContent = data.error; btn.disabled = false; return; }
+        var ids = data.ids || [];
+        allRows().forEach(function (row) {
+          var id = parseInt(row.getAttribute('data-res-id'), 10);
+          row.style.display = ids.length === 0 || ids.includes(id) ? '' : 'none';
+        });
+        if (ids.length === 0) {
+          status.textContent = 'Aucune ressource trouvée pour cette recherche.';
+        } else {
+          status.textContent = ids.length + ' ressource(s) trouvée(s).';
+          reset.hidden = false;
+        }
+        btn.disabled = false;
+      })
+      .catch(function () { status.textContent = 'Erreur réseau.'; btn.disabled = false; });
+  });
+
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') btn.click(); });
+
+  reset.addEventListener('click', function () {
+    allRows().forEach(function (row) { row.style.display = ''; });
+    input.value = '';
+    status.textContent = '';
+    reset.hidden = true;
+  });
+})();
+</script>
 {% endblock %}

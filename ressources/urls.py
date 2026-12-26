@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_avance, views_calendrier, views_inventaire, views_maintenance, views_qr
+from . import views, views_avance, views_calendrier, views_ia, views_inventaire, views_maintenance, views_qr
 
 app_name = "ressources"
 
@@ -28,4 +28,8 @@ urlpatterns = [
     path("<int:pk>/inventaire/", views_inventaire.compter, name="inventaire_compter"),
     # maintenance préventive
     path("<int:pk>/revision/", views_maintenance.enregistrer_revision, name="revision"),
+    # IA
+    path("ia/description/", views_ia.generer_description, name="ia_description"),
+    path("ia/recherche/", views_ia.recherche_intelligente, name="ia_recherche"),
+    path("ia/conflit/", views_ia.conseiller_conflit, name="ia_conflit"),
 ]
