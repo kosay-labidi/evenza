@@ -1,69 +1,87 @@
 {% extends "ressources/base.html" %}
 {% block title %}{% if object %}Modifier{% else %}Ajouter{% endif %} une ressource{% endblock %}
-{% block eyebrow %}{% if object %}Ressources · {{ object.get_categorie_display }}{% else %}Ressources{% endif %}{% endblock %}
-{% block heading %}{% if object %}Modifier « {{ object.nom }} »{% else %}Ajouter une ressource{% endif %}{% endblock %}
+{% block eyebrow %}{% if object %}{{ object.get_categorie_display }}{% else %}Ressources{% endif %}{% endblock %}
+{% block heading %}{% if object %}Modifier « {{ object.nom }} »{% else %}Nouvelle ressource{% endif %}{% endblock %}
+{% block page_actions %}<a class="btn ghost" href="{% if object %}{% url 'ressources:detail' object.pk %}{% else %}{% url 'ressources:liste' %}{% endif %}">← Annuler</a>{% endblock %}
 {% block content %}
-<section class="card form-card res-panneau-form">
-  <form class="form res-grille" method="post" enctype="multipart/form-data" novalidate>
+<div style="max-width:820px">
+  <form class="form" method="post" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
-    {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
-    {% for field in form %}
-      <div class="field{% if field.name == 'description' or field.name == 'photo' %} full{% endif %}{% if field.errors %} has-error{% endif %}">
-        <label for="{{ field.id_for_label }}">{{ field.label }}
-          {% if field.name == 'description' %}
-            <button type="button" id="btn-ia-desc" class="btn ghost sm" style="margin-left:10px;font-size:12px" title="Générer une description avec l'IA">✨ Générer avec l'IA</button>
-            <span id="ia-desc-status" style="font-size:12px;margin-left:8px;color:var(--color-text-muted)"></span>
-          {% endif %}
-        </label>
-        {{ field }}
-        {% if field.name == 'photo' %}<img id="photo-preview" class="res-photo" alt="Aperçu de la photo" hidden style="max-width:280px;margin-top:10px">{% endif %}
-        {% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}
-        {% for e in field.errors %}<small class="err">{{ e }}</small>{% endfor %}
+    {% if form.non_field_errors %}<div class="msg error" style="margin-bottom:16px">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+    {# Section 1 : Identification #}
+    <div class="res-form-section">
+      <span class="res-form-section-label">Identification</span>
+      <div class="form res-grille">
+        {% for field in form %}{% if field.name == 'nom' or field.name == 'categorie' or field.name == 'etat' or field.name == 'quantite_totale' or field.name == 'seuil_revision' %}
+        <div class="field{% if field.errors %} has-error{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<small class="muted">{{ field.help_text }}</small>{% endif %}
+          {% for e in field.errors %}<small class="err">{{ e }}</small>{% endfor %}
+        </div>
+        {% endif %}{% endfor %}
       </div>
-    {% endfor %}
-    <div class="actions">
-      <button class="btn primary" type="submit">Enregistrer</button>
+    </div>
+
+    {# Section 2 : Description & Photo #}
+    <div class="res-form-section">
+      <span class="res-form-section-label">Description & Photo</span>
+      <div class="form res-grille">
+        {% for field in form %}{% if field.name == 'description' or field.name == 'photo' %}
+        <div class="field full{% if field.errors %} has-error{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}
+            {% if field.name == 'description' %}
+              <button type="button" id="btn-ia-desc" class="btn ghost sm" style="margin-left:10px;font-size:12px">✨ Générer avec l'IA</button>
+              <span id="ia-desc-status" style="font-size:12px;margin-left:8px;color:var(--color-text-muted)"></span>
+            {% endif %}
+          </label>
+          {{ field }}
+          {% if field.name == 'photo' %}
+            <img id="photo-preview" class="res-photo" alt="Aperçu" hidden style="max-width:280px;margin-top:10px">
+          {% endif %}
+          {% for e in field.errors %}<small class="err">{{ e }}</small>{% endfor %}
+        </div>
+        {% endif %}{% endfor %}
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px">
+      <button class="btn primary" type="submit">{% if object %}Enregistrer{% else %}Ajouter la ressource{% endif %}</button>
       <a class="btn ghost" href="{% if object %}{% url 'ressources:detail' object.pk %}{% else %}{% url 'ressources:liste' %}{% endif %}">Annuler</a>
     </div>
   </form>
-</section>
+</div>
+
 <script>
-document.addEventListener('change', function (e) {
-  if (e.target.type === 'file' && e.target.name === 'photo') {
-    var fichier = e.target.files[0], apercu = document.getElementById('photo-preview');
-    if (fichier && apercu) { apercu.src = URL.createObjectURL(fichier); apercu.hidden = false; }
+document.addEventListener('change', function(e){
+  if(e.target.type==='file' && e.target.name==='photo'){
+    var fichier=e.target.files[0], apercu=document.getElementById('photo-preview');
+    if(fichier && apercu){apercu.src=URL.createObjectURL(fichier);apercu.hidden=false;}
   }
 });
-
-(function () {
-  var btn = document.getElementById('btn-ia-desc');
-  if (!btn) return;
-  btn.addEventListener('click', function () {
-    var nomField = document.querySelector('[name="nom"]');
-    var catField = document.querySelector('[name="categorie"]');
-    var descField = document.querySelector('[name="description"]');
-    var status = document.getElementById('ia-desc-status');
-    if (!nomField || !descField) return;
-    var nom = nomField.value.trim();
-    if (!nom) { status.textContent = 'Renseignez d\'abord le nom.'; return; }
-    btn.disabled = true;
-    status.textContent = 'Génération en cours…';
-    var csrf = document.querySelector('[name="csrfmiddlewaretoken"]').value;
-    var body = new URLSearchParams({ nom: nom, categorie: catField ? catField.value : '' });
-    fetch('{% url "ressources:ia_description" %}', {
-      method: 'POST', headers: { 'X-CSRFToken': csrf }, body: body
+(function(){
+  var btn=document.getElementById('btn-ia-desc');
+  if(!btn) return;
+  btn.addEventListener('click', function(){
+    var nomField=document.querySelector('[name="nom"]');
+    var catField=document.querySelector('[name="categorie"]');
+    var descField=document.querySelector('[name="description"]');
+    var status=document.getElementById('ia-desc-status');
+    if(!nomField||!descField) return;
+    var nom=nomField.value.trim();
+    if(!nom){status.textContent='Renseignez d\'abord le nom.';return;}
+    btn.disabled=true;status.textContent='Génération en cours…';
+    var csrf=document.querySelector('[name="csrfmiddlewaretoken"]').value;
+    var body=new URLSearchParams({nom:nom,categorie:catField?catField.value:''});
+    fetch('{% url "ressources:ia_description" %}',{method:'POST',headers:{'X-CSRFToken':csrf},body:body})
+    .then(function(r){return r.json();})
+    .then(function(data){
+      if(data.description){descField.value=data.description;status.textContent='✓ Description générée.';}
+      else{status.textContent=data.error||'Erreur inconnue.';}
     })
-    .then(function (r) { return r.json(); })
-    .then(function (data) {
-      if (data.description) {
-        descField.value = data.description;
-        status.textContent = '✓ Description générée.';
-      } else {
-        status.textContent = data.error || 'Erreur inconnue.';
-      }
-    })
-    .catch(function () { status.textContent = 'Erreur réseau.'; })
-    .finally(function () { btn.disabled = false; });
+    .catch(function(){status.textContent='Erreur réseau.';})
+    .finally(function(){btn.disabled=false;});
   });
 })();
 </script>

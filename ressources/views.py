@@ -19,7 +19,7 @@ class RessourceListView(ListView):
     model = Ressource
     template_name = "ressources/ressource_list.html"
     context_object_name = "ressources"
-    paginate_by = 10
+    paginate_by = 12
 
     def get_queryset(self):
         qs = Ressource.objects.annotate(
@@ -58,6 +58,18 @@ class RessourceListView(ListView):
             statuts=STATUTS,
             querystring=qs + "&" if qs else "",
         )
+        all_qs = Ressource.objects.annotate(
+            _nb_aff=Count(
+                "affectations",
+                filter=Q(affectations__evenement__date_fin__gte=timezone.now())
+                & ~Q(affectations__evenement__statut="ANNULE"),
+                distinct=True,
+            )
+        )
+        ctx["total_ressources"] = all_qs.count()
+        ctx["nb_disponibles"] = all_qs.filter(etat=Etat.BON, _nb_aff=0).count()
+        ctx["nb_affectees"] = all_qs.filter(etat=Etat.BON, _nb_aff__gt=0).count()
+        ctx["nb_maintenance"] = all_qs.exclude(etat=Etat.BON).count()
         return ctx
 
 

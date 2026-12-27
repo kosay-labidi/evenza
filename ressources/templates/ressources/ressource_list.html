@@ -1,125 +1,261 @@
 {% extends "ressources/base.html" %}
 {% block title %}Ressources{% endblock %}
-{% block intro_wrap %}<p>Anticipez vos besoins en matériel et affectez chaque ressource.</p>{% endblock %}
+{% block eyebrow %}Inventaire{% endblock %}
+{% block heading %}Ressources{% endblock %}
+{% block intro_wrap %}<p>Gérez votre parc matériel, affectez et planifiez.</p>{% endblock %}
 {% block page_actions %}
-  <a class="btn primary" href="{% url 'ressources:creer' %}">+ Ajouter une ressource</a>
-  <a class="btn ghost" href="{% url 'ressources:scanner' %}">Scanner un lot</a>
+  <a class="btn primary" href="{% url 'ressources:creer' %}">+ Ajouter</a>
+  <a class="btn ghost" href="{% url 'ressources:scanner' %}">Scanner</a>
 {% endblock %}
 {% block content %}
-<nav class="res-outils" aria-label="Outils du module">
-  <a class="btn ghost sm" href="{% url 'ressources:disponibilites' %}">Disponibilités</a>
-  <a class="btn ghost sm" href="{% url 'ressources:conflits' %}">Conflits</a>
-  <a class="btn ghost sm" href="{% url 'ressources:auto_affectation' %}">Affectation automatique</a>
-  <a class="btn ghost sm" href="{% url 'ressources:calendrier' %}">Calendrier d'occupation</a>
-  <a class="btn ghost sm" href="{% url 'ressources:inventaire' %}">Inventaire physique</a>
-</nav>
 
-<form class="filters res-filtres" method="get" role="search">
-  <input type="search" name="q" placeholder="Rechercher une ressource…" value="{{ q }}" aria-label="Rechercher une ressource">
-  <select name="categorie" aria-label="Catégorie">
-    <option value="">Toutes les catégories</option>
-    {% for valeur, libelle in categories %}<option value="{{ valeur }}" {% if valeur == categorie %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
-  </select>
-  <select name="statut" aria-label="Statut">
-    <option value="">Tous les statuts</option>
-    {% for valeur, libelle in statuts %}<option value="{{ valeur }}" {% if valeur == statut %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
-  </select>
-  <button class="btn primary sm" type="submit">Filtrer</button>
-  {% if q or categorie or statut %}<a class="btn ghost sm" href="{% url 'ressources:liste' %}">Effacer</a>{% endif %}
-</form>
-
-<div class="card res-ia-search" style="margin-bottom:20px;padding:16px 20px">
-  <label style="font-weight:600;margin-bottom:8px;display:block">✨ Recherche intelligente (IA)</label>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-    <input type="text" id="ia-search-input" placeholder="Ex : tables pour 200 personnes, micro sans fil, véhicule utilitaire…" style="flex:1 1 300px;min-width:200px">
-    <button type="button" id="ia-search-btn" class="btn primary sm">Chercher</button>
-    <button type="button" id="ia-search-reset" class="btn ghost sm" hidden>Réinitialiser</button>
+{# ── KPI bar ── #}
+<div class="res-kpi-bar">
+  <div class="res-kpi-item">
+    <span class="res-kpi-label">Total</span>
+    <strong class="res-kpi-val">{{ total_ressources }}</strong>
   </div>
-  <p id="ia-search-status" style="margin:8px 0 0;font-size:13px;color:var(--color-text-muted)"></p>
+  <div class="res-kpi-item ok">
+    <span class="res-kpi-label">Disponibles</span>
+    <strong class="res-kpi-val">{{ nb_disponibles }}</strong>
+  </div>
+  <div class="res-kpi-item warn">
+    <span class="res-kpi-label">Affectées</span>
+    <strong class="res-kpi-val">{{ nb_affectees }}</strong>
+  </div>
+  <div class="res-kpi-item {% if nb_maintenance %}err{% endif %}">
+    <span class="res-kpi-label">Maintenance</span>
+    <strong class="res-kpi-val">{{ nb_maintenance }}</strong>
+  </div>
 </div>
 
-{% if ressources %}
-<div class="table-wrap"><table class="table">
-  <thead><tr><th><span class="sr-only">Photo</span></th><th>Ressource</th><th>Catégorie</th><th>Quantité</th><th>Affectations à venir</th><th>Statut</th><th><span class="sr-only">Actions</span></th></tr></thead>
-  <tbody>
-  {% for r in ressources %}
-    <tr data-res-id="{{ r.pk }}">
-      <td>{% include "ressources/_photo.html" with ressource=r %}</td>
-      <td><a class="res-nom" href="{% url 'ressources:detail' r.pk %}">{{ r.nom }}</a></td>
-      <td>{{ r.get_categorie_display }}</td>
-      <td>{{ r.quantite_totale }}</td>
-      <td>{{ r.nb_affectations_actives }}</td>
-      <td>{% include "ressources/_statut.html" with ressource=r %}</td>
-      <td><span class="row-actions">
-        <a class="btn ghost sm" href="{% url 'ressources:detail' r.pk %}">Voir</a>
-        <a class="btn ghost sm" href="{% url 'ressources:calendrier_ressource' r.pk %}">Calendrier</a>
-        <a class="btn ghost sm" href="{% url 'ressources:modifier' r.pk %}">Modifier</a>
-        <a class="btn ghost sm danger-text" href="{% url 'ressources:supprimer' r.pk %}">Supprimer</a>
-      </span></td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table></div>
-{% if is_paginated %}
-<nav class="pagination">
-  {% if page_obj.has_previous %}<a class="btn ghost sm" href="?{{ querystring }}page={{ page_obj.previous_page_number }}">← Précédent</a>{% endif %}
-  <span>Page {{ page_obj.number }} / {{ paginator.num_pages }}</span>
-  {% if page_obj.has_next %}<a class="btn ghost sm" href="?{{ querystring }}page={{ page_obj.next_page_number }}">Suivant →</a>{% endif %}
-</nav>
-{% endif %}
-{% else %}
-  {% url 'ressources:creer' as u_creer %}
-  {% include "partials/empty_state.html" with icone="ressources" titre="Aucune ressource" texte="Aucun résultat. Modifiez les filtres ou ajoutez une ressource." action_url=u_creer action_label="+ Ajouter une ressource" %}
-{% endif %}
+{# ── Layout sidebar + main ── #}
+<div class="res-layout">
+
+  {# Sidebar outils #}
+  <aside class="res-sidebar" aria-label="Outils du module">
+    <nav class="res-sidebar-nav">
+      <span class="res-sidebar-label">Outils</span>
+
+      <a class="res-sidebar-link" href="{% url 'ressources:disponibilites' %}">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="1" y="3" width="14" height="12" rx="2"/><path d="M5 1v4M11 1v4M1 7h14"/><path d="M5 10l2 2 4-4"/>
+        </svg>
+        Disponibilités
+      </a>
+
+      <a class="res-sidebar-link" href="{% url 'ressources:conflits' %}">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M8 2L1 14h14L8 2z"/><path d="M8 7v3"/><circle cx="8" cy="12" r=".75" fill="currentColor" stroke="none"/>
+        </svg>
+        Conflits
+        {% if nb_maintenance %}<span class="res-sidebar-badge">!</span>{% endif %}
+      </a>
+
+      <a class="res-sidebar-link" href="{% url 'ressources:auto_affectation' %}">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M2 14l8-8 2.5 2.5L4.5 16.5z"/><path d="M11.5 1.5l1 1.5 1.5 1-1.5 1-1 1.5-1-1.5-1.5-1 1.5-1z"/>
+        </svg>
+        Auto-affectation
+      </a>
+
+      <a class="res-sidebar-link" href="{% url 'ressources:calendrier' %}">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="1" y="3" width="14" height="12" rx="2"/><path d="M5 1v4M11 1v4M1 7h14"/>
+          <rect x="3" y="9" width="2" height="2" rx=".5"/><rect x="7" y="9" width="2" height="2" rx=".5"/><rect x="11" y="9" width="2" height="2" rx=".5"/>
+        </svg>
+        Calendrier
+      </a>
+
+      <a class="res-sidebar-link" href="{% url 'ressources:inventaire' %}">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M8 1L1.5 5v6L8 15l6.5-4V5z"/><path d="M1.5 5L8 9l6.5-4"/><path d="M8 9v6"/>
+        </svg>
+        Inventaire
+      </a>
+
+      <a class="res-sidebar-link" href="{% url 'ressources:scanner' %}">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/>
+          <rect x="1" y="10" width="5" height="5" rx="1"/>
+          <path d="M10 10h2v2h-2zM13 10v3h2M10 13h3M13 15h2"/>
+        </svg>
+        Scanner QR
+      </a>
+    </nav>
+  </aside>
+
+  {# Main : recherche + filtres + grille #}
+  <div class="res-main">
+
+    {# Recherche unifiée (IA + classique) #}
+    <div class="res-search-wrap">
+      <div class="res-search-bar" role="search">
+        <div class="res-search-toggle">
+          <button type="button" id="mode-classic" class="active" aria-pressed="true">Recherche</button>
+          <button type="button" id="mode-ia" aria-pressed="false">✨ IA</button>
+        </div>
+        <div class="res-search-input">
+          <input type="text" id="search-input" placeholder="Nom, description…" autocomplete="off" aria-label="Rechercher">
+        </div>
+        <button type="button" id="search-btn" class="res-search-btn">Chercher</button>
+      </div>
+      <div id="search-status" class="res-search-status" aria-live="polite"></div>
+    </div>
+
+    {# Filtres catégorie/statut #}
+    <form class="res-filtres" method="get" id="filter-form">
+      <select name="categorie" aria-label="Catégorie" onchange="this.form.submit()">
+        <option value="">Toutes les catégories</option>
+        {% for valeur, libelle in categories %}<option value="{{ valeur }}" {% if valeur == categorie %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
+      </select>
+      <select name="statut" aria-label="Statut" onchange="this.form.submit()">
+        <option value="">Tous les statuts</option>
+        {% for valeur, libelle in statuts %}<option value="{{ valeur }}" {% if valeur == statut %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
+      </select>
+      {% if q or categorie or statut %}
+        <input type="hidden" name="q" value="{{ q }}">
+        <a class="btn ghost sm" href="{% url 'ressources:liste' %}">✕ Effacer</a>
+      {% endif %}
+      <span class="res-filtres-info">
+        {% if is_paginated %}{{ paginator.count }}{% else %}{{ ressources|length }}{% endif %} ressource{{ ressources|length|pluralize }}
+      </span>
+    </form>
+
+    {# Grille de cartes #}
+    {% if ressources %}
+    <div class="res-grid" id="res-grid">
+      {% for r in ressources %}
+      <article class="res-card" data-res-id="{{ r.pk }}">
+        <div class="res-card-status">
+          {% include "ressources/_statut.html" %}
+        </div>
+        {% if r.photo %}
+          <img class="res-card-img" src="{{ r.photo.url }}" alt="{{ r.nom }}" loading="lazy">
+        {% else %}
+          <div class="res-card-placeholder" aria-hidden="true">{{ r.get_categorie_display|first }}</div>
+        {% endif %}
+        <div class="res-card-body">
+          <span class="res-card-cat">{{ r.get_categorie_display }}</span>
+          <a class="res-card-nom" href="{% url 'ressources:detail' r.pk %}">{{ r.nom }}</a>
+          <div class="res-card-meta">
+            <div class="res-card-meta-item">
+              <span class="res-card-meta-label">Qté</span>
+              <span class="res-card-meta-val">{{ r.quantite_totale }}</span>
+            </div>
+            {% if r.nb_affectations_actives %}
+            <div class="res-card-meta-item">
+              <span class="res-card-meta-label">Affectations</span>
+              <span class="res-card-meta-val">{{ r.nb_affectations_actives }}</span>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+        <div class="res-card-actions">
+          <a class="btn ghost sm" href="{% url 'ressources:detail' r.pk %}">Voir</a>
+          <a class="btn ghost sm" href="{% url 'ressources:calendrier_ressource' r.pk %}">Calendrier</a>
+          <a class="btn ghost sm" href="{% url 'ressources:modifier' r.pk %}">Modifier</a>
+          <a class="btn ghost sm danger-text" href="{% url 'ressources:supprimer' r.pk %}">Supprimer</a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    {% if is_paginated %}
+    <nav class="res-pagination" aria-label="Pagination">
+      {% if page_obj.has_previous %}<a class="btn ghost sm" href="?{{ querystring }}page={{ page_obj.previous_page_number }}">← Précédent</a>{% endif %}
+      <span>Page {{ page_obj.number }} / {{ paginator.num_pages }}</span>
+      {% if page_obj.has_next %}<a class="btn ghost sm" href="?{{ querystring }}page={{ page_obj.next_page_number }}">Suivant →</a>{% endif %}
+    </nav>
+    {% endif %}
+
+    {% else %}
+      {% url 'ressources:creer' as u_creer %}
+      {% include "partials/empty_state.html" with icone="ressources" titre="Aucune ressource" texte="Aucun résultat. Modifiez les filtres ou ajoutez une ressource." action_url=u_creer action_label="+ Ajouter une ressource" %}
+    {% endif %}
+
+  </div>{# /res-main #}
+</div>{# /res-layout #}
 
 <script>
 (function () {
-  var btn = document.getElementById('ia-search-btn');
-  var reset = document.getElementById('ia-search-reset');
-  var input = document.getElementById('ia-search-input');
-  var status = document.getElementById('ia-search-status');
-  if (!btn || !input) return;
+  var modeClassic = document.getElementById('mode-classic');
+  var modeIa = document.getElementById('mode-ia');
+  var input = document.getElementById('search-input');
+  var btn = document.getElementById('search-btn');
+  var status = document.getElementById('search-status');
+  var filterForm = document.getElementById('filter-form');
+  var isIa = false;
+  var iaActive = false;
 
-  function allRows() { return document.querySelectorAll('tr[data-res-id]'); }
+  {% if q %}input.value = "{{ q|escapejs }}";{% endif %}
 
-  btn.addEventListener('click', function () {
+  function rows() { return document.querySelectorAll('.res-card[data-res-id]'); }
+
+  function resetHighlight() {
+    rows().forEach(function(c){ c.style.display=''; });
+    status.textContent = '';
+    status.className = 'res-search-status';
+    iaActive = false;
+  }
+
+  modeClassic.addEventListener('click', function() {
+    if (isIa) {
+      isIa = false;
+      modeClassic.classList.add('active');
+      modeClassic.setAttribute('aria-pressed','true');
+      modeIa.classList.remove('active');
+      modeIa.setAttribute('aria-pressed','false');
+      input.placeholder = 'Nom, description…';
+      if (iaActive) resetHighlight();
+    }
+  });
+
+  modeIa.addEventListener('click', function() {
+    if (!isIa) {
+      isIa = true;
+      modeIa.classList.add('active');
+      modeIa.setAttribute('aria-pressed','true');
+      modeClassic.classList.remove('active');
+      modeClassic.setAttribute('aria-pressed','false');
+      input.placeholder = 'Ex: tables rondes pour 200 personnes…';
+      input.focus();
+    }
+  });
+
+  btn.addEventListener('click', function() {
     var q = input.value.trim();
-    if (!q) { status.textContent = 'Saisissez une question.'; return; }
+    if (!q) { status.textContent = 'Saisissez une recherche.'; return; }
+    if (!isIa) {
+      filterForm.action = '{% url "ressources:liste" %}';
+      var inp = filterForm.querySelector('[name=q]');
+      if (!inp) { inp = document.createElement('input'); inp.type='hidden'; inp.name='q'; filterForm.appendChild(inp); }
+      inp.value = q;
+      filterForm.submit();
+      return;
+    }
     btn.disabled = true;
-    status.textContent = 'Recherche en cours…';
+    status.textContent = '✨ Recherche en cours…';
+    status.className = 'res-search-status ia-active';
     fetch('{% url "ressources:ia_recherche" %}?q=' + encodeURIComponent(q))
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (data.indisponible) {
-          status.textContent = 'Recherche IA non configurée (clé API manquante).';
-          btn.disabled = false;
-          return;
-        }
-        if (data.error) { status.textContent = data.error; btn.disabled = false; return; }
+      .then(function(r){ return r.json(); })
+      .then(function(data){
+        if (data.indisponible) { status.textContent = 'Recherche IA non configurée.'; btn.disabled=false; return; }
         var ids = data.ids || [];
-        allRows().forEach(function (row) {
-          var id = parseInt(row.getAttribute('data-res-id'), 10);
-          row.style.display = ids.length === 0 || ids.includes(id) ? '' : 'none';
+        iaActive = true;
+        rows().forEach(function(card){
+          var id = parseInt(card.getAttribute('data-res-id'), 10);
+          card.style.display = ids.length === 0 || ids.includes(id) ? '' : 'none';
         });
-        if (ids.length === 0) {
-          status.textContent = 'Aucune ressource trouvée pour cette recherche.';
-        } else {
-          status.textContent = ids.length + ' ressource(s) trouvée(s).';
-          reset.hidden = false;
-        }
+        if (ids.length === 0) status.textContent = 'Aucune ressource trouvée.';
+        else status.textContent = ids.length + ' ressource' + (ids.length>1?'s':'') + ' trouvée' + (ids.length>1?'s':'') + '.';
         btn.disabled = false;
       })
-      .catch(function () { status.textContent = 'Erreur réseau.'; btn.disabled = false; });
+      .catch(function(){ status.textContent = 'Erreur réseau.'; btn.disabled = false; });
   });
 
-  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') btn.click(); });
-
-  reset.addEventListener('click', function () {
-    allRows().forEach(function (row) { row.style.display = ''; });
-    input.value = '';
-    status.textContent = '';
-    reset.hidden = true;
-  });
+  input.addEventListener('keydown', function(e){ if(e.key==='Enter') btn.click(); });
+  input.addEventListener('input', function(){ if(!this.value && iaActive) resetHighlight(); });
 })();
 </script>
 {% endblock %}

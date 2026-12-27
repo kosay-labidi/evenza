@@ -5,21 +5,32 @@
 {% block page_actions %}<a class="btn ghost" href="{% url 'ressources:liste' %}">← Liste</a>{% endblock %}
 {% block content %}
 {% csrf_token %}
-<div class="dash-grid one">
+
+{% if conflits %}
+<div class="res-conflit-list">
 {% for c in conflits %}
-  <section class="panel"
+  <div class="res-conflit-card"
     data-conflit-type="{{ c.type }}"
     data-ressource-pk="{{ c.ressource.pk }}"
     data-aff-pks="[{% for a in c.affectations %}{{ a.pk }}{% if not forloop.last %},{% endif %}{% endfor %}]">
-    <div class="panel-head">
-      <h2>{{ c.ressource.nom }}</h2>
-      <div style="display:flex;gap:8px;align-items:center">
+
+    <div class="res-conflit-head">
+      <div class="res-conflit-head-left">
+        <span class="res-conflit-cat">{{ c.ressource.get_categorie_display }}</span>
+        <h2 class="res-conflit-nom">{{ c.ressource.nom }}</h2>
+      </div>
+      <div class="res-conflit-head-actions">
         <button type="button" class="btn ghost sm btn-ia-conflit">✨ Conseil IA</button>
-        <a href="{% url 'ressources:detail' c.ressource.pk %}">Ouvrir la ressource</a>
+        <a class="btn ghost sm" href="{% url 'ressources:detail' c.ressource.pk %}">Ouvrir →</a>
       </div>
     </div>
-    <p class="msg error"><strong>{{ c.titre }}</strong></p>
-    <div class="table-wrap" style="margin:16px 0"><table class="table">
+
+    <p class="res-conflit-titre">
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" style="flex-shrink:0"><path d="M8 2L1 14h14L8 2z"/><path d="M8 7v3"/><circle cx="8" cy="12" r=".75" fill="currentColor" stroke="none"/></svg>
+      {{ c.titre }}
+    </p>
+
+    <div class="table-wrap" style="margin:0 0 14px"><table class="table">
       <thead><tr><th>Événement</th><th>Début</th><th>Fin</th><th>Quantité</th></tr></thead>
       <tbody>
       {% for a in c.affectations %}
@@ -32,52 +43,54 @@
       {% endfor %}
       </tbody>
     </table></div>
-    <div class="msg"><div><strong>Solutions possibles</strong>
-      <ul>{% for s in c.solutions %}<li>{{ s }}</li>{% endfor %}</ul></div>
+
+    <div class="msg">
+      <div><strong>Solutions possibles</strong>
+        <ul style="margin:8px 0 0;padding-left:18px">{% for s in c.solutions %}<li>{{ s }}</li>{% endfor %}</ul>
+      </div>
     </div>
-    <div class="ia-conseil-block" hidden style="margin-top:14px;padding:14px 16px;border-radius:10px;background:var(--info-bg,#e8f4fd);border:1px solid var(--info,#3b82f6)">
-      <strong style="display:block;margin-bottom:6px">✨ Analyse IA</strong>
-      <div class="ia-conseil-texte" style="white-space:pre-wrap;font-size:14px"></div>
+
+    <div class="ia-conseil-block" hidden>
+      <div class="ia-conseil-block-titre">
+        <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 1l1.5 3.5L13 6l-2.5 2.5.6 3.5L8 10.4 4.9 12l.6-3.5L3 6l3.5-.5z"/></svg>
+        Analyse IA
+      </div>
+      <div class="ia-conseil-texte"></div>
     </div>
-  </section>
-{% empty %}
-  <div class="empty-state">
-    <span class="empty-ico">{% include "partials/icon.html" with nom="coche" taille=26 %}</span>
-    <h3>Aucun conflit</h3>
-    <p>Aucun conflit détecté : toutes les affectations sont réalisables.</p>
   </div>
 {% endfor %}
 </div>
 
-<script>
-document.querySelectorAll('.btn-ia-conflit').forEach(function (btn) {
-  btn.addEventListener('click', function () {
-    var panel = btn.closest('[data-conflit-type]');
-    var block = panel.querySelector('.ia-conseil-block');
-    var texteEl = panel.querySelector('.ia-conseil-texte');
-    var ressourcePk = panel.getAttribute('data-ressource-pk');
-    var affPks = JSON.parse(panel.getAttribute('data-aff-pks') || '[]');
-    var type = panel.getAttribute('data-conflit-type');
+{% else %}
+<div class="empty-state">
+  <span class="empty-ico">{% include "partials/icon.html" with nom="coche" taille=26 %}</span>
+  <h3>Aucun conflit</h3>
+  <p>Toutes les affectations sont réalisables.</p>
+</div>
+{% endif %}
 
+<script>
+document.querySelectorAll('.btn-ia-conflit').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var card = btn.closest('[data-conflit-type]');
+    var block = card.querySelector('.ia-conseil-block');
+    var texteEl = card.querySelector('.ia-conseil-texte');
+    var ressourcePk = card.getAttribute('data-ressource-pk');
+    var affPks = JSON.parse(card.getAttribute('data-aff-pks') || '[]');
+    var type = card.getAttribute('data-conflit-type');
     btn.disabled = true;
     btn.textContent = '⏳ Analyse…';
     block.hidden = true;
-
     var csrf = document.querySelector('[name="csrfmiddlewaretoken"]');
     var csrfVal = csrf ? csrf.value : '';
-    if (!csrfVal) {
-      var meta = document.querySelector('meta[name="csrf-token"]');
-      csrfVal = meta ? meta.getAttribute('content') : '';
-    }
-
     fetch('{% url "ressources:ia_conflit" %}', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfVal },
-      body: JSON.stringify({ ressource_pk: parseInt(ressourcePk, 10), affectation_pks: affPks, type: type })
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-CSRFToken':csrfVal},
+      body:JSON.stringify({ressource_pk:parseInt(ressourcePk,10),affectation_pks:affPks,type:type})
     })
-    .then(function (r) { return r.json(); })
-    .then(function (data) {
-      if (data.conseil) {
+    .then(function(r){return r.json();})
+    .then(function(data){
+      if(data.conseil){
         texteEl.textContent = data.conseil;
         block.hidden = false;
         btn.textContent = '✨ Conseil IA';
@@ -86,7 +99,7 @@ document.querySelectorAll('.btn-ia-conflit').forEach(function (btn) {
       }
       btn.disabled = false;
     })
-    .catch(function () { btn.textContent = 'Erreur réseau'; btn.disabled = false; });
+    .catch(function(){btn.textContent='Erreur réseau';btn.disabled=false;});
   });
 });
 </script>

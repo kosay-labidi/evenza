@@ -2,42 +2,65 @@
 {% block title %}{{ ressource.nom }} · Ressources{% endblock %}
 {% block eyebrow %}{{ ressource.get_categorie_display }}{% endblock %}
 {% block heading %}{{ ressource.nom }}{% endblock %}
-{% block intro_wrap %}<p>{% include "ressources/_statut.html" %}</p>{% endblock %}
-{% block page_actions %}
-  <a class="btn primary" href="{% url 'ressources:modifier' ressource.pk %}">Modifier</a>
-  <a class="btn ghost" href="{% url 'ressources:calendrier_ressource' ressource.pk %}">Calendrier</a>
-  <a class="btn ghost" href="{% url 'ressources:inventaire_compter' ressource.pk %}">Compter le stock</a>
-  <a class="btn ghost danger-text" href="{% url 'ressources:supprimer' ressource.pk %}">Supprimer</a>
-  <a class="btn ghost" href="{% url 'ressources:liste' %}">← Liste</a>
-{% endblock %}
+{% block page_actions %}<a class="btn ghost" href="{% url 'ressources:liste' %}">← Liste</a>{% endblock %}
 {% block content %}
-<div class="dash-grid one">
-  <section class="panel">
-    <div class="res-fiche">
-      <div>
-        {% if ressource.photo %}<img class="res-photo" src="{{ ressource.photo.url }}" alt="{{ ressource.nom }}">
-        {% else %}<div class="res-photo vide">{% include "partials/icon.html" with nom="photo" taille=28 %}<span>Pas de photo</span></div>{% endif %}
+
+{# ── Hero ── #}
+<div class="res-hero">
+  <div>
+    {% if ressource.photo %}
+      <img class="res-hero-photo" src="{{ ressource.photo.url }}" alt="{{ ressource.nom }}">
+    {% else %}
+      <div class="res-hero-placeholder" aria-hidden="true">{{ ressource.get_categorie_display|first }}</div>
+    {% endif %}
+  </div>
+  <div class="res-hero-info">
+    <span class="res-hero-cat">{{ ressource.get_categorie_display }}</span>
+    <h2 class="res-hero-nom">{{ ressource.nom }}</h2>
+    {% include "ressources/_statut.html" %}
+    {% if ressource.description %}<p class="res-hero-desc">{{ ressource.description }}</p>{% endif %}
+    <div class="res-hero-stats">
+      <div class="res-hero-stat">
+        <span class="res-hero-stat-label">Quantité totale</span>
+        <span class="res-hero-stat-val">{{ ressource.quantite_totale }}</span>
       </div>
-      <div>
-        <div class="panel-head"><h2>Caractéristiques</h2></div>
-        <ul class="tlist">
-          <li><span class="muted">Quantité totale</span><b>{{ ressource.quantite_totale }}</b></li>
-          <li><span class="muted">Affectée au maximum en même temps</span><b>{{ pic }}</b></li>
-          <li><span class="muted">État</span><b>{{ ressource.get_etat_display }}</b></li>
-          <li><span class="muted">Ajoutée le</span><b>{{ ressource.cree_le|date:"d/m/Y" }}</b></li>
-        </ul>
-        {% if ressource.description %}<p class="res-description">{{ ressource.description }}</p>{% endif %}
+      <div class="res-hero-stat">
+        <span class="res-hero-stat-label">Pic d'utilisation</span>
+        <span class="res-hero-stat-val">{{ pic }}</span>
+      </div>
+      <div class="res-hero-stat">
+        <span class="res-hero-stat-label">État</span>
+        <span class="res-hero-stat-val" style="font-size:18px;margin-top:6px">{{ ressource.get_etat_display }}</span>
       </div>
     </div>
-  </section>
+    <div class="res-hero-actions">
+      <a class="btn primary" href="{% url 'ressources:modifier' ressource.pk %}">Modifier</a>
+      <a class="btn ghost" href="{% url 'ressources:calendrier_ressource' ressource.pk %}">Calendrier</a>
+      <a class="btn ghost" href="{% url 'ressources:inventaire_compter' ressource.pk %}">Compter le stock</a>
+      <a class="btn ghost danger-text" href="{% url 'ressources:supprimer' ressource.pk %}">Supprimer</a>
+    </div>
+  </div>
+</div>
 
-  {% include "ressources/_revision.html" %}
+{# ── Onglets ── #}
+<div class="panel">
+  <nav class="res-tabs" role="tablist">
+    <button class="res-tab active" role="tab" aria-selected="true" aria-controls="tab-affectations" id="btn-affectations">
+      Affectations <span class="res-tab-count">{{ affectations|length }}</span>
+    </button>
+    <button class="res-tab" role="tab" aria-selected="false" aria-controls="tab-affecter" id="btn-affecter">
+      Affecter
+    </button>
+    <button class="res-tab" role="tab" aria-selected="false" aria-controls="tab-revision" id="btn-revision">
+      Révisions
+    </button>
+  </nav>
 
-  <section class="panel">
-    <div class="panel-head"><h2>Affectations aux événements</h2><span class="muted small">{{ affectations|length }}</span></div>
+  {# Onglet : Affectations #}
+  <div class="res-tab-panel active" id="tab-affectations" role="tabpanel" aria-labelledby="btn-affectations">
     {% if affectations %}
     <div class="table-wrap flat"><table class="table">
-      <thead><tr><th>Événement</th><th>Début</th><th>Fin</th><th>Quantité</th><th>Lot</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <thead><tr><th>Événement</th><th>Début</th><th>Fin</th><th>Qté</th><th>Lot</th><th><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>
       {% for a in affectations %}
         <tr>
@@ -53,8 +76,7 @@
             <a class="btn ghost sm" href="{% url 'ressources:lot_etiquette' a.code_qr %}">QR code</a>
             {% if not a.sorti_le %}
             <form method="post" action="{% url 'ressources:annuler_affectation' a.pk %}" onsubmit="return confirm('Annuler cette affectation ?');">
-              {% csrf_token %}
-              <button class="btn ghost sm danger-text" type="submit">Annuler</button>
+              {% csrf_token %}<button class="btn ghost sm danger-text" type="submit">Annuler</button>
             </form>
             {% endif %}
           </span></td>
@@ -63,22 +85,21 @@
       </tbody>
     </table></div>
     {% else %}
-    <p class="muted">Cette ressource n’est affectée à aucun événement.</p>
+    <p class="muted" style="padding:12px 0">Cette ressource n'est affectée à aucun événement.</p>
     {% endif %}
-  </section>
+  </div>
 
-  <section class="panel res-panneau-form">
-    <div class="panel-head"><h2>Affecter à un événement</h2></div>
+  {# Onglet : Affecter #}
+  <div class="res-tab-panel" id="tab-affecter" role="tabpanel" aria-labelledby="btn-affecter">
     {% if ressource.etat != 'bon' %}
-      <p class="msg warning">Cette ressource n’est pas en bon état : elle ne peut pas être affectée.</p>
+      <p class="msg warning">Cette ressource n'est pas en bon état : elle ne peut pas être affectée.</p>
     {% else %}
     <form class="form res-grille" method="post" action="{% url 'ressources:affecter' ressource.pk %}">
       {% csrf_token %}
       {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
       {% if form.solutions %}
         <div class="msg"><div><strong>Solutions possibles</strong>
-          <ul>{% for s in form.solutions %}<li>{{ s }}</li>{% endfor %}</ul></div>
-        </div>
+          <ul>{% for s in form.solutions %}<li>{{ s }}</li>{% endfor %}</ul></div></div>
       {% endif %}
       {% for field in form %}
         <div class="field{% if field.errors %} has-error{% endif %}">
@@ -90,6 +111,32 @@
       <div class="actions"><button class="btn primary" type="submit">Affecter</button></div>
     </form>
     {% endif %}
-  </section>
+  </div>
+
+  {# Onglet : Révisions #}
+  <div class="res-tab-panel" id="tab-revision" role="tabpanel" aria-labelledby="btn-revision">
+    {% include "ressources/_revision.html" %}
+  </div>
 </div>
+
+<script>
+(function(){
+  var tabs = document.querySelectorAll('.res-tab');
+  tabs.forEach(function(tab){
+    tab.addEventListener('click', function(){
+      tabs.forEach(function(t){
+        t.classList.remove('active');
+        t.setAttribute('aria-selected','false');
+        document.getElementById(t.getAttribute('aria-controls')).classList.remove('active');
+      });
+      this.classList.add('active');
+      this.setAttribute('aria-selected','true');
+      document.getElementById(this.getAttribute('aria-controls')).classList.add('active');
+    });
+  });
+  {% if form.errors %}
+  document.getElementById('btn-affecter').click();
+  {% endif %}
+})();
+</script>
 {% endblock %}
