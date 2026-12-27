@@ -54,7 +54,7 @@ def recherche_intelligente(request):
     except services_ia.IaIndisponible:
         return JsonResponse({"ids": [], "indisponible": True})
     except services_ia.IaErreur:
-        return _json_err("Erreur IA lors de la recherche.", status=502)
+        return JsonResponse({"ids": [], "indisponible": True})
 
 
 @require_POST

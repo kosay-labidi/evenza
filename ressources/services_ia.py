@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 VALEURS_PAR_DEFAUT = {
     "GROQ_API_KEY_RESSOURCES": None,
-    "GROQ_RESSOURCES_MODEL": "meta-llama/llama-4-scout-17b-16e-instruct",
+    "GROQ_RESSOURCES_MODEL": "qwen/qwen3.8-27b",
 }
 
 
