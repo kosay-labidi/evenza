@@ -32,11 +32,17 @@ class RessourceListView(ListView):
                 distinct=True,
             )
         )
-        q = self.request.GET.get("q", "").strip()
+        # ia_ids prend la priorité sur q (mutuellement exclusifs)
+        if "ia_ids" in self.request.GET:
+            raw = self.request.GET["ia_ids"]
+            id_list = [int(x) for x in raw.split(",") if x.strip().isdigit()]
+            qs = qs.filter(pk__in=id_list)
+        else:
+            q = self.request.GET.get("q", "").strip()
+            if q:
+                qs = qs.filter(Q(nom__icontains=q) | Q(description__icontains=q))
         categorie = self.request.GET.get("categorie", "")
         statut = self.request.GET.get("statut", "")
-        if q:
-            qs = qs.filter(Q(nom__icontains=q) | Q(description__icontains=q))
         if categorie:
             qs = qs.filter(categorie=categorie)
         if statut == "maintenance":
@@ -59,6 +65,7 @@ class RessourceListView(ListView):
             categories=Categorie.choices,
             statuts=STATUTS,
             querystring=qs + "&" if qs else "",
+            ia_active="ia_ids" in self.request.GET,
         )
         all_qs = Ressource.objects.annotate(
             _nb_aff=Count(

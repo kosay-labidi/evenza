@@ -120,12 +120,12 @@
         <option value="">Tous les statuts</option>
         {% for valeur, libelle in statuts %}<option value="{{ valeur }}" {% if valeur == statut %}selected{% endif %}>{{ libelle }}</option>{% endfor %}
       </select>
-      {% if q or categorie or statut %}
-        <input type="hidden" name="q" value="{{ q }}">
+      {% if q or categorie or statut or ia_active %}
+        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
         <a class="btn ghost sm" href="{% url 'ressources:liste' %}">✕ Effacer</a>
       {% endif %}
       <span class="res-filtres-info">
-        {% if is_paginated %}{{ paginator.count }}{% else %}{{ ressources|length }}{% endif %} ressource{{ ressources|length|pluralize }}
+        {% if is_paginated %}{{ paginator.count }}{% else %}{{ ressources|length }}{% endif %} ressource{% if is_paginated %}{{ paginator.count|pluralize }}{% else %}{{ ressources|length|pluralize }}{% endif %}
       </span>
     </form>
 
@@ -193,76 +193,81 @@
   var status = document.getElementById('search-status');
   var filterForm = document.getElementById('filter-form');
   var isIa = false;
-  var iaActive = false;
 
   {% if q %}input.value = "{{ q|escapejs }}";{% endif %}
 
-  function rows() { return document.querySelectorAll('.res-card[data-res-id]'); }
-
-  function resetHighlight() {
-    rows().forEach(function(c){ c.style.display=''; });
-    status.textContent = '';
-    status.className = 'res-search-status';
-    iaActive = false;
+  function activateIaMode() {
+    isIa = true;
+    modeIa.classList.add('active');
+    modeIa.setAttribute('aria-pressed', 'true');
+    modeClassic.classList.remove('active');
+    modeClassic.setAttribute('aria-pressed', 'false');
+    input.placeholder = 'Ex: tables rondes pour 200 personnes…';
   }
 
-  modeClassic.addEventListener('click', function() {
-    if (isIa) {
-      isIa = false;
-      modeClassic.classList.add('active');
-      modeClassic.setAttribute('aria-pressed','true');
-      modeIa.classList.remove('active');
-      modeIa.setAttribute('aria-pressed','false');
-      input.placeholder = 'Nom, description…';
-      if (iaActive) resetHighlight();
-    }
-  });
+  function activateClassicMode() {
+    isIa = false;
+    modeClassic.classList.add('active');
+    modeClassic.setAttribute('aria-pressed', 'true');
+    modeIa.classList.remove('active');
+    modeIa.setAttribute('aria-pressed', 'false');
+    input.placeholder = 'Nom, description…';
+  }
 
-  modeIa.addEventListener('click', function() {
-    if (!isIa) {
-      isIa = true;
-      modeIa.classList.add('active');
-      modeIa.setAttribute('aria-pressed','true');
-      modeClassic.classList.remove('active');
-      modeClassic.setAttribute('aria-pressed','false');
-      input.placeholder = 'Ex: tables rondes pour 200 personnes…';
-      input.focus();
-    }
-  });
+  // Restaurer l'état IA si la page a été chargée depuis une recherche IA
+  {% if ia_active %}
+  activateIaMode();
+  var iaCount = {% if is_paginated %}{{ paginator.count }}{% else %}{{ ressources|length }}{% endif %};
+  if (iaCount === 0) {
+    status.textContent = 'Aucune ressource trouvée.';
+  } else {
+    status.textContent = iaCount + ' ressource' + (iaCount > 1 ? 's' : '') + ' trouvée' + (iaCount > 1 ? 's' : '') + '.';
+  }
+  status.className = 'res-search-status ia-active';
+  {% endif %}
+
+  modeClassic.addEventListener('click', function() { if (isIa) activateClassicMode(); });
+  modeIa.addEventListener('click', function() { if (!isIa) { activateIaMode(); input.focus(); } });
 
   btn.addEventListener('click', function() {
     var q = input.value.trim();
     if (!q) { status.textContent = 'Saisissez une recherche.'; return; }
     if (!isIa) {
+      // Recherche classique : naviguer avec ?q=...
       filterForm.action = '{% url "ressources:liste" %}';
       var inp = filterForm.querySelector('[name=q]');
-      if (!inp) { inp = document.createElement('input'); inp.type='hidden'; inp.name='q'; filterForm.appendChild(inp); }
+      if (!inp) { inp = document.createElement('input'); inp.type = 'hidden'; inp.name = 'q'; filterForm.appendChild(inp); }
       inp.value = q;
       filterForm.submit();
       return;
     }
+    // Recherche IA : appeler l'endpoint puis naviguer avec ?ia_ids=...
     btn.disabled = true;
     status.textContent = '✨ Recherche en cours…';
     status.className = 'res-search-status ia-active';
     fetch('{% url "ressources:ia_recherche" %}?q=' + encodeURIComponent(q))
-      .then(function(r){ return r.json(); })
-      .then(function(data){
-        if (data.indisponible) { status.textContent = 'Recherche IA non configurée.'; btn.disabled=false; return; }
-        var ids = data.ids || [];
-        iaActive = true;
-        rows().forEach(function(card){
-          var id = parseInt(card.getAttribute('data-res-id'), 10);
-          card.style.display = ids.length === 0 || ids.includes(id) ? '' : 'none';
-        });
-        if (ids.length === 0) status.textContent = 'Aucune ressource trouvée.';
-        else status.textContent = ids.length + ' ressource' + (ids.length>1?'s':'') + ' trouvée' + (ids.length>1?'s':'') + '.';
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
         btn.disabled = false;
+        if (data.indisponible) { status.textContent = 'Recherche IA non configurée.'; return; }
+        var ids = data.ids || [];
+        // Naviguer vers la même page avec ia_ids=... (garde categorie/statut)
+        var url = new URL(window.location.href);
+        url.searchParams.delete('q');
+        url.searchParams.delete('ia_ids');
+        url.searchParams.delete('page');
+        url.searchParams.set('ia_ids', ids.join(','));
+        window.location.href = url.toString();
       })
-      .catch(function(){ status.textContent = 'Erreur réseau.'; btn.disabled = false; });
+      .catch(function() { status.textContent = 'Erreur réseau.'; btn.disabled = false; });
   });
 
-  input.addEventListener('keydown', function(e){ if(e.key==='Enter') btn.click(); });
-  input.addEventListener('input', function(){ if(!this.value && iaActive) resetHighlight(); });
+  input.addEventListener('keydown', function(e) { if (e.key === 'Enter') btn.click(); });
+  input.addEventListener('input', function() {
+    if (!this.value && {% if ia_active %}true{% else %}false{% endif %}) {
+      window.location.href = '{% url "ressources:liste" %}';
+    }
+  });
 })();
 </script>
 {% endblock %}
