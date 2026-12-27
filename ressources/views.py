@@ -1,3 +1,5 @@
+import json
+
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
 from django.db.models import Count, ProtectedError, Q
@@ -5,7 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST
-from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
+from django.views.generic import CreateView, DeleteView, DetailView, ListView, TemplateView, UpdateView
 
 from .forms import AffectationForm, RessourceForm
 from .models import AffectationRessource, Categorie, Etat, Ressource
@@ -70,6 +72,42 @@ class RessourceListView(ListView):
         ctx["nb_disponibles"] = all_qs.filter(etat=Etat.BON, _nb_aff=0).count()
         ctx["nb_affectees"] = all_qs.filter(etat=Etat.BON, _nb_aff__gt=0).count()
         ctx["nb_maintenance"] = all_qs.exclude(etat=Etat.BON).count()
+        return ctx
+
+
+class EspaceVirtuelView(TemplateView):
+    """Visualisation 3D interactive du parc de ressources."""
+
+    template_name = "ressources/espace_3d.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ressources = Ressource.objects.filter(etat=Etat.BON).order_by("categorie", "nom")
+        ctx["ressources_json"] = json.dumps(
+            [
+                {
+                    "pk": r.pk,
+                    "nom": r.nom,
+                    "categorie": r.categorie,
+                    "cat_label": r.get_categorie_display(),
+                    "quantite": r.quantite_totale,
+                }
+                for r in ressources
+            ],
+            ensure_ascii=False,
+        )
+        try:
+            from evenements.models import Evenement
+
+            ctx["evenements_json"] = json.dumps(
+                [
+                    {"pk": e.pk, "titre": e.titre}
+                    for e in Evenement.objects.exclude(statut="ANNULE").order_by("-date_debut")[:40]
+                ],
+                ensure_ascii=False,
+            )
+        except Exception:
+            ctx["evenements_json"] = "[]"
         return ctx
 
 

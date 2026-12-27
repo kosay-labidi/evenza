@@ -28,6 +28,8 @@ urlpatterns = [
     path("<int:pk>/inventaire/", views_inventaire.compter, name="inventaire_compter"),
     # maintenance préventive
     path("<int:pk>/revision/", views_maintenance.enregistrer_revision, name="revision"),
+    # espace 3D
+    path("espace-3d/", views.EspaceVirtuelView.as_view(), name="espace_3d"),
     # IA
     path("ia/description/", views_ia.generer_description, name="ia_description"),
     path("ia/recherche/", views_ia.recherche_intelligente, name="ia_recherche"),
