@@ -1,0 +1,24 @@
+/* Pages du module Programmes. Uniquement les variables du thème : clair et sombre suivent la palette Évenza. */
+.app .pg-filtres,.app .pg-filtres:first-child{max-width:none;flex-wrap:wrap;border-radius:var(--radius-lg)}
+.app .pg-filtres input{flex:1 1 220px}
+.app .pg-filtres select,.app .pg-choix select{flex:0 1 auto;width:auto;min-height:44px;border:0;border-radius:var(--radius-pill);padding:0 34px 0 16px}
+.app .pg-choix,.app .pg-choix:first-child{max-width:760px}
+.app .pg-choix label{padding-left:16px;font-size:13px;color:var(--color-text-muted)}
+.app .pg-choix select{flex:1;min-width:0}
+.pg-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:18px;margin-bottom:24px}
+.pg-carte{display:flex;flex-direction:column;gap:10px}
+.pg-carte h2{margin:0;font-size:24px;overflow-wrap:anywhere}
+.pg-carte p{margin:0}
+.pg-tete{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pg-seances{list-style:none;margin:0;padding:10px 0 0;border-top:1px solid var(--color-border);flex:1}
+.pg-seances li{display:flex;gap:12px;padding:4px 0}
+.pg-seances time{flex:0 0 86px;color:var(--color-text-muted);font-size:13px}
+.pg-actions{display:flex;flex-wrap:wrap;gap:8px}
+.pg-recherche{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.pg-recherche label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--color-text-muted)}
+.pg-recherche .pg-question{flex:1 1 280px}
+.pg-resultats{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}
+.pg-resultats li[hidden]{display:none}
+.pg-resultats h3{margin:4px 0}
+@media(max-width:700px){.app .pg-filtres select,.pg-recherche label,.pg-recherche .btn{flex:1 1 100%}.app .pg-choix{flex-wrap:wrap;border-radius:var(--radius-lg)}}
+html[data-theme="dark"] .programme-reset img{filter:invert(.85) sepia(.25)}

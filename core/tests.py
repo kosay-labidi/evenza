@@ -1,5 +1,7 @@
 """Tests de l'architecture commune : barre latérale par rôle, accès direct aux six modules,
 contrôle des permissions côté serveur, absence du préfixe « Gestion des » dans l'interface."""
+import re
+
 from datetime import timedelta
 
 from django.test import TestCase
@@ -78,14 +80,14 @@ class MenuParRoleTests(Fixtures):
         for label in ("Vue d'ensemble", "Événements", "Participants", "Prestataires", "Ressources",
                       "Utilisateurs", "Mon profil", "Retour au site", "Déconnexion"):
             self.assertContains(r, escape(label))
-        self.assertNotContains(r, 'class="side-link" data-module="programmes"')
+        self.assertContains(r, 'data-module="programmes"')
         self.assertNotContains(r, "Gestion des")
 
     def test_programmes_reste_dans_la_sidebar_hors_dashboard(self):
         r, _ = self.nav(self.admin, "programmes:index")
         self.assertContains(r, "Programmes")
 
-    def test_pages_backoffice_listees_ne_proposent_pas_programmes_dans_la_sidebar(self):
+    def test_pages_backoffice_proposent_programmes_dans_la_sidebar(self):
         pages = (
             "core:dashboard", "evenements:mes_evenements", "evenements:creer", "evenements:lieux",
             "prestataires:liste", "ressources:liste", "ressources:affectations",
@@ -94,13 +96,13 @@ class MenuParRoleTests(Fixtures):
         for page in pages:
             with self.subTest(page=page):
                 r, _ = self.nav(self.orga, page)
-                self.assertNotContains(r, 'data-module="programmes"')
+                self.assertContains(r, 'data-module="programmes"')
 
     def test_module_actif_et_sous_liens(self):
         r, _ = self.nav(self.orga, "programmes:index")
         actif = r.context["nav_espace"]["actif"]
         self.assertEqual(actif["cle"], "programmes")
-        self.assertEqual([l["label"] for l in actif["sous_liens"] if l["actif"]], ["Séances"])
+        self.assertEqual([l["label"] for l in actif["sous_liens"] if l["actif"]], ["Mes programmes"])
         r, _ = self.nav(self.orga, "participants:mes_inscriptions")
         self.assertEqual(r.context["nav_espace"]["actif"]["cle"], "billets")       # espace personnel
         r, _ = self.nav(self.orga, "utilisateurs:profil")
@@ -141,8 +143,12 @@ class AccesDirectTests(Fixtures):
 
     def test_vue_d_ensemble_propose_les_modules(self):
         r, _ = self.nav(self.orga)
-        self.assertContains(r, 'class="module-card"', count=4)
-        self.assertNotContains(r, 'data-module="programmes"')
+        self.assertContains(r, 'class="module-card"', count=5)
+        cartes = re.findall(r'class="module-card" href="([^"]+)" data-module="(\w+)"', r.content.decode())
+        self.assertEqual([c for _, c in cartes], ["evenements", "participants", "programmes", "prestataires", "ressources"])
+        self.assertIn((reverse("programmes:index"), "programmes"), cartes)
+        for u in (self.part, self.client_, self.presta):
+            self.assertNotContains(self.nav(u)[0], 'data-module="programmes"')
 
 
 class SitePublicTests(TestCase):
