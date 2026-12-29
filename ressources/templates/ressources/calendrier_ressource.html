@@ -1,0 +1,66 @@
+{% extends "ressources/base.html" %}
+{% block title %}Calendrier · {{ ressource.nom }}{% endblock %}
+{% block eyebrow %}Ressources · Calendrier d’occupation{% endblock %}
+{% block heading %}{{ ressource.nom }}{% endblock %}
+{% block intro_wrap %}<p>Du {{ debut|date:"d/m/Y" }} au {{ fin|date:"d/m/Y" }} · le chiffre de chaque jour = unités encore disponibles.</p>{% endblock %}
+{% block page_actions %}
+  <a class="btn ghost" href="{% url 'ressources:detail' ressource.pk %}">← Fiche</a>
+  <a class="btn ghost" href="{% url 'ressources:calendrier' %}">Vue d’ensemble</a>
+{% endblock %}
+{% block content %}
+<section class="kpi-grid" aria-label="Indicateurs">
+  <div class="kpi{% if synthese.rupture or not synthese.utilisable %} alerte{% endif %}">
+    <span>Date de rupture</span>
+    <b class="res-kpi-texte">
+      {% if not synthese.utilisable %}Ressource non utilisable ({{ ressource.get_etat_display }})
+      {% elif synthese.rupture %}{{ synthese.rupture.date|date:"d/m/Y" }}
+        — {% if synthese.rupture_type == "conflit" %}stock dépassé de {{ synthese.rupture.restant|cut:"-" }}{% else %}stock épuisé{% endif %}
+      {% else %}Aucune sur cette période{% endif %}
+    </b>
+  </div>
+  <div class="kpi"><span>Restant minimum</span><b>{{ synthese.restant_min.restant }} / {{ synthese.capacite }}</b><span class="muted small">le {{ synthese.restant_min.date|date:"d/m/Y" }}</span></div>
+  <div class="kpi"><span>Occupation moyenne</span><b>{% if synthese.taux_moyen is not None %}{{ synthese.taux_moyen }} %{% else %}—{% endif %}</b></div>
+  <div class="kpi"><span>Jours complets / jours libres</span><b>{{ synthese.jours_pleins }} / {{ synthese.jours_libres }}</b></div>
+</section>
+
+{% include "ressources/_calendrier_nav.html" %}
+
+<div class="dash-grid one">
+<section class="panel">
+  <div class="occ-scroll">
+  <table class="occ-grid">
+    <thead><tr><th>Lun</th><th>Mar</th><th>Mer</th><th>Jeu</th><th>Ven</th><th>Sam</th><th>Dim</th></tr></thead>
+    <tbody>
+    {% for semaine in semaines %}
+      <tr>
+      {% for j in semaine %}
+        {% if j %}
+        <td class="occ-{{ j.niveau }}{% if j.date == aujourdhui %} occ-today{% endif %}" title="{{ j.tooltip }}">
+          <span class="occ-jour">{% if j.date.day == 1 or j.date == debut %}{{ j.date|date:"j M" }}{% else %}{{ j.date|date:"j" }}{% endif %}</span>
+          <span class="occ-restant">{% if j.niveau == "indisponible" %}–{% else %}{{ j.restant }}{% endif %}</span>
+        </td>
+        {% else %}<td class="occ-vide"></td>{% endif %}
+      {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% include "ressources/_calendrier_legende.html" %}
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Événements sur la période</h2><span class="muted small">{{ affectations|length }}</span></div>
+  {% if affectations %}
+  <div class="table-wrap flat"><table class="table">
+    <thead><tr><th>Événement</th><th>Début</th><th>Fin</th><th>Quantité</th></tr></thead>
+    <tbody>
+    {% for a in affectations %}
+      <tr><td><b>{{ a.evenement.titre }}</b></td><td>{{ a.evenement.date_debut|date:"d/m/Y H:i" }}</td><td>{{ a.evenement.date_fin|date:"d/m/Y H:i" }}</td><td>{{ a.quantite }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">Aucun événement sur cette période : la ressource est entièrement libre.</p>{% endif %}
+</section>
+</div>
+{% endblock %}

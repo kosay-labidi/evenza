@@ -1,0 +1,1 @@
+{% autoescape off %}{{ nom_invite }} a {% if acceptee %}accepté{% else %}refusé{% endif %} votre invitation à « {{ evenement.titre }} »{% endautoescape %}

@@ -1,0 +1,121 @@
+{% extends "app_base.html" %}
+{% load static %}
+{% block title %}Ma fiche{% endblock %}
+{% block body_class %}{{ block.super }} mf-ecran{% endblock %}
+{% block app_head %}
+<link rel="stylesheet" href="{% static 'prestataires/css/prestataires.css' %}">
+<link rel="stylesheet" href="{% static 'prestataires/css/liste.css' %}">
+<link rel="stylesheet" href="{% static 'prestataires/ma-fiche.css' %}">
+{% endblock %}
+{% block content %}
+<div class="mf-page">
+  <header class="mf-entete">
+    {% if fiche %}
+      {% if fiche.photo %}
+        <img class="mf-avatar" src="{{ fiche.photo.url }}" alt="" width="88" height="88">
+      {% else %}
+        <span class="mf-avatar" aria-hidden="true">{{ fiche.initiales }}</span>
+      {% endif %}
+    {% endif %}
+    <div class="mf-identite">
+      <p class="mf-surtitre">ESPACE PRESTATAIRE</p>
+      <div class="mf-nom">
+        <h1>{{ nom_affiche|default:"Ma fiche" }}</h1>
+        {% if fiche.est_approuve %}<span class="mf-badge">Approuvée</span>
+        {% elif fiche.est_refuse %}<span class="mf-badge mf-badge-refus">Refusée</span>
+        {% elif fiche %}<span class="mf-badge"><span class="mf-point" aria-hidden="true"></span>En attente</span>{% endif %}
+      </div>
+      {% if fiche %}<p>La fiche que voient les organisateurs de l'agence.</p>{% endif %}
+    </div>
+    {% if peut_creer %}
+      <a class="mf-bouton" href="{% url 'prestataires:ma_fiche_creer' %}">Créer ma fiche</a>
+    {% endif %}
+  </header>
+
+  {% if fiche %}
+  {% include "prestataires/_espace_nav.html" with onglet="fiche" %}
+  <div class="mf-grille">
+    <div class="mf-suivi">
+      <section class="mf-carte" aria-labelledby="mf-validation">
+        <h2 id="mf-validation">Validation par l'agence</h2>
+        <ol class="mf-etapes">
+          <li>
+            <span class="mf-etape" aria-hidden="true">✓</span>
+            <div><strong>Inscription</strong><p>Date d’inscription indisponible</p></div>
+          </li>
+          <li{% if fiche.est_en_attente or fiche.est_refuse %} aria-current="step"{% endif %}>
+            <span class="mf-etape{% if fiche.est_refuse %} mf-badge-refus{% endif %}" aria-hidden="true">{% if fiche.est_approuve %}✓{% elif fiche.est_refuse %}×{% else %}2{% endif %}</span>
+            <div>
+              <strong>Vérification par l'agence</strong>
+              <p>{% if fiche.est_en_attente %}En cours{% elif fiche.est_refuse %}Refusée{% else %}Validée{% endif %}{% if fiche.date_validation and not fiche.est_en_attente %} le {{ fiche.date_validation|date:"j F Y" }}{% endif %}</p>
+            </div>
+          </li>
+          <li{% if fiche.est_approuve %} aria-current="step"{% endif %}>
+            <span class="mf-etape{% if not fiche.est_approuve %} mf-etape-future{% endif %}" aria-hidden="true">{% if fiche.est_approuve %}✓{% else %}3{% endif %}</span>
+            <div><strong>Visible dans le catalogue</strong><p>{% if fiche.est_approuve %}Fiche publiée{% else %}Après validation{% endif %}</p></div>
+          </li>
+        </ol>
+        {% if fiche.est_refuse %}
+          <div class="mf-refus">
+            {% if fiche.motif_refus %}<strong>Motif du refus</strong><p>{{ fiche.motif_refus|linebreaksbr }}</p>{% endif %}
+            <form action="{% url 'prestataires:ma_fiche_renvoyer' fiche.pk %}" method="post">
+              {% csrf_token %}
+              <button class="mf-bouton" type="submit">Renvoyer pour validation</button>
+            </form>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="mf-carte" aria-labelledby="mf-completude">
+        <div class="mf-ligne"><h2 id="mf-completude">Complète ta fiche</h2><strong class="mf-pourcentage">{{ pourcentage }} %</strong></div>
+        <progress class="mf-progression" max="100" value="{{ pourcentage }}" aria-labelledby="mf-completude">{{ pourcentage }} %</progress>
+        <ul class="mf-checklist">
+          {% for point in checklist %}
+            <li>
+              {% if point.complet %}
+                <span class="mf-critere"><span aria-label="Complété">✓</span> {{ point.libelle }}</span>
+              {% else %}
+                <a class="mf-critere" href="{{ point.url }}"><span aria-label="À compléter">○</span> {{ point.libelle }}</a>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+
+    <section class="mf-carte mf-apercu" aria-labelledby="mf-apercu">
+      <h2 id="mf-apercu">Aperçu</h2>
+      <div class="pl">
+        {% include "prestataires/_carte_catalogue.html" with p=fiche apercu=True nom_affiche=nom_affiche only %}
+        {% if not fiche.est_approuve %}
+          <div class="mf-voile"><span class="mf-badge{% if fiche.est_refuse %} mf-badge-refus{% endif %}">{% if fiche.est_refuse %}Invisible : fiche refusée{% else %}Invisible jusqu'à la validation{% endif %}</span></div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="mf-grille">
+    <section class="mf-carte" aria-labelledby="mf-coordonnees">
+      <div class="mf-ligne"><h2 id="mf-coordonnees">Coordonnées</h2><a class="mf-bouton" href="{% url 'prestataires:ma_fiche_modifier' %}">Modifier</a></div>
+      <dl class="mf-coordonnees">
+        <dt>E-mail</dt><dd>{{ fiche.email|default:"—" }}</dd>
+        <dt>Téléphone</dt><dd>{{ fiche.telephone|default:"—" }}</dd>
+        <dt>Ville</dt><dd>{{ fiche.ville|default:"—" }}</dd>
+      </dl>
+    </section>
+    <section class="mf-carte" aria-labelledby="mf-services">
+      <div class="mf-ligne"><h2 id="mf-services">Services</h2><a class="mf-bouton" href="{% url 'prestataires:espace_services' %}">Gérer</a></div>
+      {% if services %}
+      <ul class="mf-services">
+        {% for service in services %}<li class="mf-badge">{{ service.nom }}</li>{% endfor %}
+      </ul>
+      {% else %}<p>Aucun service actif.</p>{% endif %}
+    </section>
+  </div>
+  {% elif peut_creer %}
+    <section class="mf-carte"><h2>Vous n'avez pas encore de fiche</h2><p>Créez votre fiche prestataire pour apparaître dans le catalogue après validation par l'agence.</p></section>
+  {% else %}
+    <section class="mf-carte"><h2>Aucune fiche prestataire rattachée</h2><p>Ce compte n'est rattaché à aucune fiche prestataire.</p></section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}Voir en tant que{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/consultation.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/commun.css' %}?v=30">{% endblock %}
+{% block banner %}<section class="page-banner"><div><span class="eyebrow">Gestion des utilisateurs</span>
+  <h1>Voir en tant que <em>{{ cible.get_full_name|default:cible.username }}</em></h1>
+  <p>Parcourez Évenza comme ce compte le voit, pour une assistance ou une vérification des accès.</p></div></section>{% endblock %}
+{% block content %}
+<section class="panel vt-panneau" aria-labelledby="t-vt">
+  {% if refus %}
+    <div class="panel-head"><h2 id="t-vt">Consultation impossible</h2></div>
+    <p class="vt-alerte" role="alert">{{ refus }}</p>
+    <a class="btn ghost" href="{% url 'utilisateurs:utilisateur_detail' cible.pk %}">← Fiche du compte</a>
+  {% else %}
+    <div class="panel-head"><h2 id="t-vt">{% if apercu %}Confirmer la consultation{% else %}Motif de la consultation{% endif %}</h2></div>
+    <ul class="vt-regles">
+      <li><b>Lecture seule :</b> aucun formulaire ne peut être envoyé, aucun e-mail ne part.</li>
+      <li><b>{{ duree }} minutes au plus</b>, puis retour automatique à votre compte.</li>
+      <li>Les téléchargements de données personnelles (export, carte de membre, billets, badges) sont bloqués.</li>
+      <li>Le compte consulté verra cette consultation et son motif dans son centre de sécurité. Sa dernière connexion et ses sessions ne changent pas.</li>
+    </ul>
+    <form method="post" class="form vt-form">{% csrf_token %}
+      {% if apercu %}
+        <p>Compte consulté : <b>{{ cible.get_full_name|default:cible.username }}</b> ({{ role_cible }}) · motif : <b>{{ motif }}</b></p>
+        <input type="hidden" name="motif" value="{{ form.cleaned_data.motif }}">
+        <input type="hidden" name="precision" value="{{ form.cleaned_data.precision }}">
+        <input type="hidden" name="etape" value="confirmer">
+        <div class="actions"><button class="btn primary" type="submit">Commencer la consultation</button>
+          <a class="btn ghost" href="{% url 'utilisateurs:consultation_debut' cible.pk %}">Modifier le motif</a></div>
+      {% else %}
+        <input type="hidden" name="etape" value="apercu">
+        <fieldset class="vt-motifs"><legend>{{ form.motif.label }}</legend>
+          {% for choix in form.motif %}<label class="vt-motif">{{ choix.tag }} <span>{{ choix.choice_label }}</span></label>{% endfor %}
+          {% for e in form.motif.errors %}<p class="dr-erreur" role="alert">{{ e }}</p>{% endfor %}
+        </fieldset>
+        <div class="field"><label for="{{ form.precision.id_for_label }}">{{ form.precision.label }}</label>{{ form.precision }}
+          <p class="dr-aide">{{ form.precision.help_text }}</p>
+          {% for e in form.precision.errors %}<p class="dr-erreur" role="alert">{{ e }}</p>{% endfor %}</div>
+        <div class="actions"><button class="btn primary" type="submit">Continuer</button>
+          <a class="btn ghost" href="{% url 'utilisateurs:utilisateur_detail' cible.pk %}">Annuler</a></div>
+      {% endif %}
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

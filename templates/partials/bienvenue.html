@@ -1,0 +1,19 @@
+{% load static %}{% comment %}
+  Animation de bienvenue, identique pour tous les rôles, jouée UNE fois sur la page d'arrivée après une connexion
+  réussie (drapeau de session posé par ConnexionView.form_valid, retiré par core.context_processors.bienvenue).
+  La photo de profil n'est montrée qu'à l'utilisateur déjà connecté. La couche ne capte aucun clic (pointer-events:none) :
+  la page reste utilisable. Styles : static/css/bienvenue.css ; animation : static/js/bienvenue.js.
+{% endcomment %}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=swap">
+<link rel="stylesheet" href="{% static 'css/bienvenue.css' %}?v=5">
+<div class="bv" id="bv" role="status" aria-live="polite">
+  <div class="bv-pol" id="bv-pol" aria-hidden="true">
+    <div class="bv-ph">{% if user.photo %}<img src="{{ user.photo.url }}" alt="">{% else %}<span class="bv-init">{% if user.first_name %}{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}{% else %}{{ user.username|first|upper }}{% endif %}</span>{% endif %}</div>
+    <div class="bv-cap"><span class="bv-nm">{{ bienvenue.prenom }}</span><span class="bv-dt">{% now "j F Y" %}</span></div>
+  </div>
+  <div class="bv-txt" id="bv-txt">
+    <p class="bv-titre">Bienvenue, {{ bienvenue.prenom }}</p>
+    <p class="bv-role">{{ bienvenue.libelle }}</p>
+  </div>
+</div>
+<script src="{% static 'js/bienvenue.js' %}?v=5" defer></script>

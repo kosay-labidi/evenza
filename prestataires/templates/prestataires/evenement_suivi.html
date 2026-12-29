@@ -1,0 +1,217 @@
+{% extends "prestataires/base_prestataires.html" %}{% load static %}
+{% comment %} « Mon événement » (organisateur) : Préparer (budget, services, demandes, prestataires par service,
+   planning du jour J, tiroir du prestataire) et Après l'événement (avis). Classes su-, script suivi.js.
+   Sans JavaScript, chaque formulaire s'envoie normalement (message flash puis retour ici). {% endcomment %}
+{% block title %}{{ evenement.titre }} · Mon événement{% endblock %}
+{% block app_head %}{{ block.super }}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&display=swap">
+<link rel="stylesheet" href="{% static 'prestataires/suivi.css' %}?v=4">{% endblock %}
+{% block ariane %}<li><a href="{% url 'prestataires:liste' %}?evenement={{ evenement.pk }}">Prestataires</a></li><li><span aria-current="page">{{ evenement.titre }}</span></li>{% endblock %}
+{% block page %}
+<div class="su" data-su
+     data-url-budget="{% url 'prestataires:suivi_budget' evenement.pk %}"
+     data-url-note="{% url 'prestataires:suivi_note' evenement.pk 0 %}"
+     data-url-masquer="{% url 'prestataires:suivi_masquer' evenement.pk 0 %}"
+     data-url-devis="{% url 'prestataires:suivi_devis' evenement.pk 0 %}">
+  {% csrf_token %}
+
+  <header class="su-tete">
+    <img class="su-photo" src="{{ evenement.image_url }}" alt="" width="64" height="64">
+    <div class="su-titre">
+      <span class="su-eyebrow">Mon événement</span>
+      <h1>{{ evenement.titre }}</h1>
+      <p>{{ date_courte }} · {{ evenement.capacite }} invité{{ evenement.capacite|pluralize }}{% if evenement.lieu %} · {{ evenement.lieu.ville }}{% endif %}</p>
+    </div>
+    <p class="su-jx{% if jours < 0 %} su-fini{% endif %}">{% if jours > 0 %}J<span class="su-tiret">-</span>{{ jours }}{% elif jours == 0 %}Jour J{% else %}Terminé{% endif %}</p>
+  </header>
+
+  <nav class="su-liens" aria-label="Autres vues de l'événement">
+    <a class="su-retour" href="{% url 'prestataires:liste' %}?evenement={{ evenement.pk }}">← Tous les prestataires</a>
+    <a href="{% url 'prestataires:reservations_evenement' evenement.pk %}">Tableau des réservations</a>
+    <a href="{% url 'prestataires:vitrine' %}?evenement={{ evenement.pk }}">Vitrine 3D</a>
+  </nav>
+
+  <div class="su-onglets" role="tablist" aria-label="Étapes">
+    <a role="tab" id="su-tab-preparer" href="?onglet=preparer" aria-controls="su-preparer" aria-selected="{% if onglet == 'preparer' %}true{% else %}false{% endif %}" data-su-onglet="preparer">Préparer</a>
+    {% if passe %}<a role="tab" id="su-tab-apres" href="?onglet=apres" aria-controls="su-apres" aria-selected="{% if onglet == 'apres' %}true{% else %}false{% endif %}" data-su-onglet="apres">Après l'événement <span class="su-compte">{{ apres|length }}</span></a>
+    {% else %}<span class="su-onglet-off" title="Disponible après l'événement">Après l'événement</span>{% endif %}
+  </div>
+
+  {# ============================================================ PRÉPARER #}
+  <section id="su-preparer" role="tabpanel" aria-labelledby="su-tab-preparer"{% if onglet != 'preparer' %} hidden{% endif %}>
+    <div class="su-chiffres">
+      <article class="su-carte su-budget{% if budget.depasse %} su-depasse{% endif %}" data-su-budget>
+        <h2 class="su-label">Budget</h2>
+        <form class="su-gros" method="post" action="{% url 'prestataires:suivi_budget' evenement.pk %}" data-su-budget-form>
+          {% csrf_token %}
+          <b data-su-total>{{ budget.total|floatformat:"0g" }}</b>
+          <span class="su-sur">/</span>
+          <label class="su-max"><span class="sr-only">Budget maximum en DT</span>
+            <input type="number" name="montant_max" min="0" step="1" inputmode="decimal" placeholder="—"
+                   value="{% if budget.max is not None %}{{ budget.max|stringformat:'.0f' }}{% endif %}" data-su-max></label>
+          <span class="su-unite">DT</span>
+          <button class="su-ok" type="submit">OK</button>
+        </form>
+        <div class="su-barre" aria-hidden="true">
+          <i class="su-b-conf" style="width:{{ budget.pc_confirme|stringformat:'.1f' }}%" data-su-b-conf></i><i class="su-b-dem" style="width:{{ budget.pc_demande|stringformat:'.1f' }}%" data-su-b-dem></i>
+        </div>
+        <p class="su-petit" data-su-budget-txt aria-live="polite">{% if budget.depasse %}<strong>Dépassement de {{ budget.depassement|floatformat:"0g" }} DT</strong>{% elif budget.reste is not None %}Reste {{ budget.reste|floatformat:"0g" }} DT{% else %}Fixe ton budget maximum : clique sur « — ».{% endif %}</p>
+        <p class="su-legende"><span class="su-pt conf"></span>confirmé <b data-su-conf>{{ budget.confirme|floatformat:"0g" }}</b> · <span class="su-pt dem"></span>demandé <b data-su-dem>{{ budget.demande|floatformat:"0g" }}</b></p>
+      </article>
+
+      <article class="su-carte">
+        <h2 class="su-label">Services</h2>
+        <p class="su-gros"><b>{{ services.confirmes }}</b> <span class="su-sur">/ {{ services.total }}</span> <span class="su-unite">confirmés</span></p>
+        <ol class="su-segments" aria-label="{{ services.confirmes }} services confirmés sur {{ services.total }}">
+          {% for s in services.segments %}<li class="su-seg {{ s.code }}" title="{{ s.nom }}"><span class="sr-only">{{ s.nom }}</span></li>{% endfor %}
+        </ol>
+        <p class="su-petit">{% for s in services.segments %}{% if s.code == "vide" or s.code == "refuse" or s.code == "annule" %}{{ s.nom }}{% if not forloop.last %} · {% endif %}{% endif %}{% endfor %}</p>
+      </article>
+
+      <article class="su-carte">
+        <h2 class="su-label">Demandes</h2>
+        <p class="su-gros"><b>{{ demandes.repondues }}</b> <span class="su-sur">/ {{ demandes.total }}</span> <span class="su-unite">répondues</span></p>
+        {% if demandes.sans_reponse %}<p class="su-petit su-urgent">{{ demandes.sans_reponse }} sans réponse depuis plus de 48 h</p>
+        {% elif demandes.total %}<p class="su-petit">Aucune demande en souffrance.</p>
+        {% else %}<p class="su-petit">Aucune demande envoyée pour l'instant.</p>{% endif %}
+      </article>
+    </div>
+
+    <div class="su-grille">
+      <section class="su-carte su-services" aria-labelledby="su-services-titre">
+        <h2 class="su-h2" id="su-services-titre">Prestataires par service</h2>
+        <table class="su-table">
+          <thead class="sr-only"><tr><th scope="col">Service</th><th scope="col">Prestataire</th><th scope="col">Statut</th></tr></thead>
+          <tbody>
+          {% for l in lignes %}
+            <tr class="su-ligne su-{{ l.statut.code }}">
+              <th scope="row">{{ l.nom }}</th>
+              <td>{% if l.r %}
+                <button type="button" class="su-presta" data-su-fiche="{{ l.r.pk }}" aria-haspopup="dialog">
+                  {% if l.r.prestataire.photo %}<img class="su-avatar" src="{{ l.r.prestataire.photo.url }}" alt="" width="36" height="36" loading="lazy">{% else %}<span class="su-avatar" aria-hidden="true">{{ l.r.prestataire.initiales }}</span>{% endif %}
+                  <span><b>{{ l.r.prestataire.nom }}</b><small>{{ l.r.service.nom }} · {{ l.r.montant|floatformat:"0g" }} DT{% if l.autres %} · +{{ l.autres }} autre{{ l.autres|pluralize }}{% endif %}</small></span>
+                </button>{% else %}
+                <span class="su-aucun">Aucun prestataire</span>{% endif %}
+              </td>
+              <td class="su-statut">
+                {% if l.statut.code != "vide" %}<span class="su-badge su-{{ l.statut.code }}">{{ l.statut.libelle }}</span>{% endif %}
+                {% if l.statut.code == "vide" or l.statut.code == "annule" %}<a class="su-btn" href="{% url 'prestataires:liste' %}?evenement={{ evenement.pk }}&amp;service={{ l.type }}&amp;vue=carte">Trouver</a>{% endif %}
+                {% if l.statut.code == "sans_reponse" %}
+                <form method="post" action="{% url 'prestataires:suivi_relancer' evenement.pk l.r.pk %}" data-su-relance>{% csrf_token %}
+                  <button class="su-btn" type="submit"{% if not l.relance_ok %} disabled title="Déjà relancé le {{ l.relance_le|date:'d/m à H:i' }} : une relance par 24 h"{% endif %}>{% if l.relance_ok %}Relancer{% else %}Relancé{% endif %}</button>
+                </form>{% endif %}
+              </td>
+            </tr>
+            {% if l.statut.code == "refuse" %}
+            <tr class="su-secours"><td colspan="3">
+              <span class="su-secours-t">Remplacer par :</span>
+              {% for s in l.secours %}
+              <form method="post" action="{% url 'prestataires:suivi_remplacer' evenement.pk %}" data-su-remplacer>{% csrf_token %}
+                <input type="hidden" name="prestataire" value="{{ s.prestataire.pk }}"><input type="hidden" name="service" value="{{ s.service.pk }}">
+                <button type="submit" class="su-choix">
+                  {% if s.prestataire.photo %}<img class="su-avatar petit" src="{{ s.prestataire.photo.url }}" alt="" width="26" height="26" loading="lazy">{% else %}<span class="su-avatar petit" aria-hidden="true">{{ s.prestataire.initiales }}</span>{% endif %}
+                  {{ s.prestataire.nom }} <small>{{ s.prix|floatformat:"0g" }} DT</small>
+                </button>
+              </form>
+              {% empty %}<span class="su-aucun">Personne de libre ce jour-là.</span> <a class="su-btn" href="{% url 'prestataires:liste' %}?evenement={{ evenement.pk }}&amp;service={{ l.type }}&amp;vue=carte">Trouver</a>{% endfor %}
+            </td></tr>
+            {% endif %}
+          {% endfor %}
+          </tbody>
+        </table>
+        {% if masques %}
+        <p class="su-masques"><span>Masqués :</span>
+          {% for m in masques %}<form method="post" action="{% url 'prestataires:suivi_reafficher' evenement.pk m.prestataire_id %}" data-su-reafficher>{% csrf_token %}
+            <button type="submit" title="Réafficher {{ m.prestataire.nom }}{% if m.raison %} (raison : {{ m.raison }}){% endif %}">{{ m.prestataire.nom }} <span aria-hidden="true">↺</span></button></form>{% endfor %}
+        </p>{% endif %}
+      </section>
+
+      <aside class="su-carte su-jourj" aria-labelledby="su-jourj-titre">
+        <h2 class="su-h2" id="su-jourj-titre">Planning du jour J</h2>
+        <p class="su-main">{{ date_courte }}</p>
+        <ol class="su-timeline">
+          {% for p in planning %}
+          <li class="su-{{ p.ligne.statut.code }}"><time>{{ p.heure }}</time>
+            <span><b>{{ p.ligne.nom }}</b> · {{ p.ligne.r.prestataire.nom }}<small>{{ p.creneau }} · {{ p.ligne.statut.libelle }}</small></span></li>
+          {% endfor %}
+          {% for m in manquants %}<li class="su-manque"><time>—</time><span><b>{{ m }}</b> à trouver</span></li>{% endfor %}
+          {% if not planning and not manquants %}<li><span>Rien de prévu pour l'instant.</span></li>{% endif %}
+        </ol>
+      </aside>
+    </div>
+  </section>
+
+  {# ============================================================ APRÈS L'ÉVÉNEMENT #}
+  {% if passe %}
+  <section id="su-apres" role="tabpanel" aria-labelledby="su-tab-apres"{% if onglet != 'apres' %} hidden{% endif %}>
+    <div class="su-avis">
+      {% for r in apres %}
+      <article class="su-carte su-avis-carte{% if r.avis_existant %} su-publie{% endif %}">
+        <header>
+          {% if r.prestataire.photo %}<img class="su-avatar" src="{{ r.prestataire.photo.url }}" alt="" width="44" height="44" loading="lazy">{% else %}<span class="su-avatar" aria-hidden="true">{{ r.prestataire.initiales }}</span>{% endif %}
+          <div><h3>{{ r.prestataire.nom }}</h3><p>{{ r.service.nom }}</p></div>
+        </header>
+        {% if r.avis_existant %}
+        <p class="su-etoiles-fixes" aria-label="Note : {{ r.avis_existant.note_moyenne }} sur 5">{% for i in "12345" %}<span class="{% if forloop.counter <= r.avis_existant.note_qualite %}on{% endif %}">★</span>{% endfor %}</p>
+        {% if r.avis_existant.commentaire %}<blockquote>{{ r.avis_existant.commentaire }}</blockquote>{% endif %}
+        <p class="su-merci">Merci, avis publié.</p>
+        {% else %}
+        <form method="post" action="{% url 'prestataires:suivi_avis' evenement.pk r.pk %}" data-su-avis>{% csrf_token %}
+          <fieldset class="su-etoiles"><legend class="sr-only">Note de {{ r.prestataire.nom }}</legend>
+            {% for i in "54321" %}<input type="radio" id="su-n{{ r.pk }}-{{ i }}" name="note" value="{{ i }}" required><label for="su-n{{ r.pk }}-{{ i }}" title="{{ i }} étoile{{ i|pluralize }}">★<span class="sr-only">{{ i }} étoile{{ i|pluralize }}</span></label>{% endfor %}
+          </fieldset>
+          <label class="sr-only" for="su-c{{ r.pk }}">Commentaire</label>
+          <textarea id="su-c{{ r.pk }}" name="commentaire" rows="3" maxlength="1500" placeholder="Quelques mots sur la prestation…"></textarea>
+          <button class="su-btn plein" type="submit">Publier</button>
+        </form>
+        {% endif %}
+      </article>
+      {% empty %}<p class="su-carte su-vide">Aucun prestataire confirmé pour cet événement.</p>{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {# ============================================================ TIROIR (rempli par suivi.js) #}
+  <div class="su-voile" data-su-voile hidden></div>
+  <aside class="su-tiroir" data-su-tiroir role="dialog" aria-modal="true" aria-labelledby="su-t-nom" tabindex="-1" hidden>
+    <header class="su-t-tete">
+      <span class="su-eyebrow" data-t="type"></span>
+      <h2 id="su-t-nom" data-t="nom"></h2>
+      <p data-t="statut" class="su-badge"></p>
+      <button type="button" class="su-fermer" data-su-fermer aria-label="Fermer">×</button>
+    </header>
+    <div class="su-onglets petits" role="tablist" aria-label="Fiche du prestataire">
+      <button type="button" role="tab" aria-selected="true" data-su-t-onglet="recap">Récapitulatif</button>
+      <button type="button" role="tab" aria-selected="false" data-su-t-onglet="notes">Mes notes</button>
+      <button type="button" role="tab" aria-selected="false" data-su-t-onglet="histo">Historique</button>
+    </div>
+    <section class="su-t-panneau" data-su-t-panneau="recap" role="tabpanel">
+      <dl class="su-recap">
+        <div><dt>Événement</dt><dd data-t="evenement"></dd></div>
+        <div><dt>Date · créneau</dt><dd><span data-t="date"></span> · <span data-t="creneau"></span></dd></div>
+        <div><dt>Prestation</dt><dd data-t="service"></dd></div>
+        <div><dt>Prix unitaire</dt><dd><span data-t="unitaire"></span> DT <small>× <span data-t="quantite"></span></small></dd></div>
+        <div class="su-total"><dt>Total</dt><dd><span data-t="total"></span> DT</dd></div>
+      </dl>
+      <a class="su-btn plein" data-t-devis href="#" download>Télécharger le devis PDF</a>
+    </section>
+    <section class="su-t-panneau" data-su-t-panneau="notes" role="tabpanel" hidden>
+      <label class="su-label" for="su-note">Note privée, visible par toi seul</label>
+      <textarea id="su-note" class="su-note" rows="8" maxlength="3000" data-su-note placeholder="Contact, ce qui a été convenu, à vérifier…"></textarea>
+      <p class="su-petit" data-su-note-etat aria-live="polite"></p>
+    </section>
+    <section class="su-t-panneau" data-su-t-panneau="histo" role="tabpanel" hidden>
+      <p class="su-histo-nb"><b data-t="nb_histo"></b> <span data-t="nb_histo_txt"></span></p>
+      <ul class="su-histo" data-su-histo></ul>
+    </section>
+    <form class="su-t-pied" method="post" data-su-masquer>{% csrf_token %}
+      <label class="sr-only" for="su-raison">Raison privée</label>
+      <input id="su-raison" name="raison" maxlength="200" placeholder="Raison privée (facultative)">
+      <button type="submit" class="su-btn rouge">Masquer</button>
+    </form>
+  </aside>
+  <p class="sr-only" aria-live="polite" data-su-annonce></p>
+  {{ fiches|json_script:"su-fiches" }}
+</div>
+{% endblock %}
+{% block extra_js %}{{ block.super }}<script src="{% static 'prestataires/suivi.js' %}?v=3" defer></script>{% endblock %}

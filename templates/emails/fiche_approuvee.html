@@ -1,0 +1,8 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Votre fiche apparaît maintenant dans le catalogue de l'agence.{% endblock %}
+{% block surtitre %}Fiche prestataire{% endblock %}
+{% block titre %}Félicitations, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 20px 0;">Bonne nouvelle : la fiche « {{ fiche.nom }} » est approuvée. Elle apparaît maintenant dans le catalogue de l'agence, et les organisateurs peuvent vous réserver.</p>
+{% endblock %}
+{% block raison %}Vous recevez cet e-mail parce que votre fiche prestataire a été validée par l'agence.{% endblock %}

@@ -1,2 +1,17 @@
-{% extends "confirm_base.html" %}{% block title %}Supprimer une ressource{% endblock %}
-{% block details %}{% if nb_affectations %}<div class="msg warning" style="text-align:left"><span>Cette ressource est affectée à <b>{{ nb_affectations }} créneau{{ nb_affectations|pluralize:"x" }}</b> : la suppression sera refusée tant que ses affectations existent.</span></div>{% endif %}{% endblock %}
+{% extends "ressources/base.html" %}
+{% block title %}Supprimer {{ object.nom }}{% endblock %}
+{% block eyebrow %}Confirmation{% endblock %}
+{% block heading %}Supprimer « {{ object.nom }} » ?{% endblock %}
+{% block content %}
+<section class="card narrow center form-card">
+  <div class="icon-badge danger" aria-hidden="true">{% include "partials/icon.html" with nom="supprimer" taille=26 %}</div>
+  <p class="lead" style="margin-inline:auto">Voulez-vous vraiment supprimer <strong>{{ object.nom }}</strong> ({{ object.quantite_totale }} unités) ? Cette action est définitive.</p>
+  {% if object.affectations.exists %}
+    <p class="msg warning">Cette ressource est affectée à {{ object.affectations.count }} événement(s) : la suppression sera refusée tant que ces affectations ne sont pas annulées.</p>
+  {% endif %}
+  <form method="post" class="actions center-actions">{% csrf_token %}
+    <button class="btn danger" type="submit">Oui, supprimer</button>
+    <a class="btn ghost" href="{{ object.get_absolute_url }}">Annuler</a>
+  </form>
+</section>
+{% endblock %}

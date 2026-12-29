@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% load static %}{% block title %}{{ document.titre }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/documents_legaux.css' %}?v=29">{% endblock %}
+{% block content %}
+<article class="lg-page container">
+  <header class="lg-entete">
+    <span class="eyebrow">Informations légales</span>
+    <h1>{{ document.titre }}</h1>
+    <p class="muted">Version {{ document.version }} · publiée le {{ document.publie_le|date:"j F Y" }}{% if not document.en_vigueur %} · <strong>version précédente, plus en vigueur</strong>{% endif %}</p>
+    <p class="lg-autre">{% if autre_type == "CONFIDENTIALITE" %}<a href="{% url 'utilisateurs:confidentialite' %}">Politique de confidentialité</a>{% else %}<a href="{% url 'utilisateurs:conditions_utilisation' %}">Conditions d'utilisation</a>{% endif %}</p>
+  </header>
+  <div class="lg-texte">{{ contenu }}</div>
+  {% if versions|length > 1 %}
+  <section class="lg-versions" aria-labelledby="t-versions">
+    <h2 id="t-versions">Versions</h2>
+    <ul>{% for v in versions %}<li>{% if v.pk == document.pk %}<b>Version {{ v.version }}</b>{% else %}<a href="?version={{ v.version }}">Version {{ v.version }}</a>{% endif %} · {{ v.publie_le|date:"j F Y" }}{% if v.en_vigueur %} · en vigueur{% endif %}{% if v.resume_changements %}<br><span class="muted">{{ v.resume_changements }}</span>{% endif %}</li>{% endfor %}</ul>
+  </section>{% endif %}
+</article>
+{% endblock %}

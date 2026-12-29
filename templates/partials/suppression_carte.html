@@ -1,0 +1,20 @@
+{% comment %} Suppression avec « Annuler » : carte de décompte, pilule de confirmation et modèle de trace.
+   Piloté par static/js/suppression.js. Un bouton s'active avec data-suppression-url (et data-suppression-cible :
+   sélecteur de la ligne à remplacer). Sans JavaScript, ce bloc reste caché et les liens mènent aux pages de
+   confirmation. {% endcomment %}
+<div class="sup-zone" data-suppression-zone data-csrf="{{ csrf_token }}" hidden>
+  <div class="sup-carte" data-sup-carte role="status" aria-live="polite" aria-atomic="true" hidden>
+    <span class="sup-anneau" aria-hidden="true">
+      <svg viewBox="0 0 44 44" width="44" height="44"><circle class="sup-anneau-fond" cx="22" cy="22" r="19"/><circle class="sup-anneau-val" data-sup-anneau cx="22" cy="22" r="19"/></svg>
+      <b data-sup-secondes>8</b>
+    </span>
+    <span class="sup-erreur-ico" aria-hidden="true">{% include "partials/icon.html" with nom="alerte" taille=20 %}</span>
+    <span class="sup-texte"><em data-sup-titre>Supprimé</em><span data-sup-noms></span></span>
+    <button class="sup-annuler" type="button" data-sup-annuler title="Annuler (Ctrl + Z)" aria-keyshortcuts="Control+Z">{% include "partials/icon.html" with nom="annuler" taille=16 %}<span data-sup-annuler-texte>Annuler</span></button>
+    <button class="sup-x" type="button" data-sup-confirmer aria-label="Confirmer la suppression maintenant">{% include "partials/icon.html" with nom="fermer" taille=16 %}</button>
+  </div>
+  <div class="sup-pilule" data-sup-pilule role="status" hidden>{% include "partials/icon.html" with nom="coche" taille=16 %}<span>Suppression confirmée</span></div>
+  <template data-sup-trace>
+    <span class="sup-trace-in">{% include "partials/icon.html" with nom="supprimer" taille=16 %}<s data-sup-trace-nom></s><span class="sup-trace-etat">· supprimé</span><button type="button" class="sup-trace-annuler" data-sup-trace-annuler>Annuler</button></span>
+  </template>
+</div>

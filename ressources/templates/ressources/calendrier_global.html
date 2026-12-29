@@ -1,0 +1,36 @@
+{% extends "ressources/base.html" %}
+{% block title %}Calendrier d’occupation · Ressources{% endblock %}
+{% block heading %}Calendrier d’occupation{% endblock %}
+{% block intro_wrap %}<p>Du {{ debut|date:"d/m/Y" }} au {{ fin|date:"d/m/Y" }} · les ressources qui arrivent en rupture le plus tôt sont en premier.</p>{% endblock %}
+{% block page_actions %}<a class="btn ghost" href="{% url 'ressources:liste' %}">← Liste</a>{% endblock %}
+{% block content %}
+{% include "ressources/_calendrier_nav.html" %}
+
+<div class="table-wrap"><table class="table">
+  <thead>
+    <tr><th>Ressource</th><th>Occupation moyenne</th><th>Restant minimum</th><th>Date de rupture</th><th>Jour par jour</th></tr>
+  </thead>
+  <tbody>
+  {% for l in lignes %}
+    <tr>
+      <td><a class="res-nom" href="{% url 'ressources:calendrier_ressource' l.ressource.pk %}?debut={{ debut|date:"Y-m-d" }}">{{ l.ressource.nom }}</a></td>
+      <td>{% if l.synthese.taux_moyen is not None %}{{ l.synthese.taux_moyen }} %{% else %}—{% endif %}</td>
+      <td>{{ l.synthese.restant_min.restant }} / {{ l.synthese.capacite }}</td>
+      <td>
+        {% if not l.synthese.utilisable %}<span class="badge warn">Non utilisable</span>
+        {% elif l.synthese.rupture %}<span class="badge {% if l.synthese.rupture_type == "conflit" %}err{% else %}warn{% endif %}">{{ l.synthese.rupture.date|date:"d/m/Y" }}</span>
+        {% else %}<span class="badge ok">Aucune</span>{% endif %}
+      </td>
+      <td>
+        <div class="occ-strip">
+          {% for j in l.jours %}<span class="occ-mini occ-{{ j.niveau }}" title="{{ j.tooltip }}"></span>{% endfor %}
+        </div>
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="muted">Aucune ressource.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "ressources/_calendrier_legende.html" %}
+{% endblock %}

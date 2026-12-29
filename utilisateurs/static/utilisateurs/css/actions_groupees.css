@@ -1,0 +1,85 @@
+/* Tâche 23 : sélection multiple, barre d'actions groupées, confirmation et import. Jetons de style.css uniquement. */
+.ag-avec-cases .u-opt{display:flex;align-items:center;gap:4px}
+.ag-avec-cases .u-opt-lien{flex:1;min-width:0}
+.ag-case{flex:none;width:20px;height:20px;margin:0 0 0 10px;accent-color:var(--color-accent);cursor:pointer}
+.ag-case:focus-visible,.ag-tout input:focus-visible{outline:2px solid var(--color-accent);outline-offset:3px}
+.ag-tout{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;font-size:13px;font-weight:600;color:var(--color-text-muted);cursor:pointer}
+.ag-tout[hidden]{display:none}
+.ag-tout input{width:20px;height:20px;accent-color:var(--color-accent)}
+
+.ag-barre{position:sticky;bottom:16px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:18px;padding:12px 16px;
+  border:1px solid var(--color-accent);border-radius:var(--radius-pill);background:var(--color-surface);box-shadow:var(--shadow)}
+.ag-barre[hidden]{display:none}
+.ag-nombre{margin:0;flex:1;min-width:200px;font-size:14px;font-weight:600}
+/* Tâche 28 : boutons d'action directs ; menu « Actions » (composant fv-menu de fiche.css) sur petit écran */
+.ag-boutons{display:flex;flex-wrap:wrap;gap:8px}
+.ag-boutons .btn{min-height:44px}
+.ag-menu{display:none}
+.ag-menu .fv-menu-liste{top:auto;bottom:calc(100% + 8px);right:0}
+
+/* confirmation */
+.ag-colonnes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.ag-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.ag-liste li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:8px 0;border-bottom:1px dashed var(--color-border)}
+.ag-liste li:last-child{border-bottom:0}
+.ag-raison{color:var(--color-text-muted);font-size:13px}
+
+/* import */
+.imp-tableau td,.imp-tableau th{vertical-align:top}
+.imp-raisons{margin:0;padding-left:16px;color:var(--err);font-size:13px}
+.imp-ok{font-weight:600}
+.imp-etapes{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 20px;padding:0;list-style:none;font-size:13px;color:var(--color-text-muted)}
+.imp-etapes li[aria-current]{color:var(--color-text);font-weight:700}
+
+@media (max-width:700px){
+  .ag-barre{border-radius:var(--radius);bottom:8px}
+  .ag-boutons{display:none}
+  .ag-menu{display:block;flex:1 1 100%}
+  .ag-menu>summary{width:100%}
+  .ag-menu .fv-menu-liste{left:0;right:0;min-width:0}
+  .ag-barre>.btn{flex:1 1 100%}
+}
+@media (prefers-reduced-motion:reduce){.ag-barre{transition:none}}
+/* aides de formulaire (mêmes règles que droits.css, page sans cette feuille) */
+.dr-aide{font-size:12.5px;color:var(--color-text-muted);margin:4px 0 0}
+.dr-erreur{font-size:13px;color:var(--err);margin:4px 0 0}
+.dr-vide{border:1px dashed var(--color-border-strong);border-radius:var(--radius);padding:16px;text-align:center;color:var(--color-text-muted);font-size:14px}
+
+/* Tâche 29 : page Import en deux colonnes (fichier | format attendu) */
+.imp-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:20px;align-items:start}
+.imp-libelle{display:block;margin-bottom:8px;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--color-primary-dark)}
+.imp-sous{margin:0 0 12px;font-size:14px;color:var(--color-text-muted)}
+.imp-colonnes{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;padding:0;list-style:none}
+.imp-colonnes code{display:inline-block;padding:3px 10px;border-radius:var(--radius-pill);background:var(--color-accent-soft);color:var(--color-primary);font-size:12.5px}
+.imp-exemple{margin:0 0 14px;overflow-x:auto}
+.imp-exemple .table{font-size:13px}
+.imp-exemple .table :is(th,td){padding:9px 12px;white-space:nowrap}
+.imp-format .btn{margin-top:4px}
+@media (hover:none){.imp-glisser{display:none}}
+
+/* Tâche 29 : barre groupée sur une ligne (compteur + « Annuler la sélection » à gauche, actions à droite), fond
+   opaque et ombre ; Désactiver en style d'avertissement ; actions impossibles pour la sélection désactivées. */
+.ag-barre{flex-wrap:nowrap;justify-content:space-between;gap:16px;padding:10px 12px 10px 22px;background:var(--color-surface);box-shadow:var(--shadow-lg,var(--shadow))}
+.ag-gauche{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;min-width:0;flex:1 1 auto}
+.ag-gauche .ag-nombre{flex:0 1 auto;min-width:0}
+.ag-annuler{padding:0;border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--color-text-muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:32px}
+.ag-annuler:hover{color:var(--color-text)}
+.ag-annuler:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px;border-radius:var(--radius-xs)}
+.ag-annuler[hidden]{display:none}
+.ag-boutons{flex:none;flex-wrap:nowrap}
+.ag-boutons .btn{white-space:nowrap}
+.ag-danger{color:var(--err);border-color:color-mix(in srgb,var(--err) 55%,transparent)}
+.ag-danger:hover{border-color:var(--err)}
+.ag-boutons .btn:disabled,.ag-menu [data-fv-item]:disabled{opacity:.45;cursor:not-allowed}
+
+@media (max-width:1279px){
+  .ag-barre{flex-wrap:wrap}
+  .ag-boutons{display:none}
+  .ag-menu{display:block;flex:0 0 auto}
+  .ag-menu .fv-menu-liste{left:auto;right:0}
+}
+@media (max-width:700px){
+  .ag-barre{padding:12px 14px}
+  .ag-menu{flex:1 1 100%}
+  .ag-menu .fv-menu-liste{left:0;right:0}
+}

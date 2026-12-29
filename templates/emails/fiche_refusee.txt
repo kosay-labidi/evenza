@@ -1,0 +1,13 @@
+{% autoescape off %}Bonjour {{ prenom }},
+
+L'agence n'a pas pu approuver la fiche « {{ fiche.nom }} » pour le moment.
+
+Motif : {{ fiche.motif_refus }}
+
+Corrigez votre fiche : elle repassera en validation et nous vous écrirons de nouveau.
+{% if bouton_url %}
+{{ bouton_texte }} : {{ bouton_url }}
+{% endif %}
+{% include "emails/_pied.txt" %}
+Vous recevez cet e-mail parce que votre fiche prestataire a été examinée par l'agence.
+{% endautoescape %}

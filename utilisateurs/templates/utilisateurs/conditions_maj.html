@@ -1,0 +1,17 @@
+{% extends "auth_base.html" %}{% block title %}{% if mise_a_jour %}Mise à jour de nos conditions{% else %}Nos conditions{% endif %}{% endblock %}
+{% block card %}{% load static %}<link rel="stylesheet" href="{% static 'utilisateurs/css/documents_legaux.css' %}?v=29">
+<div class="auth-head"><div class="icon-badge" aria-hidden="true">{% include "partials/icon.html" with nom="document" taille=26 %}</div>
+  <h1>{% if mise_a_jour %}Mise à jour de nos conditions{% else %}Avant de continuer{% endif %}</h1>
+  <p class="muted">{% if mise_a_jour %}Nous avons modifié {{ documents|length|pluralize:"un document,des documents" }}. Lisez le résumé, puis acceptez pour continuer.{% else %}Pour utiliser Évenza, acceptez nos conditions d'utilisation et notre politique de confidentialité.{% endif %}</p></div>
+<ul class="lg-a-accepter">
+  {% for d in documents %}<li><a href="{% if d.type == 'CGU' %}{% url 'utilisateurs:conditions_utilisation' %}{% else %}{% url 'utilisateurs:confidentialite' %}{% endif %}" target="_blank" rel="noopener"><b>{{ d.titre }}</b></a> <span class="muted">· version {{ d.version }} du {{ d.publie_le|date:"j F Y" }}</span>
+    {% if mise_a_jour and d.resume_changements %}<p class="muted">{{ d.resume_changements }}</p>{% endif %}</li>{% endfor %}
+</ul>
+<form method="post" class="aform">{% csrf_token %}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <label class="check"><input type="checkbox" name="accepte" id="id_accepte" required{% if erreur %} aria-invalid="true" aria-describedby="accepte-err"{% endif %}> <span>J'ai lu et j'accepte {{ documents|length|pluralize:"ce document,ces documents" }}</span></label>
+  {% if erreur %}<small class="err" id="accepte-err" role="alert">{{ erreur }}</small>{% endif %}
+  <button class="btn primary full" type="submit">J'accepte</button>
+</form>
+<form method="post" action="{% url 'utilisateurs:logout' %}">{% csrf_token %}<button class="btn ghost full" type="submit">Me déconnecter</button></form>
+{% endblock %}

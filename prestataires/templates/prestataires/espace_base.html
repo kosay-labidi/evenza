@@ -1,0 +1,16 @@
+{% extends "prestataires/base_prestataires.html" %}{% load static %}
+{% comment %} Gabarit des pages « Mon espace » du prestataire (services, tarifs, disponibilités).
+   Charge prestataire-espace.css / .js en plus des fichiers du module (block.super).
+   Blocs : ariane_page, surtitre, titre (un mot en <em> : italique bronze), intro, espace. {% endcomment %}
+{% block app_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/prestataire-espace.css' %}?v=1"><link rel="stylesheet" href="{% static 'prestataires/ma-fiche.css' %}">{% endblock %}
+{% block ariane %}<li><a href="{% url 'prestataires:ma_fiche' %}">Mon espace</a></li><li><span aria-current="page">{% block ariane_page %}{% endblock %}</span></li>{% endblock %}
+{% block page %}
+<header class="pr-esp-tete">
+  <span class="pr-esp-surtitre">{% block surtitre %}{% endblock %}</span>
+  <h1 class="pr-esp-titre">{% block titre %}{% endblock %}</h1>
+  <p class="pr-esp-intro">{% block intro %}{% endblock %}</p>
+</header>
+{% include "prestataires/_espace_nav.html" %}
+{% block espace %}{% endblock %}
+{% endblock %}
+{% block extra_js %}{{ block.super }}<script src="{% static 'js/prestataire-espace.js' %}?v=1" defer></script>{% endblock %}

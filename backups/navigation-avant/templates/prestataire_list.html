@@ -1,0 +1,149 @@
+{% extends "prestataires/base_prestataires.html" %}{% load static %}{% block title %}Prestataires{% endblock %}
+{% block app_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/prestataire-espace.css' %}?v=1"><link rel="stylesheet" href="{% static 'prestataires/css/liste.css' %}?v=3">{% endblock %}
+{% block ariane %}<li><span aria-current="page">Prestataires</span></li>{% endblock %}
+{% block page %}
+{% comment %} Liste des prestataires (palette Champagne, maquette « liste ») :
+   en-tête · pile d'invitations « Disponibilités pour » (?evenement=PK, défilement auto, recharge de la grille
+   en fetch) + ruban de chiffres · recherche, pastilles, tri, favoris ·
+   cartes (statut du jour, prix de départ, « réservé N fois ») · comparateur.
+   Favoris, comparateur et alertes : localStorage (liste.js), sans modèle. {% endcomment %}
+<div class="pl" data-pl data-evenement="{{ evenement_actif.titre|default:'' }}" data-evenement-pk="{{ evenement_actif.pk|default:'' }}">
+
+{# En-tête simple : Partenaires · Nos prestataires · actions #}
+<header class="pl-tete">
+  <div><span class="pl-sur">Partenaires</span><h1>Nos <em>prestataires</em></h1></div>
+  {% if user.est_organisateur %}<div class="pr-actions pl-tete-act">{% if user.est_admin %}<a class="btn ghost pr-btn-attente" href="{% url 'prestataires:a_valider' %}">Prestataires à valider <span class="pr-compteur">{{ nb_en_attente }} en attente</span></a>{% endif %}<a class="btn ghost pr-btn-vitrine" data-pl-vitrine href="{% url 'prestataires:vitrine' %}{% if evenement_actif %}?evenement={{ evenement_actif.pk }}{% endif %}"><span aria-hidden="true">✦</span> Vitrine 3D</a><a class="btn pr-btn-or" href="{% url 'prestataires:creer' %}">+ Nouveau prestataire</a></div>{% endif %}
+</header>
+
+<div class="pl-hero">
+{# À gauche : pile d'invitations, une par événement (l'événement actif devant) #}
+{% if billets %}
+<section class="pl-pile-z" aria-roledescription="carrousel" aria-label="Disponibilités pour un événement" data-pl-pile-z>
+  <div class="pl-pile" data-pl-pile>{% for b in billets %}
+    <a class="pl-inv{% if b.actif %} on{% endif %}" data-pl-inv="{{ b.evt.pk }}" data-pos="{{ forloop.counter0 }}"
+       data-pl-filtre="?evenement={{ b.evt.pk }}{% if filtres_billet %}&amp;{{ filtres_billet }}{% endif %}"
+       href="{% if b.evt.organisateur_id == user.id %}{% url 'prestataires:evenement_suivi' b.evt.pk %}{% else %}?evenement={{ b.evt.pk }}{% if filtres_billet %}&amp;{{ filtres_billet }}{% endif %}{% endif %}"{% if b.actif %} aria-current="true"{% endif %}
+       aria-label="Disponibilités pour {{ b.evt.titre }}, {{ b.date }}, {{ b.libres }} prestataire{{ b.libres|pluralize }} libre{{ b.libres|pluralize }}">
+      <span class="pl-inv-photo"><img src="{{ b.evt.image_url }}" alt="" width="400" height="500" loading="lazy" decoding="async"></span>
+      <span class="pl-inv-txt">
+        <small>Disponibilités pour</small>
+        <b>{{ b.evt.titre }}</b>
+        <span class="pl-inv-date">{{ b.date }}{% if b.evt.capacite %} · {{ b.evt.capacite }} invités{% endif %}</span>
+        <span class="pl-inv-orn" aria-hidden="true">✦ ✦ ✦</span>
+        <span class="pl-inv-libres"><em>{{ b.libres }}</em> prestataire{{ b.libres|pluralize }} libre{{ b.libres|pluralize }} ce jour</span>
+      </span>
+      <span class="pl-cachet" aria-hidden="true">{{ forloop.counter }}/{{ billets|length }}</span>
+      {% if b.evt.statut == "BROUILLON" %}<span class="pl-tampon">Brouillon</span>{% endif %}
+    </a>{% endfor %}
+  </div>
+  {% if billets|length > 1 %}
+  <button class="pl-fl prec" type="button" data-pl-prec aria-label="Événement précédent">‹</button>
+  <button class="pl-fl suiv" type="button" data-pl-suiv aria-label="Événement suivant">›</button>
+  <div class="pl-defile"><span class="pl-temps" aria-hidden="true"><i data-pl-temps></i></span>
+    <button class="pl-pause" type="button" data-pl-pause aria-pressed="false">❚❚ pause</button></div>
+  {% endif %}
+  <p class="sr-only" aria-live="polite" data-pl-annonce></p>
+</section>
+{% else %}
+<p class="pl-sans-evt">Crée un événement pour voir qui est libre à ta date. <a href="{% url 'prestataires:vitrine' %}">Vitrine 3D</a></p>
+{% endif %}
+
+{# À droite : les chiffres, en ruban d'invitation #}
+<section class="pl-ruban-kpi" aria-label="Chiffres clés" data-pl-zone="kpis">
+  <div class="pl-kpi">{% if evenement_actif %}<b data-count="{{ stats.nb_libres }}">{{ stats.nb_libres }}</b><span>libre{{ stats.nb_libres|pluralize }} le {{ evenement_date }}</span>{% else %}<b data-count="{{ stats.nb_prestataires }}">{{ stats.nb_prestataires }}</b><span>prestataire{{ stats.nb_prestataires|pluralize }} approuvé{{ stats.nb_prestataires|pluralize }}</span>{% endif %}</div>
+  <div class="pl-kpi"><b data-count="{{ stats.nb_demandees }}">{{ stats.nb_demandees }}</b><span>réservation{{ stats.nb_demandees|pluralize }} en attente de réponse</span></div>
+  <div class="pl-kpi"><b data-pl-nb-fav>0</b><span>coups de cœur</span></div>
+</section>
+</div>
+
+<section class="pl-outils" aria-label="Recherche, filtres et tri" data-pl-zone="outils">
+  <form class="pl-cherche-form" method="get" role="search" data-pl-form>
+    <label class="pl-cherche"><span aria-hidden="true">⌕</span><span class="sr-only">Rechercher un prestataire</span>
+      <input type="search" id="pr-q" name="q" value="{{ q }}" placeholder="Nom, ville, service…"></label>
+    {% if service_actif %}<input type="hidden" name="service" value="{{ service_actif }}">{% endif %}
+    {% if seul_favoris %}<input type="hidden" name="favoris" value="{{ request.GET.favoris }}">{% endif %}
+    {% if evenement_actif and request.GET.evenement %}<input type="hidden" name="evenement" value="{{ evenement_actif.pk }}">{% endif %}
+    <label class="sr-only" for="pl-tri">Trier</label>
+    <select id="pl-tri" name="tri" data-pl-tri>{% for code, libelle in tris %}<option value="{{ code }}"{% if code == tri %} selected{% endif %}>{{ libelle }}</option>{% endfor %}</select>
+    <button class="pl-btn encre pt" type="submit">Rechercher</button>
+  </form>
+  <ul class="pr-pills pl-pills" aria-label="Filtrer par type de service">
+    <li><a class="pr-pill" href="?{% if q %}q={{ q|urlencode }}{% endif %}{% if en_plus %}{% if q %}&amp;{% endif %}{{ en_plus }}{% endif %}"{% if not service_actif %} aria-current="true"{% endif %}>Tous</a></li>
+    {% for code, libelle in types_service %}<li><a class="pr-pill" href="?service={{ code }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if en_plus %}&amp;{{ en_plus }}{% endif %}"{% if service_actif == code %} aria-current="true"{% endif %}>{{ libelle }}</a></li>{% endfor %}
+  </ul>
+  <button class="pl-fav-f" type="button" data-pl-seul-fav aria-pressed="{{ seul_favoris|yesno:'true,false' }}">{% if seul_favoris %}♥{% else %}♡{% endif %} Mes favoris</button>
+</section>
+<div class="pl-resultats" data-pl-zone="resultats">
+<p class="pl-res" aria-live="polite" data-pl-res>{{ paginator.count }} prestataire{{ paginator.count|pluralize }}{% if q %} pour « {{ q }} »{% endif %}{% if seul_favoris %} · coups de cœur{% endif %}{% if evenement_actif %} · pour « {{ evenement_actif.titre }} »{% endif %}</p>
+
+{% if object_list %}
+{# Cartes en cascade (.reveal + --i) · inclinaison + reflet (prestataires.js) #}
+<ul class="pr-grid pl-grille" data-pl-grille>{% for p in object_list %}
+  <li class="reveal" id="pr-carte-{{ p.pk }}" style="--i:{{ forloop.counter0 }}" data-pl-carte="{{ p.pk }}"
+      data-nom="{{ p.nom }}" data-img="{{ p.couverture_carte }}" data-ville="{{ p.ville }}"
+      data-statut="{{ p.statut|default:'' }}" data-deja="{{ p.deja|default:'' }}" data-prix="{{ p.prix_depart|default_if_none:''|stringformat:'s' }}" data-unite="{{ p.prix_unite }}"
+      data-note="{% if p.nb_avis %}{{ p.note_moyenne|floatformat:1 }}{% endif %}" data-nb="{{ p.nb_en_cours }}"
+      data-services="{% for s in p.services.all %}{{ s.get_type_display }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+  <article class="pr-card pr-card-photo pl-carte{% if p.est_en_attente %} attente{% elif p.est_refuse %} refuse{% endif %}" data-pr-tilt>
+    {% if p.est_en_attente %}<div class="pl-ruban"><span class="pr-badge en_attente">En attente de validation</span></div>{% endif %}
+    <div class="pr-cover">
+      <span class="pr-cover-img"><img src="{{ p.couverture_carte }}" alt="" width="1200" height="800" loading="lazy" decoding="async"></span>
+      {% if p.service_principal %}<span class="pr-chip">{{ p.service_principal.get_type_display }}</span>{% endif %}
+      {% if p.deja %}<span class="pl-dispo deja"><i aria-hidden="true"></i>{% if p.deja == "CONFIRMEE" %}Confirmé{% else %}Demandé{% endif %} pour cet événement</span>
+      {% elif p.statut %}<span class="pl-dispo {{ p.statut }}"><i aria-hidden="true"></i>{% if p.statut == "libre" %}Libre{% elif p.statut == "option" %}En option{% else %}Complet{% endif %} le {{ evenement_date }}</span>{% endif %}
+      {% if p.est_approuve %}<button class="pl-coeur" type="button" data-pl-fav="{{ p.pk }}" aria-pressed="false" aria-label="Coup de cœur : {{ p.nom }}" title="Coup de cœur">♡</button>
+      <button class="pl-cmp" type="button" data-pl-cmp="{{ p.pk }}" aria-pressed="false" aria-label="Comparer {{ p.nom }}" title="Comparer">⇄</button>{% endif %}
+      {% include "prestataires/_avatar.html" with p=p %}
+    </div>
+    <div class="pr-card-body">
+      <h2><a href="{{ p.get_absolute_url }}">{{ p.nom }}</a></h2>
+      {% if p.est_refuse %}{% include "prestataires/_validation_badge.html" with p=p motif=True %}{% endif %}
+      <p class="pl-meta">{% if p.ville %}<span>{{ p.ville }}</span><span aria-hidden="true">·</span>{% endif %}{% if p.nb_avis %}<span class="pl-note" aria-label="Note moyenne {{ p.note_moyenne|floatformat:1 }} sur 5"><span aria-hidden="true">★</span> {{ p.note_moyenne|floatformat:1 }} <small>({{ p.nb_avis }} avis)</small></span>{% else %}<span class="pl-nouveau">Nouveau</span>{% endif %}</p>
+      <ul class="pr-tags" aria-label="Services">{% for s in p.services.all %}<li class="pr-tag">{{ s.get_type_display }}</li>{% endfor %}</ul>
+      <div class="pl-prix">
+        <div>{% if p.prix_depart is not None %}<small>à partir de</small><b>{{ p.prix_depart|floatformat:"-2" }} DT{% if p.prix_unite %} <span>{{ p.prix_unite }}</span>{% endif %}</b>{% else %}<small>Prix</small><b class="pl-sur-demande">sur demande</b>{% endif %}</div>
+        <div class="pl-pop">{% if p.nb_en_cours %}réservé {{ p.nb_en_cours }} fois{% endif %}</div>
+      </div>
+      <div class="pr-actions pl-acts"><a class="pl-btn ghost pt" href="{{ p.get_absolute_url }}" aria-label="Voir {{ p.nom }}">Voir</a>
+        {% if user.est_admin %}{% url 'prestataires:supprimer' p.pk as url_supprimer %}<a class="pl-btn ghost pt pl-danger" href="{{ url_supprimer }}" data-suppression-url="{{ url_supprimer }}" data-suppression-cible="#pr-carte-{{ p.pk }}" aria-label="Supprimer {{ p.nom }}">Supprimer</a>
+        {% elif not p.est_approuve %}<button class="pl-btn encre pt" type="button" disabled>Réserver</button>
+        {% elif peut_reserver and p.deja %}<a class="pl-btn ghost pt" href="{% url 'prestataires:reservations_evenement' evenement_actif.pk %}">{% if p.deja == "CONFIRMEE" %}Confirmé ✓{% else %}Demande envoyée{% endif %}</a>
+        {% elif peut_reserver %}{% if p.statut == "complet" %}<button class="pl-btn encre pt" type="button" disabled aria-describedby="pl-raison-{{ p.pk }}">Réserver</button>
+          {% else %}<a class="pl-btn encre pt" href="{% url 'prestataires:reserver_prestataire' p.pk %}{% if evenement_actif %}?evenement={{ evenement_actif.pk }}{% endif %}" aria-label="Réserver {{ p.nom }}">{% if p.statut == "option" %}Réserver quand même{% else %}Réserver{% endif %}</a>{% endif %}{% endif %}
+      </div>
+      {% if p.deja %}
+      {% elif p.statut == "complet" %}<p class="pl-raison" id="pl-raison-{{ p.pk }}">Complet le {{ evenement_date }} · <button type="button" class="pl-lien" data-pl-alerte="{{ p.pk }}">m'alerter</button></p>
+      {% elif p.statut == "option" %}<p class="pl-raison option">Une autre demande est en attente ce jour-là.</p>
+      {% elif p.est_en_attente %}<p class="pl-raison attente">Réservable après validation par l'admin</p>{% endif %}
+    </div>
+    <span class="pr-reflet" aria-hidden="true"></span>
+  </article></li>{% endfor %}
+</ul>
+{% if is_paginated %}
+<nav class="pagination pr-pagination" aria-label="Pagination des prestataires">
+  {% if page_obj.has_previous %}<a class="btn ghost sm" href="?page={{ page_obj.previous_page_number }}{% if filtres %}&amp;{{ filtres }}{% endif %}" rel="prev">← Précédent</a>{% endif %}
+  <span aria-current="page">Page {{ page_obj.number }} / {{ paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a class="btn ghost sm" href="?page={{ page_obj.next_page_number }}{% if filtres %}&amp;{{ filtres }}{% endif %}" rel="next">Suivant →</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+{# État vide illustré #}
+<div class="pr-vide-bloc pl-vide">
+  {% include "prestataires/_illustration_vide.html" %}
+  {% if seul_favoris and not q and not service_actif %}<b>Aucun coup de cœur ici</b><p>Touche le ♡ d'une carte pour l'ajouter à tes favoris.</p><a class="pl-btn encre" href="?{% if evenement_actif and request.GET.evenement %}evenement={{ evenement_actif.pk }}{% endif %}" data-pl-effacer>Effacer les filtres</a>
+  {% elif q or service_actif or seul_favoris %}<b>Aucun prestataire ne correspond</b><p>Essaie un autre service ou une autre recherche.</p><a class="pl-btn encre" href="?{% if evenement_actif and request.GET.evenement %}evenement={{ evenement_actif.pk }}{% endif %}" data-pl-effacer>Effacer les filtres</a>
+  {% else %}<b>Aucun prestataire pour l'instant</b><p>Ajoute ton premier partenaire.</p>{% if user.est_organisateur %}<a class="pl-btn encre" href="{% url 'prestataires:creer' %}">+ Nouveau prestataire</a>{% endif %}{% endif %}
+</div>
+{% endif %}
+</div>
+
+{# Comparateur (3 au plus, localStorage) #}
+<div class="pl-barre-cmp" data-pl-barre hidden><span>Comparer</span><div class="pl-mini" data-pl-mini></div>
+  <button class="pl-btn pt" type="button" data-pl-go>Comparer →</button><button class="pl-btn ghost pt" type="button" data-pl-vider aria-label="Vider le comparateur">✕</button></div>
+<div class="pl-voile" data-pl-voile hidden></div>
+<div class="pl-tableau" data-pl-tableau role="dialog" aria-modal="true" aria-labelledby="pl-tab-titre" hidden>
+  <button class="pl-x" type="button" data-pl-fermer aria-label="Fermer">✕</button><h3 id="pl-tab-titre">Face à <em>face</em></h3><div class="pl-grille-c" data-pl-grille-c></div></div>
+<div class="pl-toast" data-pl-toast role="status" aria-live="polite"></div>
+</div>
+{% endblock %}
+{% block extra_js %}{{ block.super }}<script src="{% static 'prestataires/js/liste.js' %}?v=4" defer></script>{% endblock %}

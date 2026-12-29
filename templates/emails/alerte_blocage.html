@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Plusieurs tentatives ont échoué : connexion bloquée {{ minutes }} minutes.{% endblock %}
+{% block surtitre %}Sécurité du compte{% endblock %}
+{% block titre %}Connexion bloquée, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 16px 0;">Plusieurs tentatives de connexion à votre compte Évenza ont échoué. Par sécurité, la connexion est bloquée pendant <strong>{{ minutes }} minutes</strong>.</p>
+<p style="margin:0 0 16px 0;">Si c'était vous, patientez puis réessayez, ou choisissez un nouveau mot de passe.</p>
+<p style="margin:0 0 20px 0;">Si ce n'était pas vous, votre mot de passe n'a pas été trouvé : vous pouvez tout de même le changer par précaution.</p>
+{% endblock %}
+{% block raison %}Vous recevez cet e-mail pour protéger votre compte : un seul message est envoyé par période de blocage.{% endblock %}

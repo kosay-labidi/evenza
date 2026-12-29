@@ -1,0 +1,51 @@
+{% extends "ressources/base.html" %}
+{% block title %}Disponibilités · Ressources{% endblock %}
+{% block heading %}Disponibilités{% endblock %}
+{% block intro_wrap %}<p>Quelles ressources sont libres pendant une période donnée ?</p>{% endblock %}
+{% block page_actions %}<a class="btn ghost" href="{% url 'ressources:liste' %}">← Liste</a>{% endblock %}
+{% block content %}
+<section class="panel res-panneau-form">
+  <form class="form res-grille" method="get">
+    {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% for field in form %}
+      <div class="field{% if field.errors %} has-error{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for e in field.errors %}<small class="err">{{ e }}</small>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="actions"><button class="btn primary" type="submit">Vérifier</button></div>
+  </form>
+</section>
+
+{% if lignes is not None %}
+<div style="margin-top:24px">
+  {% if lignes %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th><span class="sr-only">Photo</span></th><th>Ressource</th><th>Catégorie</th><th>Stock total</th><th>Déjà affectée</th><th>Disponible</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    {% for l in lignes %}
+      <tr>
+        <td>{% include "ressources/_photo.html" with ressource=l.ressource %}</td>
+        <td><a class="res-nom" href="{% url 'ressources:detail' l.ressource.pk %}">{{ l.ressource.nom }}</a></td>
+        <td>{{ l.ressource.get_categorie_display }}</td>
+        <td>{{ l.ressource.quantite_totale }}</td>
+        <td>{{ l.affectee }}</td>
+        <td>
+          {% if l.utilisable %}
+            <span class="badge{% if l.disponible > 0 %} ok{% else %} err{% endif %}">{{ l.disponible }}</span>
+          {% else %}
+            <span class="badge warn">{{ l.ressource.get_etat_display }}</span>
+          {% endif %}
+        </td>
+        <td><a class="btn ghost sm" href="{% url 'ressources:detail' l.ressource.pk %}">Voir</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+    {% include "partials/empty_state.html" with icone="ressources" titre="Aucune ressource" texte="Aucune ressource dans cette catégorie." %}
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

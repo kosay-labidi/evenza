@@ -1,0 +1,8 @@
+{% comment %}Tâche 17 : « Continuer avec Google ». Affiché seulement si Google est configuré dans .env
+   (context processor utilisateurs.google.contexte). POST : le jeton CSRF protège le départ vers Google.{% endcomment %}
+{% if google_connexion_active %}
+<form method="post" action="{% url 'google_login' %}" class="bouton-google-form">{% csrf_token %}
+  <input type="hidden" name="process" value="login">{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <button type="submit" class="bouton-google">{% include "partials/logo_google.html" with taille=18 %}<span>Continuer avec Google</span></button>
+</form>
+{% endif %}

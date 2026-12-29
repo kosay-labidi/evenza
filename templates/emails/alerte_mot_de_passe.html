@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Mot de passe modifié le {{ moment|date:"j F Y à H:i" }}. Ce n'était pas vous ? Réagissez tout de suite.{% endblock %}
+{% block surtitre %}Sécurité du compte{% endblock %}
+{% block titre %}Mot de passe modifié, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 16px 0;">Le mot de passe de votre compte Évenza a été modifié le <strong>{{ moment|date:"j F Y à H:i" }}</strong> (heure de Tunis).</p>
+<p style="margin:0 0 16px 0;">Si vous êtes à l'origine de ce changement, vous n'avez rien à faire.</p>
+<p style="margin:0 0 20px 0;"><strong>Si vous n'êtes pas à l'origine de ce changement, réinitialisez votre mot de passe immédiatement.</strong></p>
+{% endblock %}
+{% block raison %}Vous recevez cet e-mail pour protéger votre compte : chaque changement de mot de passe vous est signalé.{% endblock %}

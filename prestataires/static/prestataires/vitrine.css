@@ -1,0 +1,206 @@
+/* Évenza · la maison des prestataires en 3D (prestataires/vitrine.html), d'après la maquette « vitrine-maison ».
+   Toutes les classes sont préfixées « vz- » (pas de conflit avec .ch / .cal de boutons.css).
+   Palette Champagne seulement : #F7F2EA #FFFDF8 #E5D5C3 #C5A880 #A58A68 #38302C, #B5533C pour urgent / complet ;
+   fond de nuit #241D1A. Polices : Bodoni Moda, Manrope, Caveat. */
+body.vz-page{--ivoire:#F7F2EA;--creme:#FFFDF8;--sable:#E5D5C3;--or:#C5A880;--bronze:#A58A68;--encre:#38302C;
+ --rouge:#B5533C;--nuit:#241D1A;--doux:rgba(56,48,44,.72);--verre:rgba(255,253,248,.86);
+ --ombre:0 6px 18px rgba(56,48,44,.12);--ease:cubic-bezier(.22,.9,.28,1);
+ height:100%;overflow:hidden;background:var(--ivoire);font-family:Manrope,sans-serif;color:var(--encre);margin:0;padding:0;
+ transition:background .9s}
+body.vz-page.vz-nuit{background:var(--nuit)}
+html:has(body.vz-page){height:100%;overflow:hidden}
+/* remise à zéro sans poids (:where) : les règles .vz-… gardent la main sur style.css */
+:where(body.vz-page) *{box-sizing:border-box;margin:0;padding:0}
+:where(body.vz-page) button{font-family:inherit;cursor:pointer;text-transform:none;letter-spacing:normal;min-height:0;min-width:0;line-height:normal}
+:where(body.vz-page) a{color:inherit;text-decoration:none}
+body.vz-page h1,body.vz-page h2,body.vz-page h3{text-transform:none;letter-spacing:normal;color:inherit;margin:0;line-height:1.05}
+body.vz-page select,body.vz-page input{width:auto;min-height:0;box-shadow:none}
+body.vz-page :focus-visible{outline:2px solid var(--or);outline-offset:3px}
+.vz-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.vz-cache{opacity:0!important;pointer-events:none!important}
+
+/* ---- scène ---- */
+.vz-scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.vz-ui{position:fixed;z-index:5}
+.vz-chargement{position:fixed;inset:0;z-index:30;background:var(--ivoire);display:grid;place-items:center;transition:opacity .8s}
+.vz-chargement div{text-align:center;font:italic 22px 'Bodoni Moda',serif;color:var(--bronze)}
+.vz-chargement i{display:block;width:120px;height:2px;background:var(--sable);margin:14px auto 0;overflow:hidden;position:relative}
+.vz-chargement i:after{content:"";position:absolute;inset:0;width:40%;background:var(--or);animation:vz-barre 1.1s ease-in-out infinite}
+@keyframes vz-barre{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+
+/* ---- haut ---- */
+.vz-haut-g{top:20px;left:24px;display:flex;align-items:center;gap:10px}
+.vz-retour{width:38px;height:38px;border-radius:50%;background:var(--verre);backdrop-filter:blur(8px);display:grid;place-items:center;color:var(--encre);font-size:16px;box-shadow:var(--ombre);transition:transform .3s var(--ease)}
+.vz-retour:hover{transform:translateX(-2px);color:var(--encre)}
+.vz-mono{width:34px;height:34px;border-radius:50%;background:var(--encre);color:var(--or);display:grid;place-items:center;font:italic 19px 'Bodoni Moda',serif}
+.vz-marque{font:600 14px Manrope;letter-spacing:.32em;transition:color .8s}
+.vz-haut-d{top:20px;right:24px;display:flex;gap:8px;align-items:center}
+.vz-evt select{border:0;border-radius:999px;background:var(--verre);backdrop-filter:blur(8px);box-shadow:var(--ombre);font:600 12px Manrope;color:var(--encre);padding:10px 16px;max-width:260px;cursor:pointer;appearance:auto;background-image:none}
+.vz-rond{width:40px;height:40px;border-radius:50%;border:0;background:var(--verre);backdrop-filter:blur(8px);box-shadow:var(--ombre);position:relative;font-size:16px;color:var(--encre);transition:background .4s,color .4s,transform .3s var(--ease)}
+.vz-rond:hover{transform:translateY(-1px)}
+.vz-rond[aria-pressed="true"]{background:var(--encre);color:var(--or)}
+.vz-rond sup{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:99px;background:var(--rouge);color:var(--creme);font:700 10px/18px Manrope;text-align:center;display:none;padding:0 4px}
+body.vz-nuit .vz-marque{color:var(--ivoire)}
+
+/* ---- titre de salle ---- */
+.vz-titre{top:66px;left:0;right:0;text-align:center;pointer-events:none;transition:opacity .6s,transform .6s var(--ease)}
+.vz-titre small{display:block;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--bronze);font-weight:700}
+.vz-titre h2{font:italic 400 clamp(40px,5vw,66px)/1.05 'Bodoni Moda',serif;margin-top:4px;transition:color .8s}
+.vz-titre.vz-cache{transform:translateY(-12px)}
+body.vz-nuit .vz-titre h2{color:var(--ivoire)}body.vz-nuit .vz-titre small{color:var(--sable)}
+
+/* ---- héro ---- */
+.vz-hero{left:0;top:0;bottom:0;width:min(640px,100vw);padding:0 32px 140px 6vw;display:flex;flex-direction:column;justify-content:flex-end;
+ background:linear-gradient(90deg,rgba(247,242,234,.95) 0%,rgba(247,242,234,.72) 55%,rgba(247,242,234,0));transition:opacity .8s,transform .8s var(--ease)}
+.vz-hero-sur{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--bronze);margin-bottom:14px}
+.vz-hero h1{font:400 clamp(40px,5.4vw,74px)/1.02 'Bodoni Moda',serif;letter-spacing:-.01em;color:var(--encre)}
+.vz-hero h1 em{font-style:italic;color:var(--bronze)}
+.vz-hero p{margin:16px 0 24px;color:var(--doux);max-width:390px;font-size:14px;line-height:1.6}
+.vz-go{align-self:flex-start;display:inline-flex;align-items:center;gap:12px;border:0;background:var(--encre);color:var(--ivoire);border-radius:999px;padding:6px 6px 6px 22px;font:600 14px Manrope;transition:transform .35s var(--ease),box-shadow .35s}
+.vz-go:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(56,48,44,.22);color:var(--ivoire)}
+.vz-go i{width:36px;height:36px;border-radius:50%;background:var(--or);display:grid;place-items:center;font-style:normal;color:var(--creme)}
+.vz-hero.vz-cache{transform:translateY(20px)}
+body.vz-nuit .vz-hero{background:linear-gradient(90deg,rgba(36,29,26,.92) 0%,rgba(36,29,26,.6) 55%,rgba(36,29,26,0))}
+body.vz-nuit .vz-hero h1{color:var(--ivoire)}body.vz-nuit .vz-hero p{color:var(--sable)}
+
+/* ---- micro-textes (Caveat) ---- */
+.vz-astuce{bottom:86px;left:50%;transform:translateX(-50%);font:600 21px 'Caveat',cursive;color:var(--bronze);pointer-events:none;transition:opacity .6s;white-space:nowrap}
+body.vz-nuit .vz-astuce{color:var(--sable)}
+.vz-astuce.vz-astuce-haut{bottom:auto;top:76px;left:26px;transform:none}
+
+/* ---- barre des salles ---- */
+.vz-nav{bottom:22px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;max-width:calc(100vw - 24px);
+ background:var(--verre);backdrop-filter:blur(10px);border-radius:999px;padding:5px 8px;box-shadow:0 8px 24px rgba(56,48,44,.14);
+ overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+.vz-nav::-webkit-scrollbar{display:none}
+.vz-nav button{flex:none;border:0;background:none;padding:9px 14px;font:500 13px Manrope;color:var(--doux);border-radius:999px;position:relative;scroll-snap-align:center;transition:color .3s,background .3s;white-space:nowrap}
+.vz-nav button:hover{color:var(--encre);background:rgba(229,213,195,.45)}
+.vz-nav button[aria-current="true"]{color:var(--encre)}
+.vz-nav button[aria-current="true"]:after{content:"";position:absolute;left:14px;right:14px;bottom:4px;height:1.5px;background:var(--or)}
+.vz-nav .vz-nav-patio{border:1px solid var(--sable);margin-right:4px}
+.vz-nb{display:inline-block;margin-left:6px;font-size:10px;font-weight:700;color:var(--bronze);vertical-align:1px}
+
+/* ---- étiquette (ticket) ---- */
+.vz-tag{top:50%;right:5vw;width:330px;max-height:calc(100vh - 140px);overflow:auto;transform:translate(130%,-50%) rotate(4deg);visibility:hidden;
+ transition:transform .7s cubic-bezier(.2,.9,.3,1.1),visibility 0s .7s;background:var(--creme);border-radius:6px 6px 16px 16px;padding:30px 22px 16px;
+ box-shadow:0 24px 60px rgba(56,48,44,.25);scrollbar-width:thin}
+.vz-tag.vz-on{transform:translate(0,-50%) rotate(-1.2deg);visibility:visible;transition:transform .7s cubic-bezier(.2,.9,.3,1.1),visibility 0s}
+.vz-tag:before{content:"";position:absolute;top:10px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid var(--or);background:var(--ivoire)}
+.vz-x{position:absolute;top:10px;right:12px;border:0;background:none;font-size:16px;color:var(--bronze);width:30px;height:30px;border-radius:50%}
+.vz-x:hover{background:var(--ivoire)}
+.vz-tag-sur{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--bronze);font-weight:700}
+.vz-tag h3{font:400 26px/1.1 'Bodoni Moda',serif;margin:4px 0 6px}
+.vz-tag-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--doux)}
+.vz-tag-spec{font:500 18px/1.2 'Caveat',cursive;color:var(--bronze);margin:8px 0 2px}
+.vz-tag-spec:empty{display:none}
+.vz-tag-px{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding-top:10px;border-top:1px dashed var(--sable)}
+.vz-tag-px b{font:italic 400 26px 'Bodoni Moda',serif}
+.vz-tag-px span{font-size:11px;color:var(--doux);text-align:right}
+.vz-lab{display:block;font-size:11px;font-weight:700;color:var(--encre);margin:14px 0 6px}
+.vz-formules{display:grid;gap:6px}
+.vz-formules button{display:flex;justify-content:space-between;gap:10px;align-items:baseline;text-align:left;border:1px solid var(--sable);background:var(--creme);border-radius:10px;padding:8px 12px;transition:border-color .25s,background .25s}
+.vz-formules button b{font:600 12.5px Manrope;display:block}
+.vz-formules button small{font-size:11px;color:var(--doux)}
+.vz-formules button em{font:italic 14px 'Bodoni Moda',serif;white-space:nowrap}
+.vz-formules button[aria-checked="true"]{border-color:var(--encre);background:var(--ivoire)}
+.vz-cr{display:flex;gap:5px}
+.vz-cr button{flex:1;border:1px solid var(--sable);background:var(--creme);border-radius:99px;padding:7px 0;font:600 11px Manrope;color:var(--encre);transition:background .25s,color .25s}
+.vz-cr button[aria-checked="true"]{background:var(--encre);color:var(--ivoire);border-color:var(--encre)}
+.vz-cr button:disabled{opacity:.4;text-decoration:line-through;cursor:not-allowed}
+.vz-qte{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.vz-qte .vz-lab{margin:8px 0 0}
+.vz-qte div{display:flex;align-items:center;gap:6px;border:1px solid var(--sable);border-radius:99px;padding:3px 8px;margin-top:8px}
+.vz-qte button{border:0;background:none;font-size:16px;color:var(--bronze);width:24px;height:24px}
+.vz-qte input{border:0!important;background:none!important;width:64px;text-align:center;font:700 14px Manrope;color:var(--encre);padding:0!important;-moz-appearance:textfield}
+.vz-qte input::-webkit-inner-spin-button{display:none}
+.vz-ajout{width:100%;margin-top:16px;border:0;border-radius:999px;padding:13px;background:var(--encre);color:var(--ivoire);font:600 13px Manrope;transition:background .3s,opacity .3s}
+.vz-ajout:hover:not(:disabled){opacity:.9}
+.vz-ajout.vz-ok{background:var(--bronze)}
+.vz-ajout:disabled{opacity:.45;cursor:not-allowed}
+.vz-fiche-lien{display:block;text-align:center;font-size:11.5px;font-weight:600;color:var(--bronze);margin-top:10px}
+.vz-fiche-lien:hover{color:var(--encre)}
+.vz-pied{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:10px;border-top:1px dashed var(--sable);font:600 9px ui-monospace,monospace;color:var(--bronze)}
+.vz-code-barre{height:22px;width:90px;background:repeating-linear-gradient(90deg,var(--encre) 0 1px,transparent 1px 3px,var(--encre) 3px 5px,transparent 5px 6px,var(--encre) 6px 7px,transparent 7px 10px)}
+.vz-fleche{position:fixed;top:50%;z-index:5;width:44px;height:44px;margin-top:-22px;border-radius:50%;border:0;background:var(--verre);box-shadow:var(--ombre);font-size:18px;color:var(--encre);display:none}
+.vz-fleche.vz-on{display:block}
+#vzFg{left:4vw}#vzFd{right:calc(5vw + 350px)}
+
+/* ---- pastilles de statut ---- */
+.vz-pastille{display:inline-flex;align-items:center;gap:6px;font:700 10px Manrope;letter-spacing:.08em;text-transform:uppercase;padding:4px 9px;border-radius:99px;background:var(--ivoire);color:var(--encre);white-space:nowrap}
+.vz-pastille:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.vz-pastille[data-s="libre"]{color:var(--encre)}.vz-pastille[data-s="libre"]:before{background:var(--or)}
+.vz-pastille[data-s="option"]{color:var(--bronze)}
+.vz-pastille[data-s="complet"]{color:var(--rouge)}
+.vz-pastille[data-s="confirme"],.vz-pastille[data-s="demande"]{background:var(--encre);color:var(--ivoire)}
+.vz-pastille[data-s="confirme"]:before,.vz-pastille[data-s="demande"]:before{background:var(--or)}
+
+/* ---- ma sélection ---- */
+.vz-sac{top:0;right:0;bottom:0;width:min(390px,92vw);background:var(--creme);transform:translateX(105%);visibility:hidden;transition:transform .55s var(--ease),visibility 0s .55s;
+ display:flex;flex-direction:column;padding:24px;box-shadow:-20px 0 50px rgba(56,48,44,.18);z-index:8}
+.vz-sac.vz-on{transform:none;visibility:visible;transition:transform .55s var(--ease),visibility 0s}
+.vz-sac h3{font:400 30px 'Bodoni Moda',serif}.vz-sac h3 span{font:500 12px Manrope;color:var(--bronze);margin-left:8px}
+.vz-sac .vz-x{top:20px;right:18px}
+.vz-sac-l{overflow:auto;flex:1;margin-top:8px}
+.vz-ligne{display:grid;grid-template-columns:54px 1fr auto;gap:12px;padding:14px 0;border-bottom:1px solid var(--sable);align-items:center}
+.vz-ligne .vz-im{width:54px;height:54px;border-radius:8px;background:var(--sable) center/cover}
+.vz-ligne b{font:400 16px 'Bodoni Moda',serif;display:block}.vz-ligne span{font-size:11px;color:var(--doux)}
+.vz-ligne .vz-p{text-align:right;font-size:13px;white-space:nowrap}
+.vz-ligne .vz-p button{display:block;border:0;background:none;font-size:11px;color:var(--rouge);margin:4px 0 0 auto}
+.vz-ligne .vz-err{grid-column:1/-1;font-size:11.5px;color:var(--rouge);background:rgba(181,83,60,.07);border-radius:8px;padding:6px 10px}
+.vz-sac .vz-vide{font:italic 18px 'Bodoni Moda',serif;color:var(--bronze);margin-top:30px}
+.vz-bas{padding-top:16px}
+.vz-tot{display:flex;justify-content:space-between;align-items:baseline}.vz-tot b{font:400 26px 'Bodoni Moda',serif}
+.vz-bas p{font-size:11px;color:var(--doux);margin:4px 0 0}
+.vz-voile{position:fixed;inset:0;background:rgba(56,48,44,.25);z-index:7;opacity:0;pointer-events:none;transition:opacity .4s}.vz-voile.vz-on{opacity:1;pointer-events:auto}
+
+/* ---- toast (aria-live) ---- */
+.vz-toast{position:fixed;left:50%;top:22px;transform:translate(-50%,-30px);opacity:0;background:var(--encre);color:var(--ivoire);padding:11px 20px;border-radius:18px;font-size:13px;z-index:20;transition:opacity .35s,transform .35s var(--ease);pointer-events:none;max-width:min(560px,92vw);text-align:center}
+.vz-toast.vz-on{opacity:1;transform:translate(-50%,0)}
+.vz-toast.vz-erreur{background:var(--rouge)}
+
+/* ---- sans WebGL : cartes ---- */
+.vz-cartes{position:fixed;inset:0;overflow:auto;padding:110px 6vw 120px;background:var(--ivoire);z-index:2}
+.vz-sans3d-msg{font:600 22px 'Caveat',cursive;color:var(--bronze);margin-bottom:12px}
+.vz-groupe{margin:28px 0 8px;scroll-margin-top:90px}
+.vz-groupe h2{font:italic 400 34px 'Bodoni Moda',serif}
+.vz-groupe small{display:block;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--bronze);font-weight:700}
+.vz-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;margin-top:14px}
+.vz-carte{display:block;width:100%;text-align:left;border:0;background:var(--creme);border-radius:12px;overflow:hidden;box-shadow:var(--ombre);transition:transform .35s var(--ease),box-shadow .35s}
+.vz-carte:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(56,48,44,.16)}
+.vz-carte .vz-im{aspect-ratio:4/3;background:var(--sable) center/cover;border-bottom:3px solid var(--or)}
+.vz-carte div{padding:12px 14px}
+.vz-carte b{font:400 18px 'Bodoni Moda',serif;display:block}
+.vz-carte span{font-size:12px;color:var(--doux)}
+.vz-carte .vz-pastille{margin-top:8px}
+.vz-carte-vide{font:italic 16px 'Bodoni Moda',serif;color:var(--bronze)}
+
+/* ---- sans événement ---- */
+.vz-sans-evt{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:0 8vw;gap:18px;background:var(--ivoire)}
+.vz-sans-evt .vz-retour{position:fixed;top:20px;left:24px}
+.vz-sans-evt h1{font:400 clamp(36px,5vw,64px)/1.05 'Bodoni Moda',serif}.vz-sans-evt h1 em{color:var(--bronze)}
+.vz-sans-evt p{color:var(--doux);max-width:420px}
+.vz-noscript{position:fixed;inset:auto 0 0;padding:16px;background:var(--creme);text-align:center;z-index:40}
+
+/* ---- mobile : barre défilante, étiquette en panneau du bas ---- */
+@media (max-width:760px){
+ .vz-haut-g{left:14px;top:14px}.vz-haut-d{right:14px;top:14px}.vz-marque{display:none}
+ .vz-evt select{max-width:44vw;padding:9px 12px}
+ .vz-titre{top:64px}
+ .vz-hero{width:100vw;padding:0 22px 120px;background:linear-gradient(0deg,rgba(247,242,234,.97) 0%,rgba(247,242,234,.85) 45%,rgba(247,242,234,0) 80%)}
+ body.vz-nuit .vz-hero{background:linear-gradient(0deg,rgba(36,29,26,.95) 0%,rgba(36,29,26,.8) 45%,rgba(36,29,26,0) 80%)}
+ .vz-nav{left:12px;right:12px;transform:none;max-width:none;bottom:14px;border-radius:22px}
+ .vz-nav button{padding:9px 11px;font-size:12.5px}
+ .vz-astuce{bottom:72px}
+ .vz-tag{top:auto;bottom:0;left:0;right:0;width:auto;max-height:64vh;border-radius:20px 20px 0 0;padding:30px 20px 20px;
+  transform:translateY(105%);transition:transform .5s var(--ease),visibility 0s .5s}
+ .vz-tag.vz-on{transform:none;transition:transform .5s var(--ease),visibility 0s}
+ .vz-tag:before{top:10px;width:40px;height:4px;margin-left:-20px;border:0;border-radius:4px;background:var(--sable)}
+ .vz-fleche{top:auto;bottom:calc(64vh + 10px);margin:0;width:38px;height:38px}
+ #vzFg{left:12px}#vzFd{right:12px}
+ .vz-cartes{padding:90px 16px 110px}
+}
+
+/* ---- mouvement réduit : pas d'animation automatique ---- */
+@media (prefers-reduced-motion:reduce){
+ body.vz-page *,body.vz-page *:before,body.vz-page *:after{transition-duration:.01ms!important;animation:none!important}
+}

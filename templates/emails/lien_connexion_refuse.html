@@ -1,0 +1,9 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Pour ce compte, connectez-vous avec votre mot de passe ou Face ID.{% endblock %}
+{% block surtitre %}Connexion{% endblock %}
+{% block titre %}Connexion par lien, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 16px 0;">Vous avez demandé un lien de connexion. Pour protéger ce compte, la connexion par lien n'y est pas disponible.</p>
+<p style="margin:0 0 20px 0;">Connectez-vous avec <strong>votre mot de passe</strong> ou avec <strong>Face ID</strong> sur la page de connexion. Si vous n'avez rien demandé, ignorez cet e-mail.</p>
+{% endblock %}
+{% block raison %}Vous recevez cet e-mail car une connexion par lien a été demandée pour votre adresse.{% endblock %}

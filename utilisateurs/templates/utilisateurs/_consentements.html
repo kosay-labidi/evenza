@@ -1,0 +1,6 @@
+{% comment %} Tâche 26 : historique des consentements (preuve : jamais modifié ; IP effacée à l'anonymisation) {% endcomment %}
+<section class="panel" aria-labelledby="t-consentements" id="consentements">
+  <div class="panel-head"><h2 id="t-consentements">Consentements</h2><span class="muted small">{{ consentements|length }}</span></div>
+  {% if consentements %}<ul class="lg-consentements">{% for c in consentements %}<li><b>{{ c.document.get_type_display }}</b> · version {{ c.document.version }} · <span class="muted">acceptée le {{ c.accepte_le|date:"d/m/Y à H:i" }} ({{ c.get_methode_display|lower }})</span></li>{% endfor %}</ul>
+  {% else %}{% include "utilisateurs/_vide.html" with icone="document" texte="Aucun consentement enregistré : il sera demandé à la prochaine connexion." %}{% endif %}
+</section>

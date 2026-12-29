@@ -1,0 +1,8 @@
+<nav class="occ-nav" aria-label="Période affichée">
+  <a class="btn ghost sm" href="?debut={{ precedent|date:"Y-m-d" }}&jours={{ nb }}">← Précédent</a>
+  <a class="btn ghost sm" href="?jours={{ nb }}">Aujourd’hui</a>
+  <a class="btn ghost sm" href="?debut={{ suivant|date:"Y-m-d" }}&jours={{ nb }}">Suivant →</a>
+  <span class="occ-sep" aria-hidden="true"></span>
+  <span class="muted small">Afficher :</span>
+  {% for n in choix_jours %}<a class="btn ghost sm{% if n == nb %} actif{% endif %}" href="?debut={{ debut|date:"Y-m-d" }}&jours={{ n }}"{% if n == nb %} aria-current="true"{% endif %}>{{ n }} jours</a>{% endfor %}
+</nav>

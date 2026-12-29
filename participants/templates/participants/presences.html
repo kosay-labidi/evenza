@@ -1,0 +1,26 @@
+{% extends "list_base.html" %}{% block title %}Présences{% endblock %}
+{% block eyebrow %}{{ evenement }}{% endblock %}{% block heading %}Présences{% endblock %}
+{% block intro %}Pointage des participants confirmés. Le scan du QR code ou la saisie du code reste possible depuis le check-in.{% if not commence %} <b>L'événement commence le {{ debut|date:"d/m/Y à H:i" }} : le pointage sera possible à partir de cette heure.</b>{% endif %}{% endblock %}
+{% block page_actions %}<a class="btn primary" href="{% url 'participants:checkin' evenement.pk %}">Check-in</a><a class="btn ghost" href="{% url 'participants:badges_evenement' evenement.pk %}">Badges</a><a class="btn ghost" href="{% url 'participants:liste' evenement.pk %}">← Participants</a>{% endblock %}
+{% block filters %}
+<div class="pe-stats no-print">
+  <a class="pe-stat {% if not etat %}on{% endif %}" href="{{ request.path }}"><b>{{ compte.total }}</b>Confirmés</a>
+  <a class="pe-stat {% if etat == 'present' %}on{% endif %}" href="?etat=present"><b>{{ compte.presents }}</b>Présents</a>
+  <a class="pe-stat {% if etat == 'absent' %}on{% endif %}" href="?etat=absent"><b>{{ compte.absents }}</b>Absents</a>
+  <a class="pe-stat {% if etat == 'attendu' %}on{% endif %}" href="?etat=attendu"><b>{{ compte.attendus }}</b>Attendus</a>
+</div>
+{% endblock %}
+{% block list %}{% include "participants/_pe_style.html" %}
+{% if inscriptions %}<div class="table-wrap"><table class="table"><thead><tr><th>Participant</th><th>Billet</th><th>Catégorie</th><th>Pointage</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
+{% for i in inscriptions %}<tr>
+  <td><a href="{% url 'participants:inscription_detail' i.pk %}">{{ i.participant }}</a></td>
+  <td>{% if i.type_billet %}{{ i.type_billet.nom }}{% else %}Entrée{% endif %} × {{ i.quantite }}</td>
+  <td><span class="pe-cat {{ i.categorie|lower }}">{{ i.get_categorie_display }}</span></td>
+  <td>{% if not commence %}<span class="badge attente">À venir</span>{% elif i.present %}<span class="badge confirmee">Présent</span>{% elif i.absent %}<span class="badge annulee">Absent</span>{% else %}<span class="badge attente">Attendu</span>{% endif %}</td>
+  <td class="row-actions">{% if commence %}<form method="post" action="{% url 'participants:presence_action' i.pk %}" class="inline">{% csrf_token %}
+    {% if not i.present %}<button class="btn ghost sm" name="action" value="present" type="submit">Présent</button>{% endif %}
+    {% if not i.present and not i.absent %}<button class="btn ghost sm" name="action" value="absent" type="submit">Absent</button>{% endif %}
+    {% if i.present or i.absent %}<button class="btn ghost sm" name="action" value="reset" type="submit">Réinitialiser</button>{% endif %}</form>{% endif %}</td>
+</tr>{% endfor %}</tbody></table></div>
+{% else %}{% include "partials/empty_state.html" with icone="participants" titre="Aucun participant" texte="Aucune réservation confirmée ne correspond à ce filtre." %}{% endif %}
+{% endblock %}

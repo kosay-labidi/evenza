@@ -1,8 +1,9 @@
-{% extends "base.html" %}{% block title %}Réserver · {{ evenement.titre }}{% endblock %}
+{% extends "base.html" %}{% load participants_badges %}{% block title %}Réserver · {{ evenement.titre }}{% endblock %}
 {% block content %}
 <section class="resa">
   <ol class="stepper"><li class="on"><b>1</b><span>Billets</span></li><li><b>2</b><span>Récapitulatif</span></li><li><b>3</b><span>Votre billet</span></li></ol>
   {% include "participants/_resa_head.html" %}
+  {% badge_places evenement.places_restantes as badge_evt %}{% if badge_evt %}<p class="center">{{ badge_evt }}{% if not evenement.places_restantes %} <small class="muted">Votre réservation ira sur la liste d'attente.</small>{% endif %}</p>{% endif %}
   <form method="post" class="card form" id="resaForm">{% csrf_token %}
     {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
     {% if evenement.types_billet.exists %}
@@ -13,18 +14,27 @@
           <input type="radio" name="type_billet" value="{{ t.pk }}" data-prix="{{ t.prix|stringformat:'s' }}" {% if form.type_billet.value|stringformat:'s' == t.pk|stringformat:'s' or not form.type_billet.value and forloop.first %}checked{% endif %} {% if t.restants == 0 %}disabled{% endif %}>
           <span class="tkt-in"><b>{{ t.nom }}</b><small>{{ t.description|default:"—" }}</small>
             <em>{% if t.prix %}{{ t.prix|floatformat:0 }} DT{% else %}Gratuit{% endif %}</em>
-            {% if t.restants is not None %}<small class="muted">{% if t.restants %}{{ t.restants }} restant(s){% else %}Épuisé{% endif %}</small>{% endif %}</span>
+            {% if t.restants is not None %}<small class="muted">{% if t.restants %}{{ t.restants }} restant(s){% else %}Épuisé{% endif %}</small>{% endif %}
+            {% badge_places t.restants %}</span>
         </label>
         {% endfor %}
       </div>
     {% endif %}
     <div class="qty-row">
-      <label for="id_quantite"><b>Nombre de places</b><small class="muted"> (10 maximum)</small></label>
+      <label for="id_quantite"><b>Nombre de places</b><small class="muted"> ({{ evenement.groupe_max }} maximum)</small></label>
       <div class="qty"><button type="button" class="round" data-q="-1" aria-label="Moins">−</button>
-        <select name="quantite" id="id_quantite">{% for i in "123456789"|make_list %}<option value="{{ i }}" {% if form.quantite.value|stringformat:'s' == i %}selected{% endif %}>{{ i }}</option>{% endfor %}<option value="10" {% if form.quantite.value|stringformat:'s' == '10' %}selected{% endif %}>10</option></select>
+        <select name="quantite" id="id_quantite">{% for v, l in form.fields.quantite.choices %}<option value="{{ v }}" {% if form.quantite.value|stringformat:'s' == v|stringformat:'s' %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
         <button type="button" class="round" data-q="1" aria-label="Plus">+</button></div>
     </div>
-    <div class="total-row"><span>Total</span><b id="total" data-base="{{ evenement.prix|stringformat:'s' }}">—</b></div>
+    <div class="qty-row">
+      <label for="id_code_promo"><b>Code promo</b><small class="muted"> (facultatif)</small></label>
+      <input type="text" name="code_promo" id="id_code_promo" maxlength="20" autocomplete="off" style="text-transform:uppercase" value="{{ form.code_promo.value|default:'' }}">
+    </div>
+    {% if form.code_promo.errors %}<div class="msg error">{{ form.code_promo.errors|join:" " }}</div>{% endif %}
+    {% if evenement.early_actif and not evenement.types_billet.exists %}<p class="small muted">Tarif early-bird : {{ evenement.prix_early|floatformat:2 }} DT au lieu de {{ evenement.prix|floatformat:2 }} DT, jusqu'au {{ evenement.early_jusqu_au|date:"d/m/Y" }}.</p>{% endif %}
+    {% if evenement.acces == "invitation" %}<p class="small muted">Événement sur invitation : votre demande sera envoyée à l'organisateur.</p>{% endif %}
+    {% if evenement.age_min %}<p class="small muted">Réservé aux {{ evenement.age_min }} ans et plus.</p>{% endif %}
+    <div class="total-row"><span>Total</span><b id="total" data-base="{{ evenement.prix_unitaire|stringformat:'s' }}">—</b></div>
     <div class="actions"><button class="btn primary" type="submit">Continuer →</button><a class="btn ghost" href="{{ evenement.get_absolute_url }}">Retour</a></div>
   </form>
 </section>

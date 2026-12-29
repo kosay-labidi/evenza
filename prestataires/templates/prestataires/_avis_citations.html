@@ -1,0 +1,13 @@
+{% comment %} Avis des organisateurs, en citations. Variable : avis_liste (QuerySet d'Avis). {% endcomment %}
+{% if avis_liste %}
+<ul class="pr-esp-citations" role="list">{% for a in avis_liste %}
+  <li><figure class="pr-esp-citation">
+    {% if a.commentaire %}<blockquote><p>{{ a.commentaire|linebreaksbr }}</p></blockquote>{% else %}<blockquote><p class="pr-esp-muet">Avis sans commentaire.</p></blockquote>{% endif %}
+    <figcaption>
+      <span class="pr-esp-citation-note" aria-label="{{ a.note_moyenne|floatformat:1 }} sur 5"><span aria-hidden="true">★</span> {{ a.note_moyenne|floatformat:1 }}</span>
+      <span>Qualité {{ a.note_qualite }} · Ponctualité {{ a.note_ponctualite }} · Élégance {{ a.note_elegance }}</span>
+      <span class="pr-esp-muet">{{ a.reservation.evenement.titre }} · {{ a.date|date:"F Y" }}</span>
+    </figcaption>
+  </figure></li>{% endfor %}
+</ul>
+{% else %}<p class="pr-esp-muet">Aucun avis pour l'instant : les organisateurs pourront évaluer ce prestataire après leurs événements.</p>{% endif %}

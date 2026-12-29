@@ -1,0 +1,9 @@
+{% autoescape off %}Bonjour {{ prenom }},
+
+Vous avez demandé un lien de connexion. Pour protéger ce compte, la connexion par lien n'y est pas disponible.
+
+Connectez-vous avec votre mot de passe ou avec Face ID sur la page de connexion. Si vous n'avez rien demandé, ignorez cet e-mail.
+
+{% include "emails/_pied.txt" %}
+Vous recevez cet e-mail car une connexion par lien a été demandée pour votre adresse.
+{% endautoescape %}

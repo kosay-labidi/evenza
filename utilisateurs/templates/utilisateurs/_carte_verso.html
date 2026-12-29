@@ -1,0 +1,20 @@
+{% comment %}Tâche 19 : verso (fond crème). Le QR code n'encode que l'adresse de vérification signée : aucune donnée
+   personnelle. Score de sécurité repris de utilisateurs/centre_securite.py.{% endcomment %}
+<span class="cm-face cm-verso">
+  <span class="cm-cadre" aria-hidden="true"></span>
+  <span class="cm-qr">{{ carte.qr }}</span>
+  <span class="cm-verso-txt">
+    <span class="cm-titre">Pass d'accès Évenza</span>
+    <span class="cm-consigne">Présentez ce code <em>à l'accueil</em></span>
+    <span class="cm-score">
+      <svg class="cm-anneau" width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+        <circle class="cm-anneau-fond" cx="18" cy="18" r="{{ carte.anneau.rayon }}"/>
+        {% if carte.points %}<circle class="cm-anneau-arc" cx="18" cy="18" r="{{ carte.anneau.rayon }}" transform="rotate(-90 18 18)"
+                stroke-dasharray="{{ carte.anneau.circonference }}" stroke-dashoffset="{{ carte.anneau.decalage }}"/>{% endif %}
+      </svg>
+      <span><b>{{ carte.points }}/{{ carte.total }}</b> protections</span>
+    </span>
+    <span class="cm-numero">N° {{ carte.numero }}</span>
+  </span>
+  <span class="cm-reflet" aria-hidden="true"></span>
+</span>

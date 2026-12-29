@@ -1,0 +1,88 @@
+/* Notifications d'Évenza : messages (partials/messages.html) et suppression avec « Annuler »
+   (partials/suppression_carte.html). Cartes encre, accents or et sable ; --err seulement pour les erreurs.
+   Aucun vert. Variables de style.css uniquement. */
+
+/* ---- Pile fixe, en bas au centre (créée par notifications.js) ---- */
+.notifs{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));z-index:60;display:flex;flex-direction:column;
+  align-items:center;gap:10px;width:min(420px,calc(100vw - 32px));transform:translateX(-50%);pointer-events:none}
+.notifs>*{pointer-events:auto}
+.sup-zone{display:contents}
+
+/* ---- Messages : cartes encre ---- */
+.toasts{display:flex;flex-direction:column;gap:10px;margin-bottom:24px}      /* sans JavaScript : dans le flux */
+.toast{position:relative;display:flex;align-items:center;gap:12px;width:100%;max-width:420px;padding:12px 10px 12px 12px;
+  overflow:hidden;border-radius:18px;background:var(--ink);color:var(--cream);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--cream) 14%,transparent),var(--shadow-lg)}
+.toast-ico{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:50%;
+  background:color-mix(in srgb,var(--cream) 10%,transparent);color:var(--gold)}
+.toast-info .toast-ico,.toast-debug .toast-ico{color:var(--sand)}
+.toast-error .toast-ico{background:var(--err-bg);color:var(--err)}
+.toast-texte{flex:1;min-width:0;margin:0;font-size:14px;font-weight:500;line-height:1.45;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.toast-x,.sup-x{display:grid;place-items:center;width:32px;height:32px;flex:none;padding:0;border:0;border-radius:50%;
+  background:transparent;color:var(--sand);cursor:pointer;transition:background .25s var(--ease-out),color .25s var(--ease-out)}
+.toast-x:hover,.sup-x:hover{background:color-mix(in srgb,var(--cream) 12%,transparent);color:var(--cream)}
+.toast-x:focus-visible,.sup-x:focus-visible,.sup-annuler:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.toast-barre{position:absolute;left:0;right:0;bottom:0;height:2px;background:color-mix(in srgb,var(--cream) 8%,transparent)}
+.toast-barre i{display:block;height:100%;background:var(--gold);transform-origin:left;transform:scaleX(1)}
+.no-js .toast-x,.no-js .toast-barre{display:none}
+/* Dans la pile : entrée douce depuis le bas */
+.notifs .toast{opacity:0;transform:translateY(14px);transition:opacity .4s var(--ease-out),transform .4s var(--ease-out)}
+.notifs .toast.is-visible{opacity:1;transform:none}
+
+/* ---- Carte de suppression ---- */
+.sup-carte{display:flex;align-items:center;gap:14px;width:min(400px,100%);padding:12px 10px 12px 12px;border-radius:18px;
+  background:var(--ink);color:var(--cream);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--cream) 14%,transparent),var(--shadow-lg);
+  opacity:0;transform:translateY(24px);transition:opacity .4s var(--ease-out),transform .4s var(--ease-out)}
+.sup-carte.is-visible{opacity:1;transform:none}
+.sup-carte.is-envoi{opacity:.75}
+.sup-anneau{position:relative;display:grid;place-items:center;width:44px;height:44px;flex:none}
+.sup-anneau svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.sup-anneau circle{fill:none;stroke-width:3}
+.sup-anneau-fond{stroke:color-mix(in srgb,var(--cream) 12%,transparent)}
+.sup-anneau-val{stroke:var(--gold);stroke-linecap:round}
+.sup-anneau b{position:relative;font-family:var(--font-display);font-size:17px;font-weight:500;color:var(--gold);line-height:1}
+.sup-erreur-ico{display:none;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;background:var(--err-bg);color:var(--err)}
+.sup-carte.is-erreur .sup-anneau,.sup-carte.is-erreur .sup-annuler{display:none}
+.sup-carte.is-erreur .sup-erreur-ico{display:grid}
+.sup-carte.is-erreur [data-sup-titre]{color:var(--cream)}
+.sup-carte.is-erreur [data-sup-noms]{white-space:normal}
+.sup-texte{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.3}
+.sup-texte em{font-family:var(--font-display);font-style:italic;font-size:19px;color:var(--gold)}
+.sup-texte [data-sup-noms]{overflow:hidden;font-size:13.5px;color:var(--cream);text-overflow:ellipsis;white-space:nowrap}
+.sup-annuler{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:36px;padding:0 14px;border:0;
+  border-radius:var(--radius-pill);background:var(--gold);color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;
+  letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:background .25s var(--ease-out)}
+.sup-annuler:hover{background:var(--sand)}
+
+/* Pilule de confirmation */
+.sup-pilule{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:var(--radius-pill);background:var(--ink);
+  color:var(--cream);font-size:13.5px;font-weight:600;box-shadow:var(--shadow);opacity:0;transform:translateY(12px);
+  transition:opacity .4s var(--ease-out),transform .4s var(--ease-out)}
+.sup-pilule svg{color:var(--gold)}
+.sup-pilule.is-visible{opacity:1;transform:none}
+
+/* ---- Trace dans la liste (pointillés or) ---- */
+.sup-trace{list-style:none}
+.sup-trace>td{padding:6px 12px}
+.sup-trace-in{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:1.5px dashed var(--gold);
+  border-radius:var(--radius);color:var(--color-text-muted);font-size:13.5px}
+.sup-trace-in svg{flex:none;color:var(--bronze)}
+.sup-trace-in s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sup-trace-etat{flex:none}
+.sup-trace-annuler{margin-left:auto;padding:4px 6px;border:0;background:transparent;color:var(--bronze);font:inherit;font-size:13px;
+  font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.sup-trace-annuler:hover{color:var(--ink)}
+/* Retour après « Annuler » : éclat or qui s'efface */
+.sup-eclat{animation:sup-eclat 1.3s var(--ease-out) both}
+@keyframes sup-eclat{
+  from{background-color:color-mix(in srgb,var(--gold) 22%,transparent);box-shadow:inset 3px 0 0 var(--gold)}
+  to{background-color:transparent;box-shadow:inset 3px 0 0 transparent}
+}
+
+/* Mouvement réduit : pas de glissement, seulement des fondus */
+@media (prefers-reduced-motion:reduce){
+  .notifs .toast,.sup-carte,.sup-pilule{transform:none}
+}
+@media print{.notifs{display:none}}

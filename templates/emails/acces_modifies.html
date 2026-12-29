@@ -1,0 +1,11 @@
+{% extends "emails/base.html" %}
+{% block preheader %}{% if accorde %}Nouvel accès sur Évenza{% if date_fin %}, jusqu'au {{ date_fin|date:"j F Y" }}{% endif %}.{% else %}Un accès a été retiré de votre compte Évenza.{% endif %}{% endblock %}
+{% block surtitre %}Vos accès{% endblock %}
+{% block titre %}Vos accès ont changé, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 12px 0;">{% if accorde %}L'agence vous a accordé {{ droits|length|pluralize:"un nouvel accès,de nouveaux accès" }} :{% else %}{{ droits|length|pluralize:"Un accès vous a été retiré,Des accès vous ont été retirés" }} :{% endif %}</p>
+<ul style="margin:0 0 16px 0;padding-left:20px;">{% for d in droits %}<li style="margin:0 0 4px 0;"><strong>{{ d }}</strong></li>{% endfor %}</ul>
+{% if accorde %}<p style="margin:0 0 16px 0;">{% if date_fin %}Valable jusqu'au <strong>{{ date_fin|date:"j F Y" }}</strong> inclus.{% else %}Sans date de fin.{% endif %}</p>{% endif %}
+<p style="margin:0 0 20px 0;">Ces accès apparaissent dans votre espace dès votre prochaine page. Une question ? Contactez votre administrateur.</p>
+{% endblock %}
+{% block raison %}Vous recevez cet e-mail parce que vos accès à la plateforme ont changé.{% endblock %}

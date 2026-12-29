@@ -1,0 +1,227 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}Badge{% endblock %}
+{% block banner %}{% include "partials/banner.html" with sur_titre=evenement.titre titre="Badge" texte=peut_imprimer|yesno:"Badge nominatif de ce participant.,Votre badge nominatif. Il sera imprimé et remis par l'organisateur de l'événement." %}{% endblock %}
+{% block content %}
+{% include "participants/_badge_style.html" %}
+<script>
+/* Animation « badge enregistré » : armée AVANT le premier affichage, seulement juste après un enregistrement réussi
+   (témoin de session à usage unique : une simple actualisation ne la rejoue pas). Sans effet sinon. */
+(function () { try {
+  var k = "ez-badge-anim", v = sessionStorage.getItem(k);
+  if (!v) return;
+  sessionStorage.removeItem(k);
+  if (v !== "{{ i.pk }}") return;
+  window.__bgSaved = true;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  window.__bgArm = true;
+  document.documentElement.classList.add("bga-arm");
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+} catch (e) {} })();
+</script>
+<style>
+.bg-wrap{display:flex;flex-direction:column;align-items:center;gap:18px;padding:8px 0 24px}
+.bg-stage{display:flex;flex-direction:column;align-items:center;gap:12px}
+.bg-edit{width:min(100%,560px)}
+.bg-edit .bg-err{color:#B3392F;font-size:12.5px}
+.bg-edit .bg-rm{display:flex;gap:8px;align-items:center;font-size:13.5px}
+.bg-edit .actions{display:flex;gap:10px;flex-wrap:wrap}
+.bg-lock{max-width:560px;margin:10px auto;padding:22px 24px;border:1px solid #C5A880;border-radius:14px;background:#FBF3E6;color:#38302C}
+.bg-lock h2{margin:0 0 6px;font-size:1.1rem}.bg-lock p{margin:0 0 14px;color:#7A6C62}
+.bg-note{max-width:560px;text-align:center;color:#7A6C62;font-size:13.5px;margin:0}
+/* message de succès et mention « aperçu » */
+.bg-toast{display:none;align-items:center;gap:10px;padding:11px 20px;border-radius:99px;background:#38302C;color:#E5D5C3;font-size:14.5px;font-weight:600;letter-spacing:.02em;box-shadow:0 14px 30px -18px rgba(36,30,27,.7)}
+.bg-toast svg{flex:none;width:20px;height:20px;color:#C5A880}
+.bg-toast.on{display:inline-flex}
+.bg-draft{display:none;padding:4px 14px;border-radius:99px;background:#FBEFD9;border:1px solid #E5C99A;color:#7A5A1E;font-size:12.5px;font-weight:600}
+.bg-draft.on{display:inline-block}
+/* bouton avec état de chargement */
+.btn.is-loading{position:relative;pointer-events:none;opacity:.85}
+.btn.is-loading::before{content:"";display:inline-block;width:13px;height:13px;margin-right:9px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:bg-spin .8s linear infinite}
+@keyframes bg-spin{to{transform:rotate(360deg)}}
+/* avant l'animation : le badge est masqué (garde-fou : réapparaît seul après 8 s si le script échoue) */
+html.bga-arm .bg-card{visibility:hidden;animation:bga-failsafe 0s linear 8s forwards}
+@keyframes bga-failsafe{to{visibility:visible}}
+@media (prefers-reduced-motion:reduce){.btn.is-loading::before{animation-duration:2s}}
+{% if not peut_imprimer %}@media print{.app-shell{display:none!important}}{% endif %}
+{% if peut_imprimer %}@media print{
+  .app-foot{display:none!important}.app-shell{display:block!important}.app-main{display:block!important;margin:0!important;padding:0!important}.app-content{padding:0!important}
+  .bg-wrap{padding:0}.bg-card{box-shadow:none;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:A4;margin:10mm}
+}{% endif %}
+</style>
+
+{% if valide and verrouille %}
+<section class="bg-lock" role="alert"><h2>Document obligatoire</h2><p>Votre badge sera disponible dès que votre pièce d'identité aura été déposée. Il s'agit du seul document exigé pour cette réservation.</p><a class="btn primary" href="{% url 'participants:documents' i.pk %}">Déposer ma pièce d'identité</a></section>
+{% elif valide %}
+<div class="bg-wrap">
+  <div class="bg-stage" id="bg-stage">
+    <div class="bg-toast" id="bg-toast" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg><span>Badge mis à jour avec succès</span></div>
+    {% include "participants/_badge_carte.html" %}
+    <span class="bg-draft no-print" id="bg-draft">Aperçu — modifications non enregistrées</span>
+  </div>
+  <div class="actions no-print">
+    {% if peut_imprimer %}<button class="btn primary" type="button" onclick="window.print()">Imprimer ce badge</button>{% endif %}
+    <a class="btn ghost" href="{% if proprietaire and not peut_imprimer %}{% url 'participants:mes_inscriptions' %}{% else %}{% url 'participants:inscription_detail' i.pk %}{% endif %}">Retour</a></div>
+  {% if proprietaire and not peut_imprimer %}<p class="bg-note no-print">L'impression des badges est réservée à l'organisateur : vous pouvez consulter votre badge et le personnaliser ci-dessous.</p>{% endif %}
+  {% if proprietaire %}<section class="card narrow form-card bg-edit no-print"><form method="post" enctype="multipart/form-data" class="form" id="bg-form">{% csrf_token %}
+    <div class="panel-head"><h2>Personnaliser mon badge</h2></div>
+    {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% for f in form.visible_fields %}{% if f.name != "photo" and f.name != "supprimer_photo" %}
+    <div class="field{% if f.errors %} has-error{% endif %}"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% if f.help_text %}<small class="muted">{{ f.help_text }}</small>{% endif %}{% for e in f.errors %}<small class="err">{{ e }}</small>{% endfor %}</div>
+    {% endif %}{% endfor %}
+    <div class="field{% if form.photo.errors %} has-error{% endif %}">
+      <label for="{{ form.photo.id_for_label }}">{% if i.badge_photo %}Remplacer ma photo{% else %}Ajouter une photo à mon badge{% endif %} <span class="muted">(facultatif)</span></label>
+      {{ form.photo }}
+      <small class="muted">{{ form.photo.help_text }}</small>
+      <small class="bg-err err" id="bg-photo-err" role="alert">{% for e in form.photo.errors %}{{ e }}{% endfor %}</small>
+      {% if i.badge_photo %}<label class="bg-rm" for="{{ form.supprimer_photo.id_for_label }}">{{ form.supprimer_photo }} Supprimer ma photo</label>{% endif %}
+    </div>
+    <div class="actions"><button class="btn primary" type="submit" id="bg-save">Enregistrer</button><button class="btn ghost" type="button" id="bg-preview">Prévisualiser le badge</button></div>
+    <small class="muted">Le badge ci-dessus se met à jour en direct. Sans photo, votre badge reste complet : rien n'est réservé pour elle.</small>
+  </form></section>{% endif %}
+</div>
+{% else %}<p class="muted">Le badge n'est disponible que pour une réservation confirmée (statut actuel : {{ i.get_statut_display }}).</p>{% endif %}
+
+<script src="{% static 'vendor/qrcode.min.js' %}"></script>
+<script>
+document.querySelectorAll(".bg-qr").forEach(el => { if (window.QRCode) new QRCode(el, {text: el.dataset.code, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M}); });
+(function () {
+  var card = document.querySelector(".bg-card"), stage = document.getElementById("bg-stage");
+  if (!card || !stage) return;
+  var html = document.documentElement, toast = document.getElementById("bg-toast"), draft = document.getElementById("bg-draft");
+  var calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- défilement : le badge (message compris) entièrement visible, sous la barre du haut ---------- */
+  function cible() {
+    var bar = document.querySelector(".app-top"), haut = bar ? bar.getBoundingClientRect().height : 0;
+    var r = stage.getBoundingClientRect(), dispo = window.innerHeight - haut, marge = Math.max(14, (dispo - r.height) / 2);
+    return Math.max(0, Math.round(r.top + window.pageYOffset - haut - marge));
+  }
+  function defiler(fini) {
+    var y = cible();
+    if (calme) { window.scrollTo(0, y); return fini && fini(); }
+    window.scrollTo({top: y, behavior: "smooth"});
+    var dernier = -1, stable = 0, t0 = Date.now();
+    (function guet() {                                   // on attend que le défilement s'arrête vraiment
+      var p = window.pageYOffset;
+      stable = Math.abs(p - dernier) < 1 ? stable + 1 : 0; dernier = p;
+      if (stable >= 6 || Date.now() - t0 > 1800) return fini && fini();
+      requestAnimationFrame(guet);
+    })();
+  }
+
+  /* ---------- séquence d'apparition : badge ↓, photo, logo + infos, QR, puis discret rappel ---------- */
+  function jouer() {
+    var q = function (s) { return card.querySelector(s); }, all = function (s) { return [].slice.call(card.querySelectorAll(s)); };
+    var anim = function (el, kf, o) { return el && el.animate(kf, Object.assign({fill: "backwards", easing: "cubic-bezier(.2,.7,.2,1)"}, o)); };
+    var fond = getComputedStyle(card).boxShadow;
+    html.classList.remove("bga-arm");                    // révèle le badge : chaque élément garde son état de départ (fill backwards)
+    anim(toast, [{opacity: 0, transform: "translateY(-10px)"}, {opacity: 1, transform: "none"}], {duration: 600});
+    anim(card, [{clipPath: "inset(0 0 100% 0 round 6mm)", transform: "translateY(-26px)", opacity: .3},
+                {clipPath: "inset(0 0 0 0 round 6mm)", transform: "none", opacity: 1}], {duration: 1300, delay: 150, easing: "cubic-bezier(.3,.6,.2,1)"});
+    anim(q(".bg-band"), [{opacity: 0}, {opacity: 1}], {duration: 600, delay: 350});
+    anim(q(".bg-photo"), [{opacity: 0, transform: "scale(.55)"}, {opacity: 1, transform: "scale(1.05)", offset: .7}, {opacity: 1, transform: "none"}], {duration: 1100, delay: 1000, easing: "ease-out"});
+    anim(q(".bg-brand"), [{opacity: 0, transform: "translateY(8px)"}, {opacity: 1, transform: "none"}], {duration: 800, delay: 1500});
+    all(".bg-prenom,.bg-nom,.bg-org").forEach(function (el, k) { anim(el, [{opacity: 0, transform: "translateY(10px)"}, {opacity: 1, transform: "none"}], {duration: 800, delay: 1750 + k * 160}); });
+    all(".bg-sep,.bg-evt,.bg-meta").forEach(function (el, k) { anim(el, [{opacity: 0, transform: "translateY(8px)"}, {opacity: 1, transform: "none"}], {duration: 800, delay: 2150 + k * 170}); });
+    anim(q(".bg-qrbox"), [{opacity: 0, transform: "scale(.8)"}, {opacity: 1, transform: "none"}], {duration: 900, delay: 2900});
+    anim(q(".bg-code"), [{opacity: 0}, {opacity: 1}], {duration: 700, delay: 3300});
+    anim(card, [{boxShadow: fond}, {boxShadow: "0 0 0 3px rgba(197,168,128,.95),0 0 38px 8px rgba(197,168,128,.55)", offset: .45}, {boxShadow: fond}],
+         {duration: 1700, delay: 4000, fill: "none", easing: "ease-in-out"});
+  }
+
+  /* ---------- arrivée sur la page après un enregistrement réussi ---------- */
+  if (window.__bgSaved) {
+    toast.classList.add("on");
+    defiler(function () { if (window.__bgArm) jouer(); });
+  }
+  /* garde-fou si l'armement a échoué : jamais de badge masqué */
+  setTimeout(function () { html.classList.remove("bga-arm"); }, 9000);
+
+  var form = document.getElementById("bg-form");
+  if (!form) return;
+  var input = form.querySelector("input[type=file]"), rm = form.querySelector("input[name=supprimer_photo]"), err = document.getElementById("bg-photo-err");
+  var iNom = form.querySelector("[name=badge_nom]"), iOrg = form.querySelector("[name=badge_organisation]");
+  var saved = (card.querySelector(".bg-photo img") || {}).src || null, objUrl = null;
+  var depart = {nom: iNom.value, org: iOrg.value, photo: !!saved};
+
+  /* ---------- aperçu en direct (nom, fonction, photo) avant d'enregistrer ---------- */
+  var zone = card.querySelector(".bg-id-in");
+  function noeud(cls, avant) {
+    var n = zone.querySelector("." + cls);
+    if (!n) { n = document.createElement("div"); n.className = cls; if (avant) zone.insertBefore(n, avant); else zone.appendChild(n); }
+    return n;
+  }
+  function majTexte() {
+    var v = iNom.value.trim(), pre = noeud("bg-prenom", zone.querySelector(".bg-nom") || zone.querySelector(".bg-org")), nom = zone.querySelector(".bg-nom");
+    if (v) { pre.textContent = v; if (nom) nom.remove(); }
+    else {
+      pre.textContent = card.dataset.defPrenom;
+      if (card.dataset.defNom) { noeud("bg-nom", zone.querySelector(".bg-org")).textContent = card.dataset.defNom; }
+    }
+    var o = iOrg.value.trim(), org = zone.querySelector(".bg-org");
+    if (o) noeud("bg-org").textContent = o; else if (org) org.remove();
+    maj();
+  }
+  function photoEl() {
+    var ph = card.querySelector(".bg-photo");
+    if (!ph) { ph = document.createElement("div"); ph.className = "bg-photo"; ph.innerHTML = '<img alt="Aperçu de votre photo">'; zone.prepend(ph); void ph.offsetWidth; }
+    return ph;
+  }
+  function montrer(src) {
+    var ph = photoEl(), img = ph.querySelector("img"), dejaLa = card.classList.contains("has-photo");
+    if (dejaLa) { ph.style.opacity = "0"; img.onload = function () { ph.style.opacity = ""; }; }
+    img.src = src; card.classList.add("has-photo"); card.dataset.photo = "1";
+  }
+  function masquer() { card.classList.remove("has-photo"); card.dataset.photo = "0"; }
+  function maj() {
+    var sale = iNom.value !== depart.nom || iOrg.value !== depart.org || (input && input.files.length > 0) || (rm && rm.checked);
+    draft.classList.toggle("on", !!sale);
+    if (window.bgFit) { window.bgFit(card); clearTimeout(maj.t); maj.t = setTimeout(function () { window.bgFit(card); }, 800); }
+  }
+  iNom.addEventListener("input", majTexte); iOrg.addEventListener("input", majTexte);
+  if (input) input.addEventListener("change", function () {
+    err.textContent = "";
+    var f = input.files[0];
+    if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null; }
+    if (!f) { if (saved && !(rm && rm.checked)) montrer(saved); else masquer(); return maj(); }
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { err.textContent = "Format non accepté : choisissez une photo JPG, PNG ou WebP."; input.value = ""; return maj(); }
+    if (f.size > 3 * 1024 * 1024) { err.textContent = "Photo trop volumineuse : 3 Mo au maximum."; input.value = ""; return maj(); }
+    if (rm) rm.checked = false;
+    objUrl = URL.createObjectURL(f); montrer(objUrl); maj();
+  });
+  if (rm) rm.addEventListener("change", function () {
+    if (rm.checked) { if (input) input.value = ""; masquer(); } else if (saved) montrer(saved);
+    maj();
+  });
+
+  /* bouton « Prévisualiser » : ramène le badge à l'écran et le met en valeur, sans rien enregistrer */
+  document.getElementById("bg-preview").addEventListener("click", function () {
+    defiler(function () {
+      if (calme) return;
+      card.animate([{transform: "scale(1)"}, {transform: "scale(1.035)", offset: .4}, {transform: "none"}], {duration: 900, easing: "ease-in-out"});
+    });
+  });
+
+  /* ---------- enregistrement : état de chargement, puis animation SEULEMENT une fois le serveur d'accord ---------- */
+  var bouton = document.getElementById("bg-save");
+  form.addEventListener("submit", function (e) {
+    if (form.dataset.nat || !window.fetch || !window.FormData) return;          // repli : envoi classique
+    e.preventDefault();
+    var libelle = bouton.textContent, t0 = Date.now();
+    bouton.classList.add("is-loading"); bouton.setAttribute("aria-busy", "true"); bouton.textContent = "Enregistrement…";
+    function natif() { form.dataset.nat = "1"; form.submit(); }
+    fetch(form.getAttribute("action") || location.href, {method: "POST", body: new FormData(form), credentials: "same-origin", headers: {"X-Requested-With": "fetch"}})
+      .then(function (res) {
+        var ici = new URL(res.url, location.href).pathname === location.pathname;
+        if (!res.ok || !ici) return natif();                                      // refus (fichier invalide…) : la page affiche les erreurs
+        var reste = Math.max(0, 700 - (Date.now() - t0));                          // l'état de chargement reste perceptible
+        setTimeout(function () {
+          try { sessionStorage.setItem("ez-badge-anim", "{{ i.pk }}"); } catch (x) {}
+          location.reload();
+        }, reste);
+      })
+      .catch(function () { bouton.classList.remove("is-loading"); bouton.removeAttribute("aria-busy"); bouton.textContent = libelle; natif(); });
+  });
+})();
+</script>
+{% endblock %}

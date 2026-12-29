@@ -1,0 +1,12 @@
+{% autoescape off %}Bonjour {{ prenom }},
+
+Le {{ moment|date:"j F Y à H:i" }} (heure de Tunis), l'appareil « {{ appareil }} » a été autorisé à se connecter à votre compte Évenza avec Face ID, Touch ID, l'empreinte ou Windows Hello.
+
+Votre empreinte et votre visage ne quittent jamais votre appareil : Évenza ne reçoit qu'une clé de sécurité.
+
+Si vous n'êtes pas à l'origine de cet ajout, retirez cet appareil depuis « Mon profil » et changez votre mot de passe :
+{{ bouton_url }}
+
+{% include "emails/_pied.txt" %}
+Vous recevez cet e-mail pour protéger votre compte : chaque nouvel appareil autorisé vous est signalé.
+{% endautoescape %}

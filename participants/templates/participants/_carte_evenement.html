@@ -1,0 +1,10 @@
+{% load participants_badges %}<article class="pe-card">
+  <a href="{{ e.get_absolute_url }}"><img src="{{ e.image_url }}" alt="" loading="lazy"></a>
+  <form method="post" action="{% url 'participants:favori_basculer' e.pk %}" class="js-fav">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <button class="pe-heart" type="submit" aria-pressed="{% if favori %}true{% else %}false{% endif %}" aria-label="{% if favori %}Retirer « {{ e.titre }} » des favoris{% else %}Ajouter « {{ e.titre }} » aux favoris{% endif %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h3.6C14.6 6.100 16 5 18 5c3.300 0 5.100 3.400 3.600 6.800C19.500 16.400 12 21 12 21z"/></svg></button>
+  </form>
+  <div class="pe-b"><span class="pe-m">{{ e.categorie }}</span><h3><a href="{{ e.get_absolute_url }}">{{ e.titre }}</a></h3>
+    <span class="pe-m">{{ e.date_debut|date:"d/m/Y · H:i" }} · {{ e.lieu }}</span>
+    <span class="pe-m">{% if e|evenement_termine %}Événement terminé{% elif e.est_complet %}Complet — liste d'attente{% else %}{{ e.places_restantes }} place(s) restante(s){% endif %} · {% if e.prix_min %}dès {{ e.prix_min|floatformat:"-2" }} DT{% else %}Gratuit{% endif %}</span>
+    <div class="pe-f"><a class="btn primary sm" href="{% url 'participants:reserver' e.pk %}">Réserver</a><a class="btn ghost sm" href="{{ e.get_absolute_url }}">Détails</a></div></div>
+</article>

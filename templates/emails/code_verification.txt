@@ -1,0 +1,13 @@
+{% autoescape off %}Bonjour {{ prenom }},
+
+{% if activation %}Saisissez ce code dans Évenza pour activer la double authentification sur votre compte :{% else %}Saisissez ce code dans Évenza pour terminer votre connexion :{% endif %}
+
+    {{ code }}
+
+Il est valable {{ minutes }} minutes et ne peut servir qu'une fois. Ne le communiquez à personne : l'agence ne vous le demandera jamais.
+
+Si ce n'est pas vous, changez votre mot de passe.
+
+{% include "emails/_pied.txt" %}
+Vous recevez cet e-mail car un code a été demandé pour votre compte Évenza.
+{% endautoescape %}

@@ -1,0 +1,11 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}Accorder un droit · {{ compte }}{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/droits.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/commun.css' %}?v=30">{% endblock %}
+{% block banner %}<section class="page-banner"><div><span class="eyebrow">Droits individuels</span><h1>Accorder un droit à <em>{{ compte }}</em></h1>
+  <p>Dans la limite de ce que son rôle ({{ compte.get_role_display }}) peut recevoir. Un droit sensible est toujours temporaire.</p></div>
+  <div class="actions"><a class="btn ghost" href="{% url 'utilisateurs:utilisateur_detail' compte.pk %}?onglet=acces#droits">← Fiche du compte</a></div></section>{% endblock %}
+{% block content %}
+<section class="card narrow form-card">
+  {% if refus %}<div class="msg error">{{ refus }}</div>
+  {% else %}{% include "utilisateurs/_droit_form.html" with form=form compte=compte %}{% endif %}
+</section>
+{% endblock %}

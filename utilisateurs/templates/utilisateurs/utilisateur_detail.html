@@ -1,39 +1,148 @@
-{% extends "app_base.html" %}{% block title %}{{ compte.username }}{% endblock %}
-{% block banner %}
-<section class="page-banner">
-  <div><span class="eyebrow">{{ compte.get_role_display }}</span><h1>{{ compte.get_full_name|default:compte.username }}</h1><p>@{{ compte.username }} · inscrit le {{ compte.date_joined|date:"d/m/Y" }}</p></div>
-  <div class="actions">
-    <a class="btn primary" href="{% url 'utilisateurs:utilisateur_modifier' compte.pk %}">Modifier</a>
-    {% if compte.pk != user.pk %}<a class="btn ghost danger-text" href="{% url 'utilisateurs:utilisateur_supprimer' compte.pk %}">Supprimer</a>{% endif %}
-    <a class="btn ghost" href="{% url 'utilisateurs:utilisateur_liste' %}">← Liste</a>
+{% extends "app_base.html" %}{% load static %}{% block title %}{{ compte.username }}{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/droits.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/fiche.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/commun.css' %}?v=30">{% endblock %}
+{% comment %}
+  Tâche 28 : fiche d'un utilisateur (v2). Maquette validée : prototypes/fiche_utilisateur_v2.html.
+  En-tête (une action principale + « Plus d'actions »), résumé collant à gauche, onglets ?onglet= à droite.
+  Seul l'onglet affiché est calculé (utilisateurs.fiche.contexte). Chaque bouton vient du contexte (a_droit,
+  peut_voir_en_tant_que, peut_revoquer_cles) : aucune règle de rôle ici.
+{% endcomment %}
+{% block banner %}{% with nom=compte.get_full_name|default:compte.username %}
+<section class="page-banner fv-banner">
+  <nav aria-label="Fil d'Ariane"><ol class="fv-ariane"><li><a href="{% url 'utilisateurs:utilisateur_liste' %}">Utilisateurs</a></li><li aria-current="page">{{ nom }}</li></ol></nav>
+  <div class="fv-tete">
+    <div class="fv-identite">
+      <span class="u-avatar u-avatar-xl{% if compte.role == 'ADMIN' %} is-admin{% endif %}" aria-hidden="true">{% if compte.photo %}<img src="{{ compte.photo.url }}" alt="" width="88" height="88">{% else %}{{ compte.initiales }}{% endif %}</span>
+      <div><h1>{{ nom }}</h1>
+        <p class="fv-meta"><span>@{{ compte.username }}</span>
+          <span class="fv-pastille fv-role">{{ compte.get_role_display }}</span>
+          <span class="fv-pastille fv-statut is-{{ statut.code }}"><span class="sr-only">Statut : </span>{{ statut.libelle }}</span>
+          {% if compte.is_superuser %}<span class="fv-pastille fv-role">Superutilisateur</span>{% endif %}
+          {% if compte.est_anonymise %}<span class="chip soft">Utilisateur supprimé · compte anonymisé</span>{% elif protege %}<span class="chip soft">Compte technique protégé</span>{% endif %}
+          <span>{% if compte.last_login %}Dernière connexion : {{ connexion|lower }}{% else %}Jamais connecté{% endif %}</span></p></div>
+    </div>
+    <div class="fv-actions">
+      {% if boutons.modifier %}<a class="btn primary" href="{% url 'utilisateurs:utilisateur_modifier' compte.pk %}">Modifier</a>{% endif %}
+      {% if plus_d_actions %}
+      <details class="fv-menu" data-fv-menu>
+        <summary class="btn">Plus d'actions <svg class="fv-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul class="fv-menu-liste" aria-label="Plus d'actions">
+          {% if peut_reinitialiser %}<li><form method="post" action="{% url 'utilisateurs:utilisateur_lien_reinitialisation' compte.pk %}">{% csrf_token %}<button type="submit" data-fv-item>{% include "partials/icon.html" with nom="enveloppe" taille=18 %}Envoyer un lien de réinitialisation</button></form></li>{% endif %}
+          {% if peut_renvoyer %}<li><form method="post" action="{% url 'utilisateurs:utilisateur_renvoyer_invitation' compte.pk %}">{% csrf_token %}<button type="submit" data-fv-item>{% include "partials/icon.html" with nom="document" taille=18 %}Renvoyer l'invitation</button></form></li>{% endif %}
+          {% if voir_en_tant_que %}<li><a href="{% url 'utilisateurs:consultation_debut' compte.pk %}" data-fv-item>{% include "partials/icon.html" with nom="voir" taille=18 %}Voir en tant que</a></li>{% endif %}
+          {% if peut_revoquer_cles %}<li><form method="post" action="{% url 'utilisateurs:utilisateur_revoquer_cles' compte.pk %}" onsubmit="return confirm('Révoquer tous les appareils de ce compte ? Il devra se connecter avec son mot de passe.');">{% csrf_token %}<button type="submit" data-fv-item>{% include "partials/icon.html" with nom="cadenas" taille=18 %}Révoquer les clés Face ID ({{ nb_cles }})</button></form></li>{% endif %}
+          {% if boutons.statut %}<li>{% if compte.is_active %}<a href="{% url 'utilisateurs:utilisateur_desactiver' compte.pk %}" data-fv-item>{% include "partials/icon.html" with nom="annuler" taille=18 %}Désactiver</a>{% else %}<a href="{% url 'utilisateurs:utilisateur_reactiver' compte.pk %}" data-fv-item>{% include "partials/icon.html" with nom="coche" taille=18 %}Réactiver</a>{% endif %}</li>{% endif %}
+          {% if boutons.supprimer %}<li class="fv-sep" aria-hidden="true"></li>
+          <li class="is-danger">{% url 'utilisateurs:utilisateur_supprimer' compte.pk as url_supprimer %}<a href="{{ url_supprimer }}" data-suppression-url="{{ url_supprimer }}" data-fv-item>{% include "partials/icon.html" with nom="supprimer" taille=18 %}Supprimer</a></li>{% endif %}
+        </ul>
+      </details>
+      {% endif %}
+    </div>
   </div>
 </section>
-{% endblock %}
+{% endwith %}{% endblock %}
+
 {% block content %}
-<div class="dash-grid">
-  <section class="panel">
-    <div class="panel-head"><h2>Événements organisés</h2><span class="muted small">{{ compte.evenements_organises.count }}</span></div>
-    <div class="table-wrap flat"><table class="table"><thead><tr><th>Titre</th><th>Date</th><th>Lieu</th><th>Statut</th></tr></thead><tbody>
-    {% for e in evenements %}<tr><td><a href="{{ e.get_absolute_url }}">{{ e.titre }}</a></td><td>{{ e.date_debut|date:"d/m/Y H:i" }}</td><td>{{ e.lieu.ville }}</td><td><span class="badge {{ e.statut|lower }}">{{ e.get_statut_display }}</span></td></tr>
-    {% empty %}<tr><td colspan="4" class="muted">Aucun événement organisé.</td></tr>{% endfor %}
-    </tbody></table></div>
-  </section>
-  <section class="panel">
-    <div class="panel-head"><h2>Coordonnées</h2></div>
-    <ul class="tlist">
-      <li><span class="muted">E-mail</span><b>{{ compte.email|default:"—" }}</b></li>
-      <li><span class="muted">Téléphone</span><b>{{ compte.telephone|default:"—" }}</b></li>
-      <li><span class="muted">Rôle</span><b>{{ compte.get_role_display }}</b></li>
-      <li><span class="muted">Statut</span><b>{% if compte.is_active %}Actif{% else %}Désactivé{% endif %}</b></li>
-      <li><span class="muted">Dernière connexion</span><b>{{ compte.last_login|date:"d/m/Y H:i"|default:"Jamais" }}</b></li>
-    </ul>
-  </section>
+<div class="fv-corps">
+  {# ================= Résumé (colonne gauche, collante ; repliable sur mobile) ================= #}
+  <details class="fv-resume" open data-fv-resume>
+    <summary><h2 id="t-resume">Résumé</h2><svg class="fv-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+    {% include "utilisateurs/_fiche_resume.html" %}
+  </details>
+
+  {# ================= Onglets : liens réels ?onglet= (tablist ajouté par le JS) ================= #}
+  <div class="fv-droite">
+    <nav class="fv-onglets fv-defile" aria-label="Sections de la fiche" data-fv-onglets>
+      {% for code, libelle in onglets %}<a id="o-{{ code }}" href="?onglet={{ code }}" data-onglet="{{ code }}"{% if code == onglet %} aria-current="page"{% endif %}>{{ libelle }}</a>{% endfor %}
+    </nav>
+
+    <section class="fv-panneau" id="p-{{ onglet }}" aria-labelledby="o-{{ onglet }}" data-fv-panneau>
+    {% if onglet == "activite" %}{% with a=activite %}
+      {% if "demandes" in a.sections %}
+      <div class="fv-bloc{% if a.demandes %} has-table{% endif %}"><div class="fv-bloc-tete"><h2>Demandes d'organisation</h2>{% if a.n.demandes %}<span class="muted small">{{ a.n.demandes }} au total</span>{% endif %}</div>
+        {% if a.demandes %}<div class="table-wrap flat"><table class="table fv-cartes"><thead><tr><th>Projet</th><th>Date souhaitée</th><th>Invités</th><th>Statut</th></tr></thead><tbody>
+        {% for d in a.demandes %}<tr><td><a href="{{ d.get_absolute_url }}">{{ d.titre }}</a></td><td>{{ d.date_souhaitee|date:"d/m/Y" }}</td><td>{{ d.nb_invites }} invité{{ d.nb_invites|pluralize }}</td><td><span class="badge {{ d.statut|lower }}">{{ d.get_statut_display }}</span></td></tr>{% endfor %}
+        </tbody></table></div>
+        {% else %}<p class="fv-vide">{% include "partials/icon.html" with nom="document" taille=18 %}Aucune demande d'organisation.</p>{% endif %}</div>
+      <div class="fv-bloc{% if a.commandes %} has-table{% endif %}"><div class="fv-bloc-tete"><h2>Événements commandés</h2>{% if a.n.commandes %}<span class="muted small">{{ a.n.commandes }} au total</span>{% endif %}</div>
+        {% if a.commandes %}<div class="table-wrap flat"><table class="table fv-cartes"><thead><tr><th>Événement</th><th>Date</th><th>Lieu</th><th>Statut</th></tr></thead><tbody>
+        {% for e in a.commandes %}<tr><td><a href="{{ e.get_absolute_url }}">{{ e.titre }}</a></td><td>{{ e.date_debut|date:"d/m/Y" }}</td><td>{{ e.lieu.ville|default:"—" }}</td><td><span class="badge {{ e.statut|lower }}">{{ e.get_statut_display }}</span></td></tr>{% endfor %}
+        </tbody></table></div>
+        {% else %}<p class="fv-vide">{% include "partials/icon.html" with nom="evenements" taille=18 %}Aucun événement commandé pour l'instant.</p>{% endif %}</div>
+      {% endif %}
+      {% if "inscriptions" in a.sections %}
+      <div class="fv-bloc{% if a.inscriptions %} has-table{% endif %}"><div class="fv-bloc-tete"><h2>Inscriptions</h2>{% if a.n.inscriptions %}<span class="muted small">{{ a.inscriptions_par_statut.CONFIRMEE|default:0 }} confirmée{{ a.inscriptions_par_statut.CONFIRMEE|default:0|pluralize }} · {{ a.inscriptions_par_statut.ATTENTE|default:0 }} en attente · {{ a.inscriptions_par_statut.ANNULEE|default:0 }} annulée{{ a.inscriptions_par_statut.ANNULEE|default:0|pluralize }}</span>{% endif %}</div>
+        {% if a.inscriptions %}<div class="table-wrap flat"><table class="table fv-cartes"><thead><tr><th>Événement</th><th>Date</th><th>Places</th><th>Statut</th></tr></thead><tbody>
+        {% for i in a.inscriptions %}<tr><td><a href="{{ i.evenement.get_absolute_url }}">{{ i.evenement }}</a></td><td>{{ i.evenement.date_debut|date:"d/m/Y" }}</td><td>× {{ i.quantite }}</td><td><span class="badge {{ i.statut|lower }}">{{ i.get_statut_display }}</span></td></tr>{% endfor %}
+        </tbody></table></div>
+        {% else %}<p class="fv-vide">{% include "partials/icon.html" with nom="billet" taille=18 %}Aucune inscription.</p>{% endif %}</div>
+      {% endif %}
+      {% if "organises" in a.sections %}
+      <div class="fv-bloc{% if a.organises %} has-table{% endif %}"><div class="fv-bloc-tete"><h2>Événements organisés</h2>{% if a.n.organises %}<span class="muted small">{{ a.n.organises }} au total</span>{% endif %}</div>
+        {% if a.organises %}<div class="table-wrap flat"><table class="table fv-cartes"><thead><tr><th>Titre</th><th>Date</th><th>Lieu</th><th>Statut</th></tr></thead><tbody>
+        {% for e in a.organises %}<tr><td><a href="{{ e.get_absolute_url }}">{{ e.titre }}</a></td><td>{{ e.date_debut|date:"d/m/Y H:i" }}</td><td>{{ e.lieu.ville|default:"—" }}</td><td><span class="badge {{ e.statut|lower }}">{{ e.get_statut_display }}</span></td></tr>{% endfor %}
+        </tbody></table></div>
+        {% else %}<p class="fv-vide">{% include "partials/icon.html" with nom="evenements" taille=18 %}Aucun événement organisé.</p>{% endif %}</div>
+      {% endif %}
+      {% if "prestataire" in a.sections %}
+      <div class="fv-bloc"><div class="fv-bloc-tete"><h2>Fiche prestataire</h2>{% if a.fiche_prestataire %}<a href="{{ a.fiche_prestataire.get_absolute_url }}">Ouvrir la fiche →</a>{% endif %}</div>
+        {% if a.fiche_prestataire %}<ul class="fv-lignes"><li><b>{{ a.fiche_prestataire }}</b><span class="badge {{ a.fiche_prestataire.statut_validation|lower }}">{{ a.fiche_prestataire.get_statut_validation_display }}</span></li></ul>
+        {% else %}<p class="fv-vide">{% include "partials/icon.html" with nom="prestataires" taille=18 %}Aucune fiche prestataire rattachée.</p>{% endif %}</div>
+      {% if a.fiche_prestataire %}
+      <div class="fv-bloc{% if a.reservations %} has-table{% endif %}"><div class="fv-bloc-tete"><h2>Réservations reçues</h2></div>
+        {% if a.reservations %}<div class="table-wrap flat"><table class="table fv-cartes"><thead><tr><th>Événement</th><th>Service</th><th>Demandée le</th><th>Statut</th></tr></thead><tbody>
+        {% for r in a.reservations %}<tr><td><a href="{{ r.evenement.get_absolute_url }}">{{ r.evenement }}</a></td><td>{{ r.service }}</td><td>{{ r.date_demande|date:"d/m/Y" }}</td><td><span class="badge {{ r.statut|lower }}">{{ r.get_statut_display }}</span></td></tr>{% endfor %}
+        </tbody></table></div>
+        {% else %}<p class="fv-vide">{% include "partials/icon.html" with nom="document" taille=18 %}Aucune réservation reçue.</p>{% endif %}</div>
+      {% endif %}{% endif %}
+    {% endwith %}
+
+    {% elif onglet == "acces" %}
+      <div class="fv-bloc"><div class="fv-bloc-tete"><h2>Accès</h2>{% if lien_roles %}<a href="{% url 'utilisateurs:roles_droits' %}#role-{{ compte.role|lower }}">Description complète du rôle →</a>{% endif %}</div>
+        <p class="fv-sous">Modules et espace personnel · {{ fiche_role.libelle }}</p>
+        <ul class="fv-pastilles">{% for m in fiche_role.modules %}<li>{{ m }}</li>{% endfor %}{% for m in fiche_role.espace_personnel %}<li class="is-perso">{{ m }}</li>{% endfor %}{% for m in fiche_role.espaces_dedies %}<li class="is-perso">{{ m }}</li>{% endfor %}</ul>
+        <ul class="fv-lignes" style="margin-top:12px">
+          {% if not fiche_role.modules %}<li><span>Modules de gestion</span><small>Aucun module de gestion</small></li>{% endif %}
+          <li><span>Niveau</span><small>{{ fiche_role.niveau }}</small></li>
+          {% comment %} Tâche 29 : ligne masquée pour un rôle externe (Participant, Client, Prestataire) ; « Oui » / « Non »,
+             l'explication technique en infobulle (et pour les lecteurs d'écran). {% endcomment %}
+          {% if not role_externe or acces_admin_django %}{% if acces_admin_django %}{% firstof "Accès autorisé : compte technique « staff »." as aide_django %}{% else %}{% firstof "L'accès à l'administration Django est un réglage technique, distinct du rôle." as aide_django %}{% endif %}
+          <li><span>Administration Django</span><small class="fv-aide" title="{{ aide_django }}">{% if acces_admin_django %}Oui{% else %}Non{% endif %} {% include "partials/icon.html" with nom="info" taille=14 %}<span class="sr-only"> : {{ aide_django }}</span></small></li>{% endif %}
+          {% if compte.is_superuser %}<li><span>Superutilisateur</span><small>Tous les droits techniques (géré uniquement par un superutilisateur)</small></li>{% endif %}
+        </ul>
+        {% if not lien_roles %}
+        <details class="fv-details"><summary>Description du rôle {{ fiche_role.libelle }}</summary>
+          <p>{{ fiche_role.description }}</p>
+          <p class="fv-sous">Fonctionnalités autorisées</p><ul class="u-points">{% for f in fiche_role.fonctions %}<li>{{ f }}</li>{% endfor %}</ul>
+          <p class="fv-sous">Restrictions</p><ul class="u-points">{% for r in fiche_role.restrictions %}<li>{{ r }}</li>{% endfor %}</ul>
+        </details>{% endif %}
+      </div>
+      {% include "utilisateurs/_droits_compte.html" %}
+
+    {% elif onglet == "securite" %}
+      <div class="fv-bloc"><div class="fv-bloc-tete"><h2>Connexion</h2></div>
+        <ul class="fv-lignes">
+          <li><span>Double authentification</span>{% if compte.double_auth_active %}<span class="fv-etat is-oui">Activée</span>{% else %}<span class="fv-etat is-non">Non activée</span>{% endif %}</li>
+          {% if jours_bloquees %}
+          <li><span>Mot de passe modifié</span><small>{% if mdp_modifie_le %}Le {{ mdp_modifie_le|date:"d/m/Y" }} (il y a {{ mdp_modifie_le|timesince }}){% elif compte.has_usable_password %}Jamais depuis la création du compte{% else %}Aucun mot de passe{% endif %}</small></li>
+          <li><span>Connexions bloquées ({{ jours_bloquees }} derniers jours)</span><small>{% if connexions_bloquees %}{{ connexions_bloquees|length }}, la dernière le {{ connexions_bloquees.0.date|date:"d/m/Y à H:i" }}{% else %}Aucune{% endif %}</small></li>
+          {% endif %}
+        </ul></div>
+      <div class="fv-bloc"><div class="fv-bloc-tete"><h2>Appareils Face ID</h2>{% if peut_revoquer_cles %}<form method="post" action="{% url 'utilisateurs:utilisateur_revoquer_cles' compte.pk %}" onsubmit="return confirm('Révoquer tous les appareils de ce compte ? Il devra se connecter avec son mot de passe.');">{% csrf_token %}<button class="btn ghost sm danger-text" type="submit">Révoquer tous les appareils</button></form>{% endif %}</div>
+        {% if cles %}<ul class="fv-lignes">{% for k in cles %}<li><span>{{ k.nom_appareil }}</span><small>Ajouté le {{ k.date_creation|date:"d/m/Y" }}{% if k.derniere_utilisation %} · utilisé il y a {{ k.derniere_utilisation|timesince }}{% endif %}</small></li>{% endfor %}</ul>
+        {% else %}<p class="fv-vide">{% include "partials/icon.html" with nom="empreinte" taille=18 %}Aucun appareil Face ID.</p>{% endif %}</div>
+      <div class="fv-bloc"><div class="fv-bloc-tete"><h2>Sessions actives</h2></div>
+        {% if sessions %}<ul class="fv-lignes">{% for s in sessions %}<li><span>{{ s.appareil|default:"Appareil inconnu" }}</span><small>{% if s.ip_masquee %}{{ s.ip_masquee }} · {% endif %}Active il y a {{ s.derniere_activite|timesince }} · {{ s.get_methode_display|lower }}</small></li>{% endfor %}</ul>
+        {% else %}<p class="fv-vide">{% include "partials/icon.html" with nom="ordinateur" taille=18 %}Aucune session active.</p>{% endif %}</div>
+      <div class="fv-bloc" id="consentements"><div class="fv-bloc-tete"><h2 id="t-consentements">Consentements</h2>{% if consentements %}<span class="muted small">{{ consentements|length }}</span>{% endif %}</div>
+        {% if consentements %}<ul class="fv-lignes lg-consentements">{% for c in consentements %}<li><span><b>{{ c.document.get_type_display }}</b> · version {{ c.document.version }}</span><small>Acceptée le {{ c.accepte_le|date:"d/m/Y à H:i" }} ({{ c.get_methode_display|lower }})</small></li>{% endfor %}</ul>
+        {% else %}<p class="fv-vide">{% include "partials/icon.html" with nom="document" taille=18 %}Aucun consentement enregistré : il sera demandé à la prochaine connexion.</p>{% endif %}</div>
+
+    {% elif onglet == "historique" %}
+      <div class="fv-bloc" aria-labelledby="t-historique"><div class="fv-bloc-tete"><h2 id="t-historique">Journal des actions</h2>{% if historique_suite %}<a href="{% url 'utilisateurs:utilisateur_historique' compte.pk %}">Voir tout →</a>{% endif %}</div>
+        {% include "utilisateurs/_historique.html" with entrees=historique %}</div>
+    {% endif %}
+    </section>
+  </div>
 </div>
-<section class="panel">
-  <div class="panel-head"><h2>Inscriptions</h2><span class="muted small">{{ compte.inscriptions.count }}</span></div>
-  <div class="table-wrap flat"><table class="table"><thead><tr><th>Événement</th><th>Date</th><th>Places</th><th>Statut</th></tr></thead><tbody>
-  {% for i in inscriptions %}<tr><td><a href="{{ i.evenement.get_absolute_url }}">{{ i.evenement }}</a></td><td>{{ i.evenement.date_debut|date:"d/m/Y" }}</td><td>× {{ i.quantite }}</td><td><span class="badge {{ i.statut|lower }}">{{ i.get_statut_display }}</span></td></tr>
-  {% empty %}<tr><td colspan="4" class="muted">Aucune inscription.</td></tr>{% endfor %}
-  </tbody></table></div>
-</section>
+<script src="{% static 'utilisateurs/js/fiche.js' %}?v=29" defer></script>
 {% endblock %}

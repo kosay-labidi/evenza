@@ -1,0 +1,1 @@
+{% autoescape off %}Bonne nouvelle : votre place pour « {{ evenement.titre }} » est confirmée{% endautoescape %}

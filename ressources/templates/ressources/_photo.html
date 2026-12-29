@@ -1,0 +1,1 @@
+{% if ressource.photo %}<img class="res-vignette" src="{{ ressource.photo.url }}" alt="{{ ressource.nom }}" loading="lazy">{% else %}<span class="res-vignette vide" title="Pas de photo">{% include "partials/icon.html" with nom="ressources" taille=20 %}</span>{% endif %}

@@ -1,0 +1,40 @@
+<article class="pr-card pr-card-photo pl-carte{% if p.est_en_attente %} attente{% elif p.est_refuse %} refuse{% endif %}"{% if not apercu %} data-pr-tilt{% endif %}>
+    {% if p.est_en_attente and not apercu %}<div class="pl-ruban"><span class="pr-badge en_attente">En attente de validation</span></div>{% endif %}
+    <div class="pr-cover">
+      {% if apercu and not p.photo %}
+        <span class="pr-cover-img mf-sans-photo">pas encore de photo</span>
+      {% else %}
+        <span class="pr-cover-img"><img src="{% if apercu %}{{ p.photo.url }}{% else %}{{ p.couverture_carte }}{% endif %}" alt="" width="1200" height="800" loading="lazy" decoding="async"></span>
+      {% endif %}
+      {% if p.service_principal %}<span class="pr-chip">{{ p.service_principal.get_type_display }}</span>{% endif %}
+      {% if p.deja %}<span class="pl-dispo deja"><i aria-hidden="true"></i>{% if p.deja == "CONFIRMEE" %}Confirmé{% else %}Demandé{% endif %} pour cet événement</span>
+      {% elif p.statut %}<span class="pl-dispo {{ p.statut }}"><i aria-hidden="true"></i>{% if p.statut == "libre" %}Libre{% elif p.statut == "option" %}En option{% else %}Complet{% endif %} le {{ evenement_date }}</span>{% endif %}
+      {% if p.est_approuve and not apercu %}<button class="pl-coeur" type="button" data-pl-fav="{{ p.pk }}" aria-pressed="false" aria-label="Coup de cœur : {{ p.nom }}" title="Coup de cœur">♡</button>
+      <button class="pl-cmp" type="button" data-pl-cmp="{{ p.pk }}" aria-pressed="false" aria-label="Comparer {{ p.nom }}" title="Comparer">⇄</button>{% endif %}
+      {% include "prestataires/_avatar.html" with p=p %}
+    </div>
+    <div class="pr-card-body">
+      <h2>{% if apercu %}{{ nom_affiche }}{% else %}<a href="{{ p.get_absolute_url }}{% if evenement_actif %}?evenement={{ evenement_actif.pk }}{% endif %}">{{ p.nom }}</a>{% endif %}</h2>
+      {% if p.est_refuse and not apercu %}{% include "prestataires/_validation_badge.html" with p=p motif=True %}{% endif %}
+      <p class="pl-meta">{% if p.ville %}<span>{{ p.ville }}</span><span aria-hidden="true">·</span>{% endif %}{% if p.nb_avis %}<span class="pl-note" aria-label="Note moyenne {{ p.note_moyenne|floatformat:1 }} sur 5"><span aria-hidden="true">★</span> {{ p.note_moyenne|floatformat:1 }} <small>({{ p.nb_avis }} avis)</small></span>{% else %}<span class="pl-nouveau">Nouveau</span>{% endif %}</p>
+      <ul class="pr-tags" aria-label="Services">{% for s in p.services.all %}<li class="pr-tag">{{ s.get_type_display }}</li>{% endfor %}</ul>
+      <div class="pl-prix">
+        <div>{% if p.prix_depart is not None %}<small>à partir de</small><b>{{ p.prix_depart|floatformat:"-2" }} DT{% if p.prix_unite %} <span>{{ p.prix_unite }}</span>{% endif %}</b>{% elif apercu %}<b class="mf-sans-tarif">aucun tarif</b>{% else %}<small>Prix</small><b class="pl-sur-demande">sur demande</b>{% endif %}</div>
+        <div class="pl-pop">{% if p.nb_en_cours %}réservé {{ p.nb_en_cours }} fois{% endif %}</div>
+      </div>
+      {% if not apercu %}
+      <div class="pr-actions pl-acts"><a class="pl-btn ghost pt" href="{{ p.get_absolute_url }}{% if evenement_actif %}?evenement={{ evenement_actif.pk }}{% endif %}" aria-label="Voir {{ p.nom }}">Voir</a>
+        {% if user.est_admin %}{% url 'prestataires:supprimer' p.pk as url_supprimer %}<a class="pl-btn ghost pt pl-danger" href="{{ url_supprimer }}" data-suppression-url="{{ url_supprimer }}" data-suppression-cible="#pr-carte-{{ p.pk }}" aria-label="Supprimer {{ p.nom }}">Supprimer</a>
+        {% elif not p.est_approuve %}<button class="pl-btn encre pt" type="button" disabled>Réserver</button>
+        {% elif peut_reserver and p.deja %}<a class="pl-btn ghost pt" href="{% url 'prestataires:evenement_suivi' evenement_actif.pk %}">{% if p.deja == "CONFIRMEE" %}Confirmé ✓{% else %}Demande envoyée{% endif %}</a>
+        {% elif peut_reserver %}{% if p.statut == "complet" %}<button class="pl-btn encre pt" type="button" disabled aria-describedby="pl-raison-{{ p.pk }}">Réserver</button>
+          {% else %}<a class="pl-btn encre pt" href="{% url 'prestataires:reserver_prestataire' p.pk %}{% if evenement_actif %}?evenement={{ evenement_actif.pk }}{% endif %}" aria-label="Réserver {{ p.nom }}">{% if p.statut == "option" %}Réserver quand même{% else %}Réserver{% endif %}</a>{% endif %}{% endif %}
+      </div>
+      {% if p.deja %}
+      {% elif p.statut == "complet" %}<p class="pl-raison" id="pl-raison-{{ p.pk }}">Complet le {{ evenement_date }} · <button type="button" class="pl-lien" data-pl-alerte="{{ p.pk }}">m'alerter</button></p>
+      {% elif p.statut == "option" %}<p class="pl-raison option">Une autre demande est en attente ce jour-là.</p>
+      {% elif p.est_en_attente %}<p class="pl-raison attente">Réservable après validation par l'admin</p>{% endif %}
+      {% endif %}
+    </div>
+    <span class="pr-reflet" aria-hidden="true"></span>
+  </article>

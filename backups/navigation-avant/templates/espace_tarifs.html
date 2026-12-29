@@ -1,0 +1,96 @@
+{% extends "prestataires/espace_base.html" %}{% block title %}Mes tarifs{% endblock %}
+{% block ariane_page %}Mes tarifs{% endblock %}
+{% block surtitre %}Définir ses tarifs{% endblock %}
+{% block titre %}Mes <em>tarifs</em>.{% endblock %}
+{% block intro %}Un prix de base par service, majoré le vendredi et le samedi si vous le souhaitez. Un nouveau prix ne change jamais une réservation déjà enregistrée.{% endblock %}
+{% block espace %}
+{% if not offre %}
+{% url 'prestataires:espace_services' as url_services %}
+{% include "partials/empty_state.html" with icone="fiche" titre="Aucun service pour l'instant" texte="Ajoutez d'abord un service : vous pourrez ensuite lui donner un tarif." action_url=url_services action_label="Mes services" %}
+{% else %}
+{% if offres|length > 1 %}
+<nav class="pr-esp-pilules" aria-label="Choisir le service">
+  {% for o in offres %}<a href="?service={{ o.pk }}" class="pr-esp-pilule"{% if o.pk == offre.pk %} aria-current="true"{% endif %}>{{ o.service.nom }}{% if not o.tarif_existant %} <small>· à définir</small>{% endif %}</a>{% endfor %}
+</nav>
+{% endif %}
+
+<div class="pr-esp-tarifs" data-pr-tarifs>
+  {# ---- À gauche : la carte de réglage ---- #}
+  <section class="pr-esp-carte pr-esp-reglage" aria-labelledby="pr-reglage-titre">
+    <span class="pr-esp-surtitre">{{ offre.service.get_type_display }}</span>
+    <h2 id="pr-reglage-titre" class="pr-esp-h2">{{ offre.service.nom }}</h2>
+    <form method="post" novalidate>{% csrf_token %}
+      <input type="hidden" name="offre" value="{{ offre.pk }}">
+      {% if form.non_field_errors %}<div class="pr-form-erreurs" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      <div class="pr-esp-prix{% if form.prix_base.errors %} has-error{% endif %}">
+        <label for="{{ form.prix_base.id_for_label }}">Prix de base</label>
+        <div class="pr-esp-prix-saisie">{{ form.prix_base }}<span class="pr-esp-prix-devise" aria-hidden="true">DT</span></div>
+        {% for e in form.prix_base.errors %}<small class="pr-err" role="alert">{{ e }}</small>{% endfor %}
+      </div>
+      <fieldset class="pr-esp-unites">
+        <legend>Unité</legend>
+        <div class="pr-esp-unites-choix">{% for r in form.unite %}<label class="pr-esp-unite">{{ r.tag }}<span>{{ r.choice_label }}</span></label>{% endfor %}</div>
+        {% for e in form.unite.errors %}<small class="pr-err" role="alert">{{ e }}</small>{% endfor %}
+      </fieldset>
+      <div class="pr-esp-curseur{% if form.majoration_weekend.errors %} has-error{% endif %}">
+        <label for="{{ form.majoration_weekend.id_for_label }}">Majoration du week-end <small>(vendredi et samedi)</small></label>
+        <div class="pr-esp-curseur-ligne">{{ form.majoration_weekend }}<output for="{{ form.majoration_weekend.id_for_label }}" data-pr-majoration-sortie>+{{ majoration_apercu }} %</output></div>
+        {% for e in form.majoration_weekend.errors %}<small class="pr-err" role="alert">{{ e }}</small>{% endfor %}
+      </div>
+      <button class="btn primary" type="submit">Enregistrer mes tarifs</button>
+      {% if tarif %}<p class="pr-esp-muet pr-esp-maj">Dernière modification le {{ tarif.date_modification|date:"d/m/Y à H:i" }}.</p>{% endif %}
+    </form>
+  </section>
+
+  {# ---- À droite : le prix qui respire, jour par jour ---- #}
+  <section class="pr-esp-carte pr-esp-mois" aria-labelledby="pr-mois-titre">
+    <div class="pr-esp-mois-tete">
+      <a class="pr-esp-fleche" href="?service={{ offre.pk }}&amp;mois={{ mois_precedent|date:'Y-m' }}" aria-label="Mois précédent">←</a>
+      <h2 id="pr-mois-titre" class="pr-esp-h2">{{ mois_nom|capfirst }}</h2>
+      <a class="pr-esp-fleche" href="?service={{ offre.pk }}&amp;mois={{ mois_suivant|date:'Y-m' }}" aria-label="Mois suivant">→</a>
+    </div>
+    <table class="pr-esp-cal">
+      <caption class="sr-only">Prix par jour en {{ mois_nom }}{% if majoration_apercu %} : +{{ majoration_apercu }} % le vendredi et le samedi{% endif %}</caption>
+      <thead><tr>{% for j in jours_noms %}<th scope="col">{{ j }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for semaine in semaines %}<tr>{% for j in semaine %}
+        <td class="{% if not j.dans_mois %}est-hors{% endif %}{% if j.majore %} est-majore{% endif %}{% if j.aujourdhui %} est-aujourdhui{% endif %}"{% if j.majore %} data-majore{% endif %}>
+          <span class="pr-esp-cal-jour">{{ j.date.day }}</span>
+          <span class="pr-esp-cal-prix" data-pr-prix-jour>{% if prix_apercu %}{{ j.prix|floatformat:"0g" }}{% else %}—{% endif %}</span>
+        </td>{% endfor %}</tr>{% endfor %}
+      </tbody>
+    </table>
+    <p class="pr-esp-legende"><span class="pr-esp-pastille est-majore" aria-hidden="true"></span> Vendredi et samedi : prix majoré · prix en DT pour <span data-pr-legende-unite>{% if form.instance.unite == "PAR_PERSONNE" %}1 personne{% elif form.instance.unite == "PAR_HEURE" %}1 heure{% else %}la prestation{% endif %}</span></p>
+  </section>
+</div>
+
+<div class="pr-esp-bas">
+  <section class="pr-esp-carte pr-esp-histo" aria-labelledby="pr-histo-titre">
+    <span class="pr-esp-surtitre">Historique</span>
+    <h2 id="pr-histo-titre" class="pr-esp-h2">L'histoire de <em>vos prix</em></h2>
+    {% if historique %}
+    <ol class="pr-esp-frise">
+      {% for h in historique %}<li class="{% if h.hausse %}est-hausse{% else %}est-baisse{% endif %}">
+        <span class="pr-esp-frise-point" aria-hidden="true"></span>
+        <time datetime="{{ h.date|date:'c' }}">{{ h.date|date:"d/m/Y" }}</time>
+        <span class="pr-esp-frise-prix"><s>{{ h.ancien_prix|floatformat:"0g" }}</s> → <b>{{ h.nouveau_prix|floatformat:"0g" }} DT</b></span>
+        <span class="sr-only">{% if h.hausse %}hausse{% else %}baisse{% endif %}</span>
+      </li>{% endfor %}
+    </ol>
+    {% else %}<p class="pr-esp-muet">Chaque changement de prix s'inscrira ici.</p>{% endif %}
+  </section>
+
+  <aside class="pr-esp-carte pr-esp-apercu" aria-labelledby="pr-apercu-titre">
+    <span class="pr-esp-surtitre" id="pr-apercu-titre">Ce que voit l'organisateur</span>
+    <div class="pr-esp-apercu-carte">
+      {% include "prestataires/_avatar.html" with p=fiche %}
+      <div>
+        <p class="pr-esp-apercu-nom">{{ fiche.nom }}</p>
+        <p class="pr-esp-muet">{{ offre.service.nom }}{% if fiche.nb_avis %} · ★ {{ fiche.note_moyenne|floatformat:1 }} · {{ fiche.nb_avis }} avis{% endif %}</p>
+        <p class="pr-esp-apercu-prix">à partir de <b data-pr-apercu-prix>{% if prix_apercu %}{{ prix_apercu|floatformat:"0g" }}{% else %}—{% endif %}</b> DT <small data-pr-apercu-unite>{% if form.instance.unite == "PAR_PERSONNE" %}par personne{% elif form.instance.unite == "PAR_HEURE" %}par heure{% else %}le forfait{% endif %}</small></p>
+      </div>
+    </div>
+    {% if not offre.actif %}<p class="pr-esp-note">Ce service est désactivé : il n'apparaît pas aux organisateurs pour l'instant.</p>{% endif %}
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

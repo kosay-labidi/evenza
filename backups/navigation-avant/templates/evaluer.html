@@ -1,0 +1,57 @@
+{% extends "prestataires/base_prestataires.html" %}{% load static %}{% block title %}Évaluer · {{ reservation.prestataire }}{% endblock %}
+{% block app_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/prestataire-espace.css' %}?v=1">{% endblock %}
+{% block ariane %}<li><a href="{% url 'prestataires:liste' %}">Prestataires</a></li><li><a href="{% url 'prestataires:reservations_evenement' reservation.evenement_id %}">{{ reservation.evenement.titre }}</a></li><li><span aria-current="page">Évaluer</span></li>{% endblock %}
+{% block page %}
+<header class="pr-esp-tete">
+  <span class="pr-esp-surtitre">Évaluer un prestataire</span>
+  <h1 class="pr-esp-titre">Votre <em>avis</em>.</h1>
+  <p class="pr-esp-intro">{{ reservation.prestataire }} · {{ reservation.service.nom }} · « {{ reservation.evenement.titre }} », le {{ reservation.evenement.date_debut|date:"j F Y" }}.</p>
+</header>
+
+{# « La lettre » : carte papier crème. Un avis scellé est définitif : il s'affiche en lecture seule, avec le sceau. #}
+<article class="pr-esp-lettre{% if avis %} est-scellee{% endif %}{% if scelle %} vient-detre-scellee{% endif %}" aria-labelledby="pr-lettre-titre">
+  <p class="pr-esp-lettre-entete"><span>Évenza</span><span>{% if avis %}{{ avis.date|date:"j F Y" }}{% else %}{% now "j F Y" %}{% endif %}</span></p>
+  <h2 id="pr-lettre-titre" class="pr-esp-lettre-titre">Cher <em>{{ reservation.prestataire.nom }}</em>,</h2>
+
+  {% if avis %}
+  <dl class="pr-esp-criteres-lus">
+    {% for nom, libelle in criteres %}<div><dt>{{ libelle }}</dt><dd>
+      {% if nom == "note_qualite" %}{% with n=avis.note_qualite %}{% include "prestataires/_ronds_lus.html" %}{% endwith %}
+      {% elif nom == "note_ponctualite" %}{% with n=avis.note_ponctualite %}{% include "prestataires/_ronds_lus.html" %}{% endwith %}
+      {% else %}{% with n=avis.note_elegance %}{% include "prestataires/_ronds_lus.html" %}{% endwith %}{% endif %}
+    </dd></div>{% endfor %}
+  </dl>
+  {% if avis.commentaire %}<blockquote class="pr-esp-lettre-mot"><p>{{ avis.commentaire|linebreaksbr }}</p></blockquote>{% endif %}
+  <p class="pr-esp-lettre-signature">— {{ reservation.evenement.organisateur }}</p>
+  <div class="pr-esp-sceau" role="img" aria-label="Avis scellé le {{ avis.date|date:'j F Y' }}"><span aria-hidden="true">E</span></div>
+  <p class="pr-esp-muet pr-esp-lettre-pied">Avis scellé : il ne peut plus être modifié.</p>
+
+  {% elif ouvert %}
+  <form method="post" class="pr-esp-lettre-form" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="pr-form-erreurs" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% for nom, libelle in criteres %}{% for champ in form %}{% if champ.name == nom %}
+    <fieldset class="pr-esp-critere{% if champ.errors %} has-error{% endif %}">
+      <legend>{{ libelle }}</legend>
+      <div class="pr-esp-ronds">{% for r in champ %}<label class="pr-esp-rond">{{ r.tag }}<span class="sr-only">{{ r.choice_label }} sur 5</span></label>{% endfor %}</div>
+      {% for e in champ.errors %}<small class="pr-err" role="alert">{{ e }}</small>{% endfor %}
+    </fieldset>
+    {% endif %}{% endfor %}{% endfor %}
+    <div class="pr-esp-lettre-mot">
+      <label for="{{ form.commentaire.id_for_label }}">Quelques mots</label>
+      {{ form.commentaire }}
+      {% for e in form.commentaire.errors %}<small class="pr-err" role="alert">{{ e }}</small>{% endfor %}
+    </div>
+    <p class="pr-esp-muet">Une fois scellé, votre avis ne pourra plus être modifié.</p>
+    <div class="pr-form-actions">
+      <button class="btn primary" type="submit">Sceller mon avis</button>
+      <a class="btn ghost" href="{{ retour }}">Plus tard</a>
+    </div>
+  </form>
+
+  {% else %}
+  <p class="pr-esp-lettre-attente">{% if reservation.statut != "CONFIRMEE" %}Seule une réservation confirmée peut être évaluée.{% else %}L'évaluation s'ouvrira après la fin de l'événement, le {{ reservation.evenement.date_fin|date:"j F Y à H:i" }}.{% endif %}</p>
+  {% endif %}
+</article>
+<p><a class="btn ghost" href="{{ retour }}">← Retour aux réservations</a></p>
+{% endblock %}
+{% block extra_js %}{{ block.super }}<script src="{% static 'js/prestataire-espace.js' %}?v=1" defer></script>{% endblock %}

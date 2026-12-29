@@ -1,0 +1,9 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Votre lien de connexion est valable {{ minutes }} minutes.{% endblock %}
+{% block surtitre %}Connexion{% endblock %}
+{% block titre %}Votre lien, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 16px 0;">Vous avez demandé à vous connecter à Évenza sans mot de passe. Cliquez sur le bouton ci-dessous : le lien est valable <strong>{{ minutes }} minutes</strong> et ne sert qu'une fois.</p>
+<p style="margin:0 0 20px 0;">Si vous n'avez rien demandé, ignorez cet e-mail : personne ne pourra se connecter sans ce lien.</p>
+{% endblock %}
+{% block raison %}Vous recevez cet e-mail car une connexion par lien a été demandée pour votre adresse.{% endblock %}

@@ -1,0 +1,17 @@
+{% load l10n %}{% comment %} Barres horizontales en SVG (Tâche 24). Paramètres : g (statistiques.barres_horizontales), ident, titre,
+   unite. Le tableau repliable donne les mêmes chiffres sans graphique. {% endcomment %}
+{% if g.vide %}{% include "utilisateurs/_vide.html" with icone="info" texte="Aucune donnée sur la période." %}{% else %}
+{% localize off %}<svg class="st-svg st-svg-h" viewBox="0 0 640 {{ g.hauteur }}" role="img" aria-labelledby="svg-{{ ident }}-titre" data-st-graphe>
+  <title id="svg-{{ ident }}-titre">{{ titre }} : {% for l in g.lignes %}{{ l.libelle }} {{ l.n }}{% if not forloop.last %}, {% endif %}{% endfor %}</title>
+  {% for l in g.lignes %}<g transform="translate(0 {{ l.y }})">
+    <text class="st-libelle{% if l.attenue %} is-attenue{% endif %}" x="0" y="15" dominant-baseline="middle">{{ l.libelle }}</text>
+    <rect class="st-piste" x="205" y="5" width="355" height="20" rx="3"/>
+    {% if l.n %}<rect class="st-barre{% if l.attenue %} is-attenue{% endif %}" x="205" y="5" width="{{ l.px }}" height="20" rx="3" data-info="{{ l.libelle }} : {{ l.n }} {{ unite }}{{ l.n|pluralize }} ({{ l.part }} %)"><title>{{ l.libelle }} : {{ l.n }}</title></rect>{% endif %}
+    <text class="st-valeur" x="640" y="15" text-anchor="end" dominant-baseline="middle">{{ l.n }}</text>
+  </g>{% endfor %}
+</svg>{% endlocalize %}{% endif %}
+<details class="st-donnees"><summary>Données du graphique</summary>
+  <table class="table"><caption class="sr-only">{{ titre }}</caption>
+    <thead><tr><th scope="col">{% if ident == "roles" %}Rôle{% else %}Méthode{% endif %}</th><th scope="col">Nombre</th><th scope="col">Part</th></tr></thead>
+    <tbody>{% for l in g.lignes %}<tr><td>{{ l.libelle }}</td><td>{{ l.n }}</td><td>{{ l.part }} %</td></tr>{% endfor %}</tbody></table>
+</details>

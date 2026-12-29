@@ -1,0 +1,25 @@
+{% comment %} Formulaire « Accorder un droit » (fiche d'un compte et page utilisateur_droit_accorder). Fonctionne sans
+   JavaScript : la durée se choisit par raccourci (7, 30, 90 jours) ou par une date. {% endcomment %}
+<form method="post" action="{% url 'utilisateurs:utilisateur_droit_accorder' compte.pk %}" class="dr-form" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="msg error" role="alert">{% for e in form.non_field_errors %}<span>{{ e }}</span>{% endfor %}</div>{% endif %}
+  <fieldset>
+    <legend>Droit à accorder</legend>
+    <ul class="dr-choix">{% for r, d in form.options_droits %}<li><label for="{{ r.id_for_label }}" title="{{ d.description }}">{{ r.tag }}{{ r.choice_label }}{% if d.sensible %} <span class="rd-sensible" title="Droit sensible : date de fin obligatoire">{% include "partials/icon.html" with nom="alerte" taille=14 %}<span class="sr-only">(sensible : date de fin obligatoire)</span></span>{% endif %}</label></li>{% endfor %}</ul>
+    {% for e in form.code.errors %}<p class="dr-erreur">{{ e }}</p>{% endfor %}
+  </fieldset>
+  <div class="field">
+    <label for="{{ form.motif.id_for_label }}">{{ form.motif.label }}</label>{{ form.motif }}
+    <p class="dr-aide">{{ form.motif.help_text }}</p>{% for e in form.motif.errors %}<p class="dr-erreur">{{ e }}</p>{% endfor %}
+  </div>
+  <div class="dr-ligne">
+    <fieldset>
+      <legend>Durée</legend>
+      <ul class="dr-choix">{% for r in form.duree %}<li><label for="{{ r.id_for_label }}">{{ r.tag }}{{ r.choice_label }}</label></li>{% endfor %}</ul>
+    </fieldset>
+    <div class="field">
+      <label for="{{ form.date_fin.id_for_label }}">{{ form.date_fin.label }}</label>{{ form.date_fin }}
+      <p class="dr-aide">{{ form.date_fin.help_text }} Un raccourci de durée l'emporte sur la date.</p>{% for e in form.date_fin.errors %}<p class="dr-erreur">{{ e }}</p>{% endfor %}
+    </div>
+  </div>
+  <div class="u-form-actions"><button class="btn primary" type="submit">Accorder</button></div>
+</form>

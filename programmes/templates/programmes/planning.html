@@ -1,0 +1,20 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}Planning et séances{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'programmes/css/recherche.css' %}?v=1"><link rel="stylesheet" href="{% static 'programmes/css/programmes.css' %}?v=1">{% endblock %}
+{% block banner %}
+<section class="page-banner">
+  <div><span class="eyebrow">Programmes</span><h1>Planning et <em>séances</em></h1><p>La frise chronologique d'un événement : ajoutez, modifiez et exportez ses séances.</p></div>
+</section>
+{% endblock %}
+{% block content %}
+{% if evenement %}
+  {% include "programmes/_choix_evenement.html" %}
+  <section class="panel">
+    <div class="panel-head"><h2>{{ evenement.titre }}</h2><span><span class="badge {{ evenement.statut|lower }}">{{ evenement.get_statut_display }}</span></span></div>
+    {% include "programmes/_panneau_evenement.html" with object=evenement seances=seances peut_modifier=True sans_recherche=True %}
+  </section>
+{% else %}
+  {% url 'evenements:creer' as u_creer %}
+  {% include "partials/empty_state.html" with icone="programmes" titre="Aucun événement" texte="Créez un événement pour composer son programme." action_url=u_creer action_label="Créer un événement" %}
+{% endif %}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/programme-timeline.js' %}?v=3" defer></script><script src="{% static 'programmes/js/choix.js' %}?v=1" defer></script>{% endblock %}

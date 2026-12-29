@@ -1,0 +1,106 @@
+{% comment %} Tableau de bord de l'administrateur, style « Épinglé au mur ».
+   Inclus par core/dashboard.html seulement si user.est_admin. Contexte : adm_* (DashboardView._admin).
+   Styles : static/css/dashboard-admin.css · animations (count-up, vol du Polaroid) : static/js/dashboard-admin.js.
+   Le Polaroid de l'utilisateur « vole » jusqu'au mur juste après la connexion : même drapeau que l'animation
+   de bienvenue (variable « bienvenue », posée une seule fois par core.context_processors.bienvenue). {% endcomment %}
+<div class="adm">
+  <header class="adm-tete">
+    <div>
+      <p class="adm-date">{{ adm_aujourdhui|date:"l j F"|capfirst }}</p>
+      <h1 class="adm-titre">{{ adm_salutation }}, <em>{{ adm_prenom }}</em></h1>
+    </div>
+    <div class="adm-tete-droite">
+      <p class="adm-espace">Espace administrateur</p>
+      <a class="adm-lien" href="{% url 'evenements:creer' %}">+ Nouvel événement</a>
+    </div>
+  </header>
+
+  <div class="adm-grille">
+    {# ---- Colonne gauche : prochains événements ---- #}
+    <section class="adm-carte adm-prochains" aria-labelledby="adm-prochains-titre">
+      <div class="adm-carte-tete">
+        <h2 id="adm-prochains-titre" class="adm-h2">Mes prochains <em>événements</em></h2>
+        <a class="adm-lien" href="{% url 'evenements:mes_evenements' %}">Tout voir</a>
+      </div>
+      {% if adm_prochains %}
+      <ul class="adm-liste" role="list">
+        {% for p in adm_prochains %}{% with e=p.evenement %}
+        <li><a class="adm-ligne" href="{{ e.get_absolute_url }}">
+          <img class="adm-vignette" src="{{ e.image_url }}" alt="Affiche de « {{ e.titre }} »" width="64" height="64" loading="lazy" decoding="async">
+          <span class="adm-ligne-txt">
+            <span class="adm-ligne-titre">{{ e.titre }}</span>
+            <span class="adm-ligne-meta">{{ e.date_debut|date:"j M"|lower }} · {{ e.lieu.ville }}</span>
+          </span>
+          <span class="adm-jx" aria-label="{% if p.jours == 0 %}aujourd'hui{% else %}dans {{ p.jours }} jour{{ p.jours|pluralize }}{% endif %}">{% if p.jours == 0 %}Jour J{% else %}J-{{ p.jours }}{% endif %}</span>
+        </a></li>
+        {% endwith %}{% endfor %}
+      </ul>
+      {% else %}
+      <p class="adm-vide">Aucun événement à venir pour l'instant.</p>
+      {% endif %}
+    </section>
+
+    <div class="adm-colonne">
+      {# ---- Mur de souvenirs : 2 derniers événements terminés + la photo de l'admin ---- #}
+      <section class="adm-carte adm-mur" aria-labelledby="adm-mur-titre">
+        <h2 id="adm-mur-titre" class="adm-h2">Mon mur de <em>souvenirs</em></h2>
+        <ul class="adm-polaroids" role="list">
+          {% for e in adm_souvenirs %}
+          <li class="adm-polaroid adm-pol-{{ forloop.counter }}"><a href="{{ e.get_absolute_url }}">
+            <span class="adm-punaise" aria-hidden="true"></span>
+            <span class="adm-pol-photo"><img src="{{ e.image_url }}" alt="Affiche de « {{ e.titre }} »" width="200" height="200" loading="lazy" decoding="async"></span>
+            <span class="adm-pol-legende">{{ e.titre|truncatechars:18 }}</span>
+          </a></li>
+          {% empty %}
+          <li class="adm-polaroid adm-pol-1 adm-pol-vide" aria-hidden="true"><span class="adm-punaise"></span><span class="adm-pol-photo"></span><span class="adm-pol-legende">bientôt…</span></li>
+          {% endfor %}
+          <li class="adm-polaroid adm-pol-moi"{% if bienvenue %} data-adm-arrivee{% endif %} data-adm-moi>
+            <span class="adm-punaise" aria-hidden="true"></span>
+            <span class="adm-pol-photo">{% if user.photo %}<img src="{{ user.photo.url }}" alt="Photo de {{ adm_prenom }}" width="200" height="200">{% else %}<span class="adm-initiales" role="img" aria-label="Initiales de {{ adm_prenom }}">{{ user.initiales }}</span>{% endif %}</span>
+            <span class="adm-pol-legende">{{ adm_prenom }} ✦</span>
+          </li>
+        </ul>
+      </section>
+
+      {# ---- En un coup d'œil : 4 tuiles ---- #}
+      <section class="adm-carte adm-coup-oeil" aria-labelledby="adm-oeil-titre">
+        <h2 id="adm-oeil-titre" class="adm-h2">En un coup <em>d'œil</em></h2>
+        <ul class="adm-tuiles" role="list">
+          <li><div class="adm-tuile"><b class="adm-chiffre" data-adm-compte="{{ adm_nb_a_venir }}">{{ adm_nb_a_venir }}</b><span>événements à venir</span></div></li>
+          <li>{% if adm_nb_demandes %}<a class="adm-tuile adm-a-traiter" href="{% url 'evenements:demandes_agence' %}"><span class="adm-point" aria-hidden="true"></span>{% else %}<div class="adm-tuile">{% endif %}
+            <b class="adm-chiffre" data-adm-compte="{{ adm_nb_demandes }}">{{ adm_nb_demandes }}</b><span>demande{{ adm_nb_demandes|pluralize }} à traiter</span>
+            {% if adm_nb_demandes %}</a>{% else %}</div>{% endif %}</li>
+          <li>{% if adm_nb_prestataires %}<a class="adm-tuile adm-a-traiter" href="{% url 'prestataires:a_valider' %}"><span class="adm-point" aria-hidden="true"></span>{% else %}<div class="adm-tuile">{% endif %}
+            <b class="adm-chiffre" data-adm-compte="{{ adm_nb_prestataires }}">{{ adm_nb_prestataires }}</b><span>prestataire{{ adm_nb_prestataires|pluralize }} à valider</span>
+            {% if adm_nb_prestataires %}</a>{% else %}</div>{% endif %}</li>
+          <li><div class="adm-tuile"><b class="adm-chiffre" data-adm-compte="{{ adm_nb_billets }}">{{ adm_nb_billets }}</b><span>billet{{ adm_nb_billets|pluralize }} vendu{{ adm_nb_billets|pluralize }}</span></div></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  {# ---- Bande « À traiter aujourd'hui » ---- #}
+  <section class="adm-carte adm-bande" aria-labelledby="adm-bande-titre">
+    <h2 id="adm-bande-titre" class="adm-h2">À traiter <em>aujourd'hui</em></h2>
+    {% if adm_demandes or adm_prestataires %}
+    <div class="adm-bande-cols">
+      {% if adm_demandes %}<div>
+        <h3 class="adm-h3">Demandes d'événement</h3>
+        <ul class="adm-taches" role="list">{% for d in adm_demandes %}
+          <li><span class="adm-tache-txt"><b>{{ d.titre }}</b><small>{{ d.client }} · {{ d.get_statut_display|lower }} · {{ d.date_creation|date:"j M" }}</small></span>
+            <a class="adm-voir" href="{{ d.get_absolute_url }}" aria-label="Voir la demande « {{ d.titre }} »">Voir</a></li>{% endfor %}
+        </ul>
+      </div>{% endif %}
+      {% if adm_prestataires %}<div>
+        <h3 class="adm-h3">Prestataires en attente</h3>
+        <ul class="adm-taches" role="list">{% for p in adm_prestataires %}
+          <li><span class="adm-tache-txt"><b>{{ p.nom }}</b><small>{% if p.cree_par %}proposé par {{ p.cree_par }}{% else %}en attente de validation{% endif %}</small></span>
+            <a class="adm-voir" href="{{ p.get_absolute_url }}" aria-label="Voir le prestataire « {{ p.nom }} »">Voir</a></li>{% endfor %}
+        </ul>
+      </div>{% endif %}
+    </div>
+    {% else %}
+    <p class="adm-en-ordre">Tout est en ordre ✦</p>
+    {% endif %}
+  </section>
+</div>

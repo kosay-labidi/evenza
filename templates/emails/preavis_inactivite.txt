@@ -1,0 +1,12 @@
+{% autoescape off %}Bonjour {{ prenom }},
+
+Vous ne vous êtes pas connecté à Évenza depuis longtemps. Sans connexion de votre part, votre compte sera désactivé le {{ echeance|date:"j F Y" }}.
+
+Pour le garder, il suffit de vous connecter une fois avant cette date : rien d'autre à faire.{% if bouton_url %}
+{{ bouton_url }}{% endif %}
+
+Si vous n'utilisez plus Évenza, vous pouvez ignorer cet e-mail. Un compte désactivé peut être réactivé par l'agence.
+
+{% include "emails/_pied.txt" %}
+Vous recevez cet e-mail parce qu'un compte Évenza sans connexion depuis {{ jours }} jours est désactivé.
+{% endautoescape %}

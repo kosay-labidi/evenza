@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+{% comment %} Gabarit commun des e-mails d'Évenza (style faire-part).
+   Contraintes des logiciels de messagerie : tableaux HTML, styles en ligne, 600 px de large au plus, aucune image.
+   Les couleurs écrites en dur sont permises ICI SEULEMENT (les variables CSS n'y fonctionnent pas) ; ce sont
+   celles de DESIGN.md : encre #38302C, or #C5A880, crème #F7F2EA, bronze #A58A68, sable #E5D5C3.
+   Texte en bronze (sur-titre, prénom en italique, numéros des étapes) : bronze foncé #7A6346, 5,1:1 sur crème (#A58A68 : 2,9:1, trop pâle).
+   Blocs : preheader, surtitre, titre, badge, contenu, etapes, bouton, raison. Contexte facultatif : etapes [(titre, texte)],
+   bouton_url et bouton_texte (un seul bouton), mention. {% endcomment %}
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{{ sujet }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#E5D5C3;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#E5D5C3;opacity:0;">{% block preheader %}{% endblock %}&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;&#8199;&#847;</div>
+<div role="article" aria-roledescription="e-mail" aria-label="{{ sujet }}" lang="fr">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#E5D5C3;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;">
+    {# ---- En-tête encre : monogramme dans un fin cadre or ---- #}
+    <tr><td style="background-color:#38302C;padding:28px 24px;" align="center">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #C5A880;">
+        <tr><td align="center" style="padding:14px 34px 12px 34px;">
+          <div aria-hidden="true" style="font-family:'Bodoni Moda',Georgia,'Times New Roman',serif;font-style:italic;font-size:38px;line-height:1;color:#C5A880;">É</div>
+          <div style="font-family:Manrope,Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;letter-spacing:6px;color:#F7F2EA;padding-top:8px;">ÉVENZA</div>
+        </td></tr>
+      </table>
+    </td></tr>
+    {# ---- Corps crème ---- #}
+    <tr><td style="background-color:#F7F2EA;padding:40px 40px 36px 40px;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#38302C;">
+      <p style="margin:0 0 12px 0;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;color:#7A6346;">{% block surtitre %}{% endblock %}</p>
+      <h1 style="margin:0 0 20px 0;font-family:'Bodoni Moda',Georgia,'Times New Roman',serif;font-size:30px;font-weight:normal;line-height:1.15;text-transform:uppercase;color:#38302C;">{% block titre %}{% endblock %}</h1>
+      {% block badge %}{% endblock %}
+      {% block contenu %}{% endblock %}
+      {% block etapes %}{% if etapes %}{% include "emails/_etapes.html" %}{% endif %}{% endblock %}
+      {% block bouton %}{% if bouton_url %}{% include "emails/_bouton.html" with url=bouton_url texte=bouton_texte %}{% endif %}{% endblock %}
+      {% if mention %}<p style="margin:0 0 20px 0;font-size:14px;line-height:1.5;color:#38302C;">{{ mention }}</p>{% endif %}
+      <p style="margin:0;font-size:16px;color:#38302C;">L'équipe Évenza</p>
+    </td></tr>
+    {# ---- Pied de page sable ---- #}
+    <tr><td style="background-color:#E5D5C3;padding:22px 40px 8px 40px;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#38302C;" align="center">
+      <p style="margin:0 0 6px 0;letter-spacing:1px;">Évenza · Agence événementielle · Tunis</p>
+      <p style="margin:0;">{% block raison %}{% endblock %}</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</div>
+</body>
+</html>

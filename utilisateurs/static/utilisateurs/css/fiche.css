@@ -1,0 +1,174 @@
+/* Tâche 28 : fiche d'un utilisateur (v2) et panneau latéral. Jetons de style.css / theme-sombre.css uniquement,
+   pas de vert, clair et sombre. Maquette : prototypes/fiche_utilisateur_v2.html (charge ce fichier). */
+/* -- Fil d'Ariane -- */
+.fv-ariane{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px;padding:0;list-style:none;font-size:13px;color:var(--color-text-muted)}
+.fv-ariane a{color:var(--color-text-muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--color-border-strong)}
+.fv-ariane a:hover{color:var(--color-accent-text)}
+.fv-ariane li+li::before{content:"›";margin-right:6px;color:var(--color-border-strong)}
+
+/* -- En-tête : le menu doit pouvoir déborder du bandeau -- */
+.page-banner.fv-banner{overflow:visible;position:relative;z-index:20}
+.fv-tete{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 28px}
+.fv-identite{display:flex;align-items:center;gap:20px;min-width:0}
+.fv-identite h1{margin:0 0 6px}
+.fv-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0;font-size:14px;color:var(--color-text-muted)}
+.fv-pastille{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:var(--radius-pill);font-size:11.5px;font-weight:600;letter-spacing:.04em;white-space:nowrap}
+.fv-pastille::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.fv-role{background:var(--color-accent-soft);color:var(--color-primary)}
+.fv-role::before{display:none}
+/* Statut : contour + point de la couleur du statut, texte toujours en encre (AA dans les deux thèmes), pas de vert.
+   Le rôle, lui, est une pastille pleine sans point : les deux ne se confondent pas. */
+.fv-statut{--s:var(--color-text-muted);background:transparent;border:1.5px solid var(--s);color:var(--color-text);padding:3px 10px}
+.fv-statut::before{background:var(--s)}
+.fv-statut.is-actif{--s:var(--color-accent-text)}
+.fv-statut.is-preavis{--s:var(--warn)}
+.fv-statut.is-invitation{--s:var(--color-primary);border-style:dashed}
+.fv-statut.is-expiree{--s:var(--err);border-style:dashed}
+.fv-statut.is-desactive{--s:var(--err)}
+.fv-statut.is-desactive::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--s)}
+/* Pastilles d'état dans les blocs (double authentification…) */
+.fv-etat{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--radius-pill);font-size:12px;font-weight:600;border:1.5px solid var(--s);color:var(--color-text)}
+.fv-etat::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--s)}
+.fv-etat.is-oui{--s:var(--color-accent-text)}
+.fv-etat.is-non{--s:var(--warn)}
+.fv-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+
+/* -- Menu « Plus d'actions » (details/summary sans JS ; menu clavier avec JS) -- */
+.fv-menu{position:relative}
+.fv-menu>summary{list-style:none;cursor:pointer}
+.fv-menu>summary::-webkit-details-marker{display:none}
+.fv-menu>summary .fv-chevron{transition:transform var(--dur) var(--ease-out)}
+.fv-menu[open]>summary .fv-chevron{transform:rotate(180deg)}
+.fv-menu-liste{position:absolute;right:0;top:calc(100% + 8px);z-index:40;min-width:290px;margin:0;padding:6px;list-style:none;
+  background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.fv-menu-liste li{margin:0}
+.fv-menu-liste :is(a,button){display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:var(--radius-sm);
+  background:transparent;color:var(--color-text);font:inherit;font-size:14px;text-align:left;text-decoration:none;cursor:pointer}
+.fv-menu-liste :is(a,button):is(:hover,:focus-visible){background:var(--color-accent-soft);color:var(--color-primary-dark)}
+.fv-menu-liste :is(a,button):focus-visible{outline:2px solid var(--color-accent);outline-offset:-2px}
+.fv-menu-liste svg{flex:none;color:var(--color-accent-text)}
+.fv-menu-liste .fv-sep{height:1px;margin:6px 4px;background:var(--color-border)}
+.fv-menu-liste .is-danger :is(a,button),.fv-menu-liste .is-danger svg{color:var(--err)}
+.fv-menu-liste .is-danger :is(a,button):is(:hover,:focus-visible){background:var(--err-bg);color:var(--err)}
+
+/* -- Corps : résumé collant + onglets -- */
+.fv-corps{display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:24px;align-items:start}
+.fv-resume{position:sticky;top:calc(var(--top-h) + 16px);background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:20px 22px}
+.fv-resume>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;cursor:default}
+.fv-resume>summary::-webkit-details-marker{display:none}
+.fv-resume>summary h2{margin:0;font-size:22px}
+.fv-resume>summary .fv-chevron{display:none}
+.fv-dl{display:grid;grid-template-columns:minmax(0,1fr);margin:14px 0 0;font-size:14.5px}
+.fv-dl dt{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--color-text-muted);padding-top:12px}
+.fv-dl dt:first-child{padding-top:0}
+.fv-dl dd{margin:2px 0 0;min-width:0;display:flex;align-items:center;gap:8px;justify-content:space-between;overflow-wrap:anywhere}
+.fv-copier{flex:none;display:inline-grid;place-items:center;width:32px;height:32px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:transparent;color:var(--color-text-muted);cursor:pointer}
+.fv-copier:hover{border-color:var(--color-accent);color:var(--color-accent-text)}
+.fv-copier:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.fv-indic{display:flex;flex-direction:column;gap:8px;margin:18px 0 0;padding:16px 0 0;list-style:none;border-top:1px solid var(--color-border)}
+.fv-indic li{display:flex;align-items:center;gap:10px;font-size:13.5px}
+.fv-indic .fv-ico{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--color-accent-soft);color:var(--color-accent-text)}
+.fv-indic .is-non .fv-ico{background:var(--warn-bg);color:var(--warn)}
+.fv-indic b{margin-left:auto;font-weight:600}
+.fv-indic .is-non b{color:var(--warn)}
+
+  color:var(--color-text-muted);font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+.fv-onglets .fv-compte{padding:1px 8px;border-radius:var(--radius-pill);background:var(--color-accent-soft);font-size:11px;letter-spacing:0;color:var(--color-primary)}
+.fv-panneau{display:flex;flex-direction:column;gap:20px}
+.fv-panneau[hidden]{display:none}
+.fv-bloc{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:20px 22px}
+.fv-bloc-tete{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
+.fv-bloc-tete h2{margin:0;font-size:22px}
+.fv-bloc-tete a{font-size:12.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+/* Tableau en pied de bloc : sans marges négatives (celles de .table-wrap.flat sont calibrées pour .panel) */
+.fv-bloc.has-table{padding-bottom:0;overflow:hidden}
+.fv-bloc .table-wrap.flat{margin:0 -22px;border-radius:0;box-shadow:none}
+.fv-bloc .table-wrap.flat .table tr:last-child td{border-bottom:0}
+/* Mobile : chaque ligne devient une carte (titre, puis date · invités · statut) */
+@media (max-width:640px){
+  .fv-cartes thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .fv-cartes,.fv-cartes tbody{display:block}
+  .fv-cartes tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;padding:14px 18px;border-bottom:1px solid var(--color-border)}
+  .fv-cartes tr:last-child{border-bottom:0}
+  .fv-cartes td{display:inline-flex;align-items:center;padding:0;border:0;font-size:13.5px;color:var(--color-text-muted)}
+  .fv-cartes td:first-child{flex:1 0 100%;margin-bottom:4px;font-size:15px;font-weight:600;color:var(--color-text)}
+  .fv-cartes td+td+td::before{content:"·";margin:0 8px;color:var(--color-text-muted)}
+  .fv-cartes td.fv-vide-cellule{flex:1 0 100%}
+}
+.fv-vide{display:flex;align-items:center;gap:10px;margin:0;padding:12px 16px;border:1px dashed var(--color-border-strong);border-radius:var(--radius);font-size:14px;color:var(--color-text-muted)}
+.fv-vide svg{flex:none;color:var(--color-accent-text)}
+.fv-pastilles{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.fv-pastilles li{padding:4px 11px;border-radius:var(--radius-pill);background:var(--color-accent-soft);color:var(--color-primary);font-size:12.5px;font-weight:600}
+.fv-pastilles li.is-perso{background:transparent;border:1px solid var(--color-border-strong)}
+.fv-sous{margin:0 0 8px;font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--color-text-muted)}
+.fv-lignes{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
+.fv-lignes li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;padding:11px 0;border-bottom:1px dashed var(--color-border);font-size:14px}
+.fv-lignes li:last-child{border-bottom:0}
+.fv-lignes small{color:var(--color-text-muted);font-size:12.5px}
+.fv-source{font-size:12px;font-weight:600;padding:2px 9px;border-radius:var(--radius-pill);border:1px solid var(--color-border-strong);color:var(--color-text-muted)}
+.fv-source.is-individuel{border-color:var(--color-accent);color:var(--color-accent-text)}
+.fv-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end;margin-top:8px}
+.fv-form .field{margin:0}
+.fv-frise{position:relative;margin:0;padding:0 0 0 22px;list-style:none}
+.fv-frise::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:1px;background:var(--color-border-strong)}
+.fv-frise li{position:relative;padding:0 0 16px;font-size:14px}
+.fv-frise li::before{content:"";position:absolute;left:-19px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--color-surface);border:2px solid var(--color-accent)}
+.fv-frise small{display:block;color:var(--color-text-muted);font-size:12.5px}
+.fv-lien-role{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+
+/* -- Responsive : une colonne, résumé repliable, onglets défilants -- */
+@media (max-width:980px){
+  .fv-corps{grid-template-columns:minmax(0,1fr)}
+  .fv-resume{position:static}
+  .fv-resume>summary{cursor:pointer}
+  .fv-resume>summary .fv-chevron{display:inline-block;transition:transform var(--dur) var(--ease-out)}
+  .fv-resume[open]>summary .fv-chevron{transform:rotate(180deg)}
+  .fv-tete{align-items:flex-start}
+  .fv-menu-liste{left:0;right:auto}
+}
+@media (max-width:560px){ .fv-identite .u-avatar-xl{width:64px;height:64px;font-size:24px} .fv-actions{width:100%} .fv-actions>*{flex:1} .fv-actions .btn{width:100%} }
+@media (prefers-reduced-motion:reduce){ .fv-chevron{transition:none!important} }
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* ---- Compléments de la page réelle ---- */
+.fv-droite{min-width:0}
+.fv-menu-liste form{margin:0}
+.fv-alerte{color:var(--warn);font-weight:600}
+.fv-erreur{color:var(--err);font-weight:600}
+.fv-copier.is-copie{border-color:var(--color-accent);color:var(--color-accent-text)}
+.fv-details{margin-top:14px;font-size:14px}
+.fv-details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.fv-details>summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px;border-radius:var(--radius-sm)}
+.fv-panneau>.panel{margin-bottom:0!important}
+/* Pas de vert sur la fiche : les statuts « confirmés » prennent la famille neutre (encre sur sable) */
+.fv-corps .badge:is(.publie,.confirmee,.approuvee,.approuve,.acceptee,.confirme,.terminee){background:var(--color-accent-soft);color:var(--color-primary)}
+
+/* ---- Panneau latéral de la liste : même en-tête et même résumé que la fiche ---- */
+.u-pan .fv-meta{margin-top:6px;font-size:13px}
+.u-pan .fv-dl{margin-top:16px}
+.u-pan .fv-indic{margin-bottom:6px}
+.u-pan-activite{margin:12px 0 0;font-size:13.5px;color:var(--color-text-muted)}
+/* la bannière de l'espace est en flex : fil d'Ariane et en-tête sur deux lignes, quelle que soit la longueur du nom */
+.page-banner.fv-banner{flex-wrap:wrap}
+.fv-banner>nav,.fv-banner>.fv-tete{flex:1 1 100%;width:100%}
+
+/* Tâche 29 (1.1) : menu ouvert = état « ouvert » lisible (lettres normales, bordure et fond accent), pas le survol figé */
+.fv-menu[open]>summary:not(.primary){border-color:var(--color-accent);background:var(--color-accent-soft);color:var(--color-text)}
+.fv-menu[open]>summary .cal-n .ch{opacity:1!important;transform:none!important}
+.fv-menu[open]>summary .cal-i .ch{opacity:0!important;transform:translateY(90%)!important}
+.fv-menu[open]>summary.primary{box-shadow:0 0 0 3px var(--color-accent-soft)}
+
+/* Tâche 29 : onglets et bande défilante (.fv-onglets, .fv-defile) déplacés dans commun.css */
+
+/* Tâche 29 : finitions de la fiche */
+.fv-aide{display:inline-flex;align-items:center;gap:6px;cursor:help}
+.fv-aide svg{color:var(--color-text-muted)}
+@media (max-width:640px){
+  /* compteur sous le titre du bloc, jamais coupé sur deux lignes à côté */
+  .fv-bloc-tete{flex-direction:column;align-items:flex-start;gap:4px}
+  .fv-bloc-tete>:is(.muted,a){white-space:nowrap}
+  .fv-identite{align-items:flex-start}
+}
+@media (max-width:480px){
+  .fv-identite{flex-direction:column;gap:12px}
+}

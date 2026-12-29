@@ -1,0 +1,19 @@
+{% extends "app_base.html" %}{% block title %}Historique{% endblock %}
+{% block banner %}{% include "partials/banner.html" with sur_titre="Mon espace" titre="Mon historique" texte="Toutes vos réservations, y compris annulées, et les événements auxquels vous avez assisté." %}{% endblock %}
+{% block content %}{% include "participants/_espace_nav.html" %}
+<div class="pe-stats">
+  <a class="pe-stat {% if not filtre %}on{% endif %}" href="?{% if cible != request.user %}participant={{ cible.pk }}{% endif %}"><b>{{ compte.total }}</b>Toutes</a>
+  <a class="pe-stat {% if filtre == 'assistes' %}on{% endif %}" href="?filtre=assistes{% if cible != request.user %}&amp;participant={{ cible.pk }}{% endif %}"><b>{{ compte.assistes }}</b>Assisté</a>
+  <a class="pe-stat {% if filtre == 'confirmees' %}on{% endif %}" href="?filtre=confirmees{% if cible != request.user %}&amp;participant={{ cible.pk }}{% endif %}"><b>{{ compte.confirmees }}</b>Confirmées</a>
+  <a class="pe-stat {% if filtre == 'attente' %}on{% endif %}" href="?filtre=attente{% if cible != request.user %}&amp;participant={{ cible.pk }}{% endif %}"><b>{{ compte.attente }}</b>En attente</a>
+  <a class="pe-stat {% if filtre == 'annulees' %}on{% endif %}" href="?filtre=annulees{% if cible != request.user %}&amp;participant={{ cible.pk }}{% endif %}"><b>{{ compte.annulees }}</b>Annulées</a>
+</div>
+{% if cible != request.user %}<p class="muted">Historique de {{ cible }} (consultation administrateur).</p>{% endif %}
+<div class="table-wrap"><table class="table"><thead><tr><th>Événement</th><th>Date</th><th>Lieu</th><th>Billet</th><th>Réservation</th><th>Présence</th></tr></thead><tbody>
+{% for i in inscriptions %}<tr><td><a href="{{ i.evenement.get_absolute_url }}">{{ i.evenement.titre }}</a></td><td>{{ i.evenement.date_debut|date:"d/m/Y H:i" }}</td><td>{{ i.evenement.lieu.nom }}</td>
+<td>{% if i.type_billet %}{{ i.type_billet.nom }}{% else %}Entrée{% endif %} × {{ i.quantite }}</td>
+<td><span class="badge {{ i.statut|lower }}">{{ i.get_statut_display }}</span>{% if i.date_annulation %}<br><small class="muted">le {{ i.date_annulation|date:"d/m/Y" }}</small>{% endif %}</td>
+<td>{% with e=i.etat_presence %}{% if e == "assiste" %}<span class="badge confirmee">Assisté</span>{% elif e == "absent" %}<span class="badge annulee">Absent</span>{% elif e == "non_pointe" %}<span class="muted">Non pointé</span>{% elif e == "en_cours" %}<span class="muted">En cours</span>{% elif e == "a_venir" %}<span class="muted">À venir</span>{% else %}—{% endif %}{% endwith %}</td></tr>
+{% empty %}<tr><td colspan="6" class="muted">Aucune réservation pour ce filtre.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

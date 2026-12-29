@@ -1,0 +1,31 @@
+{% extends "prestataires/base_prestataires.html" %}{% load static %}
+{% comment %} Espace du prestataire : détail d'une réservation, Confirmer / Refuser (POST), puis retour à
+   « Mes réservations » avec le même filtre ?statut= (PRG + message). {% endcomment %}
+{% block title %}Réservation · {{ r.evenement.titre }}{% endblock %}
+{% block app_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/prestataire-espace.css' %}?v=1">{% endblock %}
+{% block ariane %}<li><a href="{{ retour }}">Mes réservations</a></li><li><span aria-current="page">{{ r.evenement.titre }}</span></li>{% endblock %}
+{% block page %}
+<header class="pr-head">
+  <div><span class="pr-eyebrow">Réservation · {{ r.service.nom }}</span><h1>{{ r.evenement.titre }}</h1>
+    <p><span class="badge {{ r.statut|lower }}">{{ r.get_statut_display }}</span></p></div>
+  <div class="pr-actions"><a class="btn ghost" href="{{ retour }}">← Mes réservations</a></div>
+</header>
+<section class="pr-panel" aria-labelledby="pr-resa-titre"><h2 id="pr-resa-titre">La demande</h2>
+  <dl class="pr-dl">
+    <dt>Dates</dt><dd>{{ r.evenement.date_debut|date:"d/m/Y H:i" }} → {{ r.evenement.date_fin|date:"d/m/Y H:i" }}</dd>
+    {% if r.creneau %}<dt>Créneau</dt><dd>{{ r.get_creneau_display }}</dd>{% endif %}
+    <dt>Lieu</dt><dd>{{ r.evenement.lieu|default:"—" }}</dd>
+    <dt>Service</dt><dd>{{ r.service.nom }}</dd>
+    {% if not fiche %}<dt>Prestataire</dt><dd>{{ r.prestataire }}</dd>{% endif %}
+    <dt>Invités</dt><dd>{{ r.evenement.capacite }}</dd>
+    <dt>Montant</dt><dd>{{ r.montant|floatformat:"2g" }} DT</dd>
+    <dt>Demandée le</dt><dd>{{ r.date_demande|date:"d/m/Y" }}</dd>
+  </dl>
+  {% if fiche and r.peut_confirmer %}
+  <div class="pr-actions">
+    <form method="post" action="{% url 'prestataires:reservation_statut' r.pk 'CONFIRMEE' %}" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{{ retour }}"><button class="btn primary" type="submit">Confirmer</button></form>
+    <form method="post" action="{% url 'prestataires:reservation_statut' r.pk 'ANNULEE' %}" class="inline" onsubmit="return confirm('Refuser cette réservation ?');">{% csrf_token %}<input type="hidden" name="next" value="{{ retour }}"><button class="btn ghost" type="submit">Refuser</button></form>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

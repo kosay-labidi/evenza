@@ -1,0 +1,2 @@
+{% comment %} Note de 1 à 5 en ronds dorés, lecture seule. Variable : n. {% endcomment %}
+<span class="pr-esp-ronds est-lu" role="img" aria-label="{{ n }} sur 5">{% for i in "12345" %}<span class="pr-esp-rond-lu{% if forloop.counter <= n %} est-plein{% endif %}" aria-hidden="true"></span>{% endfor %}</span>

@@ -1,0 +1,17 @@
+{% extends "prestataires/base_prestataires.html" %}{% block title %}Inviter {{ fiche.nom }}{% endblock %}
+{% block ariane %}<li><a href="{% url 'prestataires:liste' %}">Prestataires</a></li><li><a href="{{ fiche.get_absolute_url }}">{{ fiche.nom }}</a></li><li><span aria-current="page">Inviter</span></li>{% endblock %}
+{% block page %}
+<header class="pr-head"><div class="pr-head-main">{% include "prestataires/_avatar.html" with p=fiche %}<div><span class="pr-eyebrow">Invitation</span><h1>Inviter « {{ fiche.nom }} »</h1>
+  <p>Un compte prestataire est créé et rattaché à cette fiche. Le prestataire reçoit un lien pour choisir son mot de passe ; il pourra ensuite suivre ses réservations et tenir sa fiche à jour.</p></div></div></header>
+<section class="pr-form-card">
+  <form method="post" class="pr-form" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="pr-form-erreurs" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+    {% include "prestataires/_champ.html" with champ=form.email %}
+    <div class="pr-row">{% include "prestataires/_champ.html" with champ=form.first_name %}{% include "prestataires/_champ.html" with champ=form.last_name %}</div>
+    <div class="pr-form-actions">
+      <button class="btn primary" type="submit">Créer le compte et envoyer l'invitation</button>
+      <a class="btn ghost" href="{{ fiche.get_absolute_url }}">Annuler</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

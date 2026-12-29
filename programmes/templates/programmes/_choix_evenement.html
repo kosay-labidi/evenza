@@ -1,0 +1,7 @@
+<form class="filters app-filters pg-choix" method="get">
+  <label for="pg-evenement">Événement</label>
+  <select id="pg-evenement" name="evenement" data-envoi-auto>
+    {% for e in evenements_choix %}<option value="{{ e.pk }}"{% if e.pk == evenement.pk %} selected{% endif %}>{{ e.titre }} · {{ e.date_debut|date:"d/m/Y" }}</option>{% endfor %}
+  </select>
+  <button class="btn primary sm" type="submit">Afficher</button>
+</form>

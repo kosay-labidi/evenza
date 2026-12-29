@@ -1,0 +1,63 @@
+{% extends "prestataires/espace_base.html" %}{% block title %}Mes disponibilités{% endblock %}
+{% block ariane_page %}Mes disponibilités{% endblock %}
+{% block surtitre %}Gérer ses disponibilités{% endblock %}
+{% block titre %}Mes <em>créneaux</em>.{% endblock %}
+{% block intro %}Cliquez sur une case, ou glissez sur plusieurs, pour ouvrir ou fermer un créneau. Un créneau réservé (réservation confirmée) est verrouillé.{% endblock %}
+{% block espace %}
+<section class="pr-esp-carte pr-esp-planning" aria-labelledby="pr-semaine-titre" data-pr-planning
+         data-url="{% url 'prestataires:espace_basculer' %}" data-semaine="{{ lundi|date:'Y-m-d' }}">
+  <div class="pr-esp-mois-tete">
+    <a class="pr-esp-fleche" href="?semaine={{ semaine_precedente|date:'Y-m-d' }}" aria-label="Semaine précédente">←</a>
+    <div class="pr-esp-semaine">
+      <h2 id="pr-semaine-titre" class="pr-esp-h2">Semaine du {{ lundi|date:"j" }}{% if lundi.month != dimanche.month %} {{ lundi|date:"F" }}{% endif %} au {{ dimanche|date:"j F Y" }}</h2>
+      {% if lundi != cette_semaine %}<a href="?semaine={{ cette_semaine|date:'Y-m-d' }}" class="pr-esp-lien">Revenir à cette semaine</a>{% endif %}
+    </div>
+    <a class="pr-esp-fleche" href="?semaine={{ semaine_suivante|date:'Y-m-d' }}" aria-label="Semaine suivante">→</a>
+  </div>
+
+  {# Sans JavaScript, chaque case est un bouton de ce formulaire (une case à la fois). #}
+  <form method="post" action="{% url 'prestataires:espace_basculer' %}" class="pr-esp-planning-form">{% csrf_token %}
+    <input type="hidden" name="semaine" value="{{ lundi|date:'Y-m-d' }}">
+    <div class="pr-esp-grille-wrap" role="region" aria-labelledby="pr-semaine-titre" tabindex="0">
+      <table class="pr-esp-creneaux">
+        <caption class="sr-only">Créneaux de la semaine : ouvert, fermé ou réservé</caption>
+        <thead><tr><td></td>{% for j in planning.jours %}<th scope="col"{% if j.aujourdhui %} class="est-aujourdhui" aria-current="date"{% endif %}><span>{{ j.court }}</span><b>{{ j.date.day }}</b></th>{% endfor %}</tr></thead>
+        <tbody>{% for ligne in planning.lignes %}<tr>
+          <th scope="row">{{ ligne.libelle }}</th>
+          {% for c in ligne.cases %}<td>
+            {% if c.etat == "reserve" %}
+            <div class="pr-esp-case est-reserve" title="Réservé : {{ c.titre }}"><span aria-hidden="true">🔒</span><span class="pr-esp-case-titre">{{ c.titre }}</span><span class="sr-only">{{ c.libelle }} : réservé pour « {{ c.titre }} »</span></div>
+            {% else %}
+            <button type="submit" name="cases" value="{{ c.cle }}" data-cle="{{ c.cle }}" data-etat="{{ c.etat }}" data-cal="non"
+                    formaction="{% url 'prestataires:espace_basculer' %}?etat={% if c.etat == 'ouvert' %}ferme{% else %}ouvert{% endif %}"
+                    class="pr-esp-case est-{{ c.etat }}{% if c.passe %} est-passe{% endif %}"{% if c.passe %} disabled{% endif %}
+                    aria-pressed="{% if c.etat == 'ferme' %}true{% else %}false{% endif %}"
+                    aria-label="{{ c.libelle }} : {% if c.etat == 'ferme' %}fermé{% if c.motif %} ({{ c.motif }}){% endif %}{% else %}ouvert{% endif %}">
+              <span class="pr-esp-case-etat" aria-hidden="true">{% if c.etat == "ferme" %}Fermé{% else %}Ouvert{% endif %}</span>
+            </button>
+            {% endif %}
+          </td>{% endfor %}
+        </tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </form>
+  <ul class="pr-esp-legende pr-esp-legende-liste" aria-label="Légende">
+    <li><span class="pr-esp-pastille est-ouvert" aria-hidden="true"></span> Ouvert</li>
+    <li><span class="pr-esp-pastille est-ferme" aria-hidden="true"></span> Fermé</li>
+    <li><span class="pr-esp-pastille est-reserve" aria-hidden="true"></span> Réservé 🔒</li>
+  </ul>
+  <p class="pr-esp-statut" role="status" aria-live="polite" data-pr-annonce></p>
+
+  <form method="post" class="pr-esp-copier" onsubmit="return confirm('Reproduire cette semaine sur les autres jours de {{ mois_nom|escapejs }} ? Les créneaux réservés ne changent pas.');">{% csrf_token %}
+    <input type="hidden" name="action" value="copier"><input type="hidden" name="semaine" value="{{ lundi|date:'Y-m-d' }}">
+    <button class="btn ghost" type="submit">Copier cette semaine sur tout le mois</button>
+    <small class="pr-esp-muet">Jour par jour, sur {{ mois_nom }}, à partir d'aujourd'hui.</small>
+  </form>
+</section>
+
+<dl class="pr-esp-chiffres" aria-label="Cette semaine">
+  <div><dt>Créneaux ouverts</dt><dd data-pr-stat="ouverts">{{ planning.stats.ouverts }}</dd></div>
+  <div><dt>Créneaux réservés</dt><dd>{{ planning.stats.reserves }}</dd></div>
+  <div><dt>Jours à 2 événements ou plus</dt><dd>{{ planning.stats.jours_charges }}</dd></div>
+</dl>
+{% endblock %}

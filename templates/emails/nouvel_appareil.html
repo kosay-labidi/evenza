@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block preheader %}« {{ appareil }} » peut maintenant se connecter à votre compte. Ce n'était pas vous ? Retirez-le.{% endblock %}
+{% block surtitre %}Sécurité du compte{% endblock %}
+{% block titre %}Nouvel appareil, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 16px 0;">Le {{ moment|date:"j F Y à H:i" }} (heure de Tunis), l'appareil <strong>« {{ appareil }} »</strong> a été autorisé à se connecter à votre compte Évenza avec Face ID, Touch ID, l'empreinte ou Windows Hello.</p>
+<p style="margin:0 0 16px 0;">Votre empreinte et votre visage ne quittent jamais votre appareil : Évenza ne reçoit qu'une clé de sécurité.</p>
+<p style="margin:0 0 20px 0;"><strong>Si vous n'êtes pas à l'origine de cet ajout, retirez cet appareil depuis « Mon profil » et changez votre mot de passe.</strong></p>
+{% endblock %}
+{% block raison %}Vous recevez cet e-mail pour protéger votre compte : chaque nouvel appareil autorisé vous est signalé.{% endblock %}

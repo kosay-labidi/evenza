@@ -1,0 +1,11 @@
+{% extends "emails/base.html" %}
+{% block preheader %}{{ preheader }}{% endblock %}
+{% block surtitre %}Bienvenue chez Évenza{% endblock %}
+{% block titre %}Bienvenue, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
+{% block badge %}{% if badge %}<p style="margin:0 0 18px 0;"><span style="display:inline-block;padding:6px 14px;border:1px solid #C5A880;border-radius:999px;font-family:Manrope,Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#38302C;background-color:#E5D5C3;">{{ badge }}</span></p>{% endif %}{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 16px 0;">{{ intro }}</p>
+{% if promesse %}<p style="margin:0 0 16px 0;">{{ promesse }}</p>{% endif %}
+<p style="margin:0 0 20px 0;">Votre identifiant : <strong>{{ compte.username }}</strong> (vous pouvez aussi vous connecter avec votre adresse e-mail).</p>
+{% endblock %}
+{% block raison %}Vous recevez cet e-mail parce que vous venez de créer votre compte Évenza.{% endblock %}

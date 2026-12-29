@@ -1,15 +1,17 @@
 """python manage.py seed_demo : remplit la base avec des données de démonstration."""
 from datetime import timedelta
+from decimal import Decimal
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from evenements.models import Categorie, Evenement, Lieu
+from evenements.models import Categorie, DemandeEvenement, Evenement, Lieu
 from participants.models import Inscription, TypeBillet
 from prestataires.models import Prestataire, Reservation, Service
-from programmes.models import Intervenant, Seance
+from programmes.models import Seance
 from ressources.models import Affectation, Ressource
+from utilisateurs.identifiants import enregistrer_nouveau_compte
 from utilisateurs.models import Utilisateur
 
 MDP = "Demo12345!"
@@ -24,27 +26,30 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **opts):
         if opts["reset"]:
-            for m in (Affectation, Reservation, Inscription, TypeBillet, Seance, Evenement, Ressource, Prestataire, Service,
-                      Intervenant, Lieu, Categorie):
+            for m in (DemandeEvenement, Affectation, Reservation, Inscription, TypeBillet, Seance, Evenement, Ressource,
+                      Prestataire, Service, Lieu, Categorie):
                 m.objects.all().delete()
             Utilisateur.objects.exclude(is_superuser=True).delete()
 
         # --- utilisateurs ---
-        admin, created = Utilisateur.objects.get_or_create(username="admin", defaults={
-            "email": "admin@evenza.tn", "role": "ADMIN", "is_staff": True, "is_superuser": True, "first_name": "Admin"})
-        if created:
-            admin.set_password("Admin12345!"); admin.save()
-        def user(username, role, prenom, nom):
-            u, c = Utilisateur.objects.get_or_create(username=username, defaults={
-                "role": role, "first_name": prenom, "last_name": nom, "email": f"{username}@evenza.tn"})
-            if c:
-                u.set_password(MDP); u.save()
+        # Tâche 20 : un compte de démonstration déjà présent (retrouvé par son e-mail, ou l'ancien identifiant)
+        # est réutilisé tel quel, sans renommage ; seul un NOUVEAU compte reçoit un identifiant généré.
+        def user(cle, role, prenom, nom, mdp=MDP, **extra):
+            email = f"{cle}@evenza.tn"
+            u = (Utilisateur.objects.filter(email__iexact=email).first()
+                 or Utilisateur.objects.filter(username=cle).first())
+            if u is None:
+                u = Utilisateur(role=role, first_name=prenom, last_name=nom, email=email, **extra)
+                u.set_password(mdp)
+                enregistrer_nouveau_compte(u)
             return u
+        admin = user("admin", "ADMIN", "Admin", "", mdp="Admin12345!", is_staff=True, is_superuser=True)
         org = user("organisateur", "ORGANISATEUR", "Koussay", "Organisateur")
         parts = [user("participant", "PARTICIPANT", "Sara", "Ben Ali")] + [
             user(f"participant{i}", "PARTICIPANT", p, n) for i, (p, n) in enumerate(
                 [("Yassine", "Trabelsi"), ("Amira", "Gharbi"), ("Omar", "Jaziri"), ("Lina", "Mansour")], start=2)]
-        user("prestataire", "PRESTATAIRE", "Nour", "Traiteur")
+        presta = user("prestataire", "PRESTATAIRE", "Nour", "Traiteur")
+        client = user("client", "CLIENT", "Mehdi", "Ben Salah")
 
         # --- référentiels ---
         cats = {n: Categorie.objects.get_or_create(nom=n)[0] for n in ["Concert", "Mariage", "Conférence", "Gala", "Festival"]}
@@ -88,18 +93,16 @@ class Command(BaseCommand):
                 TypeBillet.objects.create(evenement=e, nom="Invité", prix=0, description="Sur invitation")
 
         # --- programme ---
-        i1 = Intervenant.objects.get_or_create(nom="Dr. Salma Haddad", defaults={"specialite": "Intelligence artificielle"})[0]
-        i2 = Intervenant.objects.get_or_create(nom="Mehdi Karoui", defaults={"specialite": "Architecture logicielle"})[0]
         if not conf.seances.exists():
             s = conf.date_debut
-            for k, (t, h, iv) in enumerate([("Ouverture", 1, []), ("L'IA générative en entreprise", 2, [i1]),
-                                            ("Architecture MVT et microservices", 2, [i2]), ("Table ronde", 2, [i1, i2])]):
-                se = Seance.objects.create(evenement=conf, titre=t, debut=s, fin=s + timedelta(hours=h), salle="Salle A")
-                se.intervenants.set(iv); s += timedelta(hours=h)
+            for t, h in [("Ouverture", 1), ("L'IA générative en entreprise", 2),
+                         ("Architecture MVT et microservices", 2), ("Table ronde", 2)]:
+                Seance.objects.create(evenement=conf, titre=t, description="Séance du programme", date=s)
+                s += timedelta(hours=h)
         if not festival.seances.exists():
             s = festival.date_debut
             for t in ["Ouverture des portes", "Première partie", "Le show"]:
-                Seance.objects.create(evenement=festival, titre=t, debut=s, fin=s + timedelta(hours=1), salle="Scène")
+                Seance.objects.create(evenement=festival, titre=t, description="Séance du festival", date=s)
                 s += timedelta(hours=1)
 
         # --- prestataires ---
@@ -114,14 +117,53 @@ class Command(BaseCommand):
         Reservation.objects.get_or_create(evenement=festival, prestataire=p2, service=svc["SON"], defaults={"montant": 8000, "statut": "CONFIRMEE"})
         Reservation.objects.get_or_create(evenement=mariage, prestataire=p1, service=svc["TRAITEUR"], defaults={"montant": 12000})
         Reservation.objects.get_or_create(evenement=mariage, prestataire=p3, service=svc["PHOTO"], defaults={"montant": 2500})
+        # compte « prestataire » rattaché à la fiche « Délices de Carthage » : une réservation demandée
+        # (mariage, ci-dessus) et une confirmée (forum)
+        if p1.compte_id is None and not Prestataire.objects.filter(compte=presta).exists():
+            p1.compte = presta
+            p1.save(update_fields=["compte"])
+        Reservation.objects.get_or_create(evenement=conf, prestataire=p1, service=svc["TRAITEUR"],
+                                          defaults={"montant": 4500, "statut": "CONFIRMEE"})
 
         # --- ressources ---
-        r1 = Ressource.objects.get_or_create(nom="Écran LED 6×3 m", defaults={"type": "MATERIEL", "quantite": 2})[0]
-        r2 = Ressource.objects.get_or_create(nom="Projecteur lyre", defaults={"type": "MATERIEL", "quantite": 24})[0]
-        Ressource.objects.get_or_create(nom="Minibus 20 places", defaults={"type": "VEHICULE", "quantite": 3})
-        Affectation.objects.get_or_create(ressource=r1, evenement=festival, defaults={"debut": festival.date_debut, "fin": festival.date_fin, "quantite": 1})
-        Affectation.objects.get_or_create(ressource=r2, evenement=festival, defaults={"debut": festival.date_debut, "fin": festival.date_fin, "quantite": 16})
+        r1 = Ressource.objects.get_or_create(
+            nom="Écran LED 6×3 m",
+            defaults={
+                "categorie": "son_lumiere",
+                "quantite_totale": 2,
+                "etat": "bon"
+            }
+        )[0]
 
+        r2 = Ressource.objects.get_or_create(
+            nom="Projecteur lyre",
+            defaults={
+                "categorie": "son_lumiere",
+                "quantite_totale": 24,
+                "etat": "bon"
+            }
+        )[0]
+
+        r3 = Ressource.objects.get_or_create(
+            nom="Minibus 20 places",
+            defaults={
+                "categorie": "vehicule",
+                "quantite_totale": 3,
+                "etat": "bon"
+            }
+        )[0]
+
+        Affectation.objects.get_or_create(
+            ressource=r1,
+            evenement=festival,
+            defaults={"quantite": 1}
+        )
+
+        Affectation.objects.get_or_create(
+            ressource=r2,
+            evenement=festival,
+            defaults={"quantite": 16}
+        )
         # --- inscriptions ---
         for p in parts[:4]:
             if not festival.inscriptions.filter(participant=p).exists():
@@ -130,7 +172,59 @@ class Command(BaseCommand):
             if not conf.inscriptions.filter(participant=p).exists():
                 Inscription.inscrire(conf, p)
 
+        self._demandes(client, org, cats, lieux, now)
+
         self.stdout.write(self.style.SUCCESS("Données de démonstration créées."))
-        self.stdout.write("  admin        / Admin12345!   (superutilisateur, /admin/)")
-        self.stdout.write(f"  organisateur / {MDP}")
-        self.stdout.write(f"  participant  / {MDP}")
+        # identifiant réel de chaque compte (généré pour un compte neuf) ; l'e-mail permet aussi de se connecter
+        for compte, mdp, note in ((admin, "Admin12345!", "(superutilisateur, /admin/)"), (org, MDP, ""),
+                                  (parts[0], MDP, ""), (client, MDP, "(une demande d'organisation de chaque statut)"),
+                                  (presta, MDP, "(fiche « Délices de Carthage »)")):
+            self.stdout.write(f"  {compte.username:<22} ou {compte.email:<26} / {mdp}   {note}".rstrip())
+
+    @staticmethod
+    def _demandes(client, org, cats, lieux, now):
+        """Une demande d'organisation par statut pour le compte « client », obtenue avec les méthodes métier
+        (mêmes transitions que dans l'application). Rejouable : une demande déjà présente est laissée telle quelle."""
+        S = DemandeEvenement.Statut
+        jour = timezone.localdate()
+
+        def demande(titre, cat, jours, invites, budget, statut):
+            d, cree = DemandeEvenement.objects.get_or_create(client=client, titre=titre, defaults=dict(
+                type_evenement=cats[cat], description=f"{titre} : demande de démonstration.", ville="Tunis",
+                date_souhaitee=jour + timedelta(days=jours), nb_invites=invites, budget_indicatif=Decimal(budget)))
+            if not cree:
+                return d
+            if statut == S.ANNULEE:
+                d.annuler()
+                return d
+            if statut == S.REFUSEE:
+                d.refuser("La date demandée est déjà réservée pour un autre événement.")
+                return d
+            if statut == S.SOUMISE:
+                return d
+            d.prendre_en_charge(org)
+            if statut == S.EN_ETUDE:
+                return d
+            d.proposer_devis(Decimal(budget), "Devis tout compris : lieu, traiteur, son et lumière.")
+            if statut == S.DEVIS_PROPOSE:
+                return d
+            if statut == S.DEVIS_REFUSE:
+                d.refuser_devis("Le budget dépasse nos prévisions.")
+                return d
+            d.accepter_devis()
+            if statut == S.EN_ORGANISATION:
+                debut = (now + timedelta(days=jours)).replace(hour=19)
+                e, _ = Evenement.objects.get_or_create(titre=titre, defaults=dict(
+                    categorie=cats[cat], lieu=lieux["sbs"], organisateur=org, client=client, date_debut=debut,
+                    date_fin=debut + timedelta(hours=5), capacite=invites, prix=0, description=d.description))
+                d.lier_evenement(e)
+            return d
+
+        demande("Fiançailles Ben Salah", "Mariage", 90, 80, "9000", S.SOUMISE)
+        demande("Séminaire annuel Ben Salah & Co", "Conférence", 75, 60, "15000", S.EN_ETUDE)
+        demande("Gala des 10 ans de l'entreprise", "Gala", 120, 200, "40000", S.DEVIS_PROPOSE)
+        demande("Soirée d'anniversaire", "Gala", 45, 50, "6000", S.ACCEPTEE)
+        demande("Concert privé", "Concert", 100, 150, "25000", S.DEVIS_REFUSE)
+        demande("Festival de quartier", "Festival", 30, 400, "5000", S.REFUSEE)
+        demande("Brunch de printemps", "Mariage", 20, 30, "2000", S.ANNULEE)
+        demande("Mariage Mehdi & Salma", "Mariage", 150, 180, "60000", S.EN_ORGANISATION)

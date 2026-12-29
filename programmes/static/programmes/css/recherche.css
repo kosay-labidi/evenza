@@ -1,0 +1,13 @@
+/* Styles de la recherche intelligente et de la réinitialisation (repris de selim-programme).
+   Placés dans le module : static/css/style.css reste inchangé. */
+.programme-filters .programme-search-label{flex:0 1 190px}
+.programme-filters .programme-search{box-sizing:border-box;width:100%;min-width:150px;height:36px;border-radius:var(--radius-sm, 4px)}
+.programme-reset{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;transition:opacity .2s,transform .2s}
+.programme-reset:hover{opacity:.75;transform:rotate(-12deg)}
+.programme-reset img{display:block;flex:none;width:20px;height:20px;object-fit:contain}
+.programme-filters [data-programme-create]{margin-left:auto}
+.programme-search-status{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:13px}
+.programme-search-status[hidden],.programme-search-spinner[hidden]{display:none}
+.programme-search-spinner{width:12px;height:12px;flex:0 0 12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:programme-search-spin .8s linear infinite}
+@keyframes programme-search-spin{to{transform:rotate(360deg)}}
+@media(max-width:700px){.programme-filters [data-programme-create]{margin-left:0}}

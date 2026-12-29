@@ -1,0 +1,22 @@
+{% extends "app_base.html" %}{% block title %}Documents{% endblock %}
+{% block banner %}{% include "partials/banner.html" with sur_titre=evenement.titre titre="Documents de la réservation" texte="Pièces justificatives privées : seuls vous et l'organisateur de l'événement peuvent les consulter." %}{% endblock %}
+{% block content %}{% include "participants/_pe_style.html" %}
+<style>
+.dc-req{display:flex;gap:14px;align-items:flex-start;margin:0 0 20px;padding:16px 20px;border:1px solid #E5D5C3;border-left:4px solid #A58A68;border-radius:12px;background:#FFFDF9;color:#38302C}
+.dc-req.ko{border-left-color:#B3392F}.dc-req.ok{border-left-color:#4C7A4C}
+.dc-req b{display:block;font-size:15px;margin-bottom:2px}.dc-req p{margin:0;font-size:14px;color:#7A6C62}
+</style>
+{% if piece_manquante %}<div class="dc-req {% if piece_refusee %}ko{% endif %}" role="alert"><div><b>Document obligatoire : pièce d'identité</b><p>{% if piece_refusee %}Votre précédent document a été refusé par l'organisateur. {% endif %}{% if titulaire %}Aucune pièce d'identité n'est valable pour cette réservation : déposez-la ci-dessous (PDF, PNG ou JPG, 5 Mo maximum) pour compléter votre dossier et débloquer votre badge.{% else %}Le participant n'a pas encore déposé de pièce d'identité valable.{% endif %}</p></div></div>
+{% elif piece %}<div class="dc-req ok"><div><b>Pièce d'identité : {{ piece.get_statut_display|lower }}</b><p>{% if piece.statut == "VALIDE" %}Votre dossier est complet.{% else %}Document reçu, en attente de vérification par l'organisateur.{% endif %}</p></div></div>{% endif %}
+<section class="panel"><div class="panel-head"><h2>{{ i.participant }} · {{ evenement.titre }}</h2></div>
+{% if documents %}<div class="table-wrap"><table class="table"><thead><tr><th>Type</th><th>Fichier</th><th>Déposé le</th><th>Statut</th><th></th></tr></thead><tbody>
+{% for d in documents %}<tr><td>{{ d.get_type_document_display }}</td><td>{{ d.nom_original }}</td><td>{{ d.date_depot|date:"d/m/Y H:i" }}</td>
+<td><span class="badge {% if d.statut == 'VALIDE' %}confirmee{% elif d.statut == 'REFUSE' %}annulee{% else %}attente{% endif %}">{{ d.get_statut_display }}</span>{% if d.remarque %}<br><small class="muted">{{ d.remarque }}</small>{% endif %}</td>
+<td class="row-actions"><a class="btn ghost sm" href="{% url 'participants:document_telecharger' d.pk %}">Télécharger</a>
+{% if titulaire and d.modifiable_par_participant %}<a class="btn ghost sm" href="{% url 'participants:document_remplacer' d.pk %}">Remplacer</a>
+<form method="post" action="{% url 'participants:document_supprimer' d.pk %}" class="inline" onsubmit="return confirm('Supprimer ce document ?')">{% csrf_token %}<button class="btn ghost sm danger-text" type="submit">Supprimer</button></form>{% endif %}
+{% if not titulaire %}<form method="post" action="{% url 'participants:document_verifier' d.pk %}" class="inline">{% csrf_token %}<select name="statut" aria-label="Statut du document">{% for val, nom in statuts_document %}<option value="{{ val }}" {% if d.statut == val %}selected{% endif %}>{{ nom }}</option>{% endfor %}</select><input type="text" name="remarque" value="{{ d.remarque }}" maxlength="200" placeholder="Remarque" aria-label="Remarque"><button class="btn primary sm" type="submit">Enregistrer</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="muted">Aucun document déposé.</p>{% endif %}</section>
+{% if peut_deposer %}<section class="card narrow form-card" style="margin-top:20px"><form method="post" enctype="multipart/form-data" class="form">{% csrf_token %}<div class="panel-head"><h2>Déposer un document{% if piece_manquante %} <span class="badge attente">Document obligatoire</span>{% endif %}</h2></div>{% include "partials/form_fields.html" %}<div class="actions"><button class="btn primary" type="submit">Déposer</button></div></form></section>{% endif %}
+<div class="actions"><a class="btn ghost" href="{% if titulaire %}{% url 'participants:mes_inscriptions' %}{% else %}{% url 'participants:inscription_detail' i.pk %}{% endif %}">Retour</a></div>
+{% endblock %}

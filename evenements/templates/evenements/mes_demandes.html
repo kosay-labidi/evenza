@@ -1,0 +1,24 @@
+{% extends "list_base.html" %}{% block title %}Mes demandes{% endblock %}
+{% block eyebrow %}Espace client{% endblock %}
+{% block heading %}Mes demandes d'organisation{% endblock %}
+{% block intro %}Confiez-nous votre événement : suivez chaque demande, du devis à l'organisation.{% endblock %}
+{% block page_actions %}{% if peut_creer %}<a class="btn primary" href="{% url 'evenements:demande_creer' %}">+ Nouvelle demande</a>{% endif %}{% endblock %}
+{% block filters %}{% endblock %}
+{% block list %}
+{% if demandes %}
+<div class="table-wrap"><table class="table"><thead><tr><th>Demande</th><th>Date souhaitée</th><th>Invités</th><th>Devis</th><th>Statut</th><th><span class="sr-only">Action</span></th></tr></thead><tbody>
+{% for d in demandes %}<tr>
+  <td>{{ d.titre }}{% if not peut_creer %}<br><small class="muted">{{ d.client }}</small>{% endif %}</td>
+  <td>{{ d.date_souhaitee|date:"d/m/Y" }}</td><td>{{ d.nb_invites }}</td>
+  <td>{% if d.montant_devis %}{{ d.montant_devis|floatformat:2 }} DT{% else %}<span class="muted">—</span>{% endif %}</td>
+  <td><span class="badge {{ d.classe_badge }}">{{ d.get_statut_display }}</span></td>
+  <td><a href="{{ d.get_absolute_url }}">{% if d.statut == "DEVIS_PROPOSE" and peut_creer %}Répondre au devis →{% else %}Voir →{% endif %}</a></td>
+</tr>{% endfor %}
+</tbody></table></div>
+{% elif peut_creer %}
+{% url 'evenements:demande_creer' as url_creer %}
+{% include "partials/empty_state.html" with icone="evenements" titre="Aucune demande pour l'instant" texte="Décrivez votre projet (date, nombre d'invités, budget) : l'agence l'étudie et vous propose un devis." action_url=url_creer action_label="Faire une demande" %}
+{% else %}
+{% include "partials/empty_state.html" with icone="evenements" titre="Aucune demande client" %}
+{% endif %}
+{% endblock %}
