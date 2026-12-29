@@ -167,6 +167,7 @@ class AdaptateurGoogle(DefaultSocialAccountAdapter):
     # -- connexion (ou création d'un compte Participant)
     def _connecter(self, request, sociallogin):
         email = adresse_verifiee(sociallogin)
+        nouveau = not sociallogin.is_existing                      # Tâche 26 : lu avant la création du compte
         if sociallogin.is_existing:
             compte = sociallogin.user
         else:
@@ -203,6 +204,11 @@ class AdaptateurGoogle(DefaultSocialAccountAdapter):
                 journaliser(compte, compte, A.GOOGLE_ASSOCIE)
                 journaliser(compte, compte, A.CONNEXION_GOOGLE)
         ouvrir_session(request, compte, SessionActive.Methode.GOOGLE)
+        # Tâche 26 : compte (nouveau ou non) sans accord aux documents en vigueur : acceptation avant toute page
+        from . import consentements
+        from .models import Consentement
+        if nouveau and consentements.manquants(compte):
+            consentements.exiger(request, Consentement.Methode.GOOGLE)
         return redirect(adresse_suivante(request, sociallogin.state.get("next")))
 
     def on_authentication_error(self, request, provider, error=None, exception=None, extra_context=None):

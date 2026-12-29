@@ -1,0 +1,15 @@
+{% autoescape off %}Bonjour {{ prenom }},
+
+{% if accorde %}L'agence vous a accordé {{ droits|length|pluralize:"un nouvel accès,de nouveaux accès" }} sur Évenza :{% else %}{{ droits|length|pluralize:"Un accès vous a été retiré,Des accès vous ont été retirés" }} sur Évenza :{% endif %}
+{% for d in droits %}- {{ d }}
+{% endfor %}{% if accorde %}
+{% if date_fin %}Valable jusqu'au {{ date_fin|date:"j F Y" }} inclus.{% else %}Sans date de fin.{% endif %}{% endif %}
+
+Ces accès apparaissent dans votre espace dès votre prochaine page.{% if bouton_url %}
+{{ bouton_url }}{% endif %}
+
+Une question ? Répondez à cet e-mail ou contactez votre administrateur.
+
+{% include "emails/_pied.txt" %}
+Vous recevez cet e-mail parce que vos accès à la plateforme ont changé.
+{% endautoescape %}

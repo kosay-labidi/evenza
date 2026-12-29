@@ -97,6 +97,9 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         ctx.update(vue_agence=permissions.peut_organiser(u), vue_prestataire=permissions.est_prestataire(u),
                    vue_client=permissions.est_client(u), vue_billets=permissions.peut_reserver_billet(u))
         ctx["incitation_cle"] = permissions.incitation_cle_acces(u)        # Tâche 16 : Face ID (administrateur)
+        if permissions.acces_statistiques(u):                              # Tâche 24 : carte « Utilisateurs »
+            from utilisateurs.statistiques import carte_vue_ensemble
+            ctx["carte_utilisateurs"] = carte_vue_ensemble()
         if ctx["vue_agence"]:
             evts = Evenement.objects.filter(organisateur=u) if not u.est_admin else Evenement.objects.all()
             ctx.update(

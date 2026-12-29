@@ -1,0 +1,26 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}{{ action.libelle }} · confirmation{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/actions_groupees.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/commun.css' %}?v=30">{% endblock %}
+{% block banner %}<section class="page-banner"><div><span class="eyebrow">Action groupée · confirmation</span>
+  <h1>{{ action.libelle }} : <em>{{ a_traiter|length }} compte{{ a_traiter|length|pluralize }}</em></h1>
+  <p>Rien n'est encore fait. Vérifiez la liste : à la confirmation, chaque compte est contrôlé de nouveau, avec les mêmes règles que l'action individuelle.</p></div></section>{% endblock %}
+{% block content %}
+<div class="ag-colonnes">
+  <section class="panel" aria-labelledby="t-traites">
+    <div class="panel-head"><h2 id="t-traites">Seront traités</h2><span class="muted small">{{ a_traiter|length }}</span></div>
+    {% if a_traiter %}<ul class="ag-liste">{% for c in a_traiter %}<li><b>{{ c.get_full_name|default:c.username }}</b><span class="ag-raison">@{{ c.username }} · {{ c.get_role_display }}</span></li>{% endfor %}</ul>
+    {% else %}{% include "utilisateurs/_vide.html" with icone="info" texte="Aucun compte ne peut recevoir cette action." %}{% endif %}
+  </section>
+  <section class="panel" aria-labelledby="t-ignores">
+    <div class="panel-head"><h2 id="t-ignores">Ignorés</h2><span class="muted small">{{ ignores|length }}</span></div>
+    {% if ignores %}<ul class="ag-liste">{% for c, raison in ignores %}<li><b>{{ c.get_full_name|default:c.username }}</b><span class="ag-raison">{{ raison }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted" style="margin:0">Aucun compte ignoré.</p>{% endif %}
+  </section>
+</div>
+<form method="post" class="actions" style="margin-top:24px">{% csrf_token %}
+  <input type="hidden" name="action" value="{{ action.cle }}"><input type="hidden" name="etape" value="confirmer">
+  <input type="hidden" name="retour" value="{{ retour }}">
+  {% for pk in ids %}<input type="hidden" name="ids" value="{{ pk }}">{% endfor %}
+  {% if a_traiter %}<button class="btn {% if action.verrou %}danger{% else %}primary{% endif %}" type="submit">Confirmer : {{ action.libelle|lower }}</button>{% endif %}
+  <a class="btn ghost" href="{% url 'utilisateurs:utilisateur_liste' %}{% if retour %}?{{ retour }}{% endif %}">Annuler</a>
+</form>
+{% endblock %}

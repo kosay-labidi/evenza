@@ -96,7 +96,8 @@ ACTIONS_SECURITE = (A.CONNEXION_CLE, A.CLE_AJOUTEE, A.CLE_RETIREE, A.MOT_DE_PASS
                     # Tâche 17
                     A.DOUBLE_AUTH_ACTIVEE, A.DOUBLE_AUTH_DESACTIVEE, A.CODE_ECHOUE, A.SESSION_FERMEE,
                     A.SESSIONS_FERMEES, A.CONNEXION_LIEN, A.CONNEXION_GOOGLE, A.GOOGLE_ASSOCIE, A.GOOGLE_DISSOCIE,
-                    A.EXPORT_DONNEES)
+                    A.EXPORT_DONNEES,
+                    A.CONSULTATION_DEBUT)                                # Tâche 27 : consultation par un administrateur
 NB_ACTIVITES = 5
 
 
@@ -107,6 +108,9 @@ def libelle_activite(entree):
              A.CLE_RETIREE: "Appareil retiré"}.get(entree.action)
     if debut:
         return f"{debut} · {appareil}" if appareil else debut
+    if entree.action == A.CONSULTATION_DEBUT:                            # Tâche 27
+        from .consultation import libelle_motif
+        return f"Un administrateur a consulté votre espace pour : {libelle_motif(entree.details or {}).lower()}"
     return journal.phrase(entree)
 
 

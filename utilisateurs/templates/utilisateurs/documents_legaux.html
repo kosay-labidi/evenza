@@ -1,0 +1,51 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}Documents légaux{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/documents_legaux.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/commun.css' %}?v=30">{% endblock %}
+{% block banner %}<section class="page-banner"><div><span class="eyebrow">Gestion des utilisateurs</span>
+  <h1>Documents <em>légaux</em></h1>
+  <p>Conditions d'utilisation et politique de confidentialité. Une nouvelle version devient la version en vigueur : chaque compte devra l'accepter à sa prochaine connexion.</p></div></section>{% endblock %}
+{% block content %}
+<div class="lg-grille">
+  {% for g in groupes %}
+  <section class="panel" aria-labelledby="t-g{{ forloop.counter }}">
+    <div class="panel-head"><h2 id="t-g{{ forloop.counter }}">{{ g.type }}</h2></div>
+    {% if g.versions %}<ul class="lg-liste">{% for d in g.versions %}<li>
+      <b>Version {{ d.version }}</b>{% if d.en_vigueur %} <span class="badge termine">En vigueur</span>{% endif %}
+      <span class="muted small">publiée le {{ d.publie_le|date:"d/m/Y" }}{% if d.publie_par %} par {{ d.publie_par.get_full_name|default:d.publie_par.username }}{% endif %} · {{ d.consentements.count }} acceptation{{ d.consentements.count|pluralize }}</span>
+      <a class="lg-lire" href="{% if d.type == 'CGU' %}{% url 'utilisateurs:conditions_utilisation' %}{% else %}{% url 'utilisateurs:confidentialite' %}{% endif %}?version={{ d.version }}" target="_blank" rel="noopener">Lire la version {{ d.version }} <span aria-hidden="true">→</span><span class="sr-only"> (nouvel onglet)</span></a>
+    </li>{% endfor %}</ul>{% else %}{% include "utilisateurs/_vide.html" with icone="document" texte="Aucune version publiée." %}{% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+{% if apercu %}
+<section class="panel lg-publier" aria-labelledby="t-publier">
+  <div class="panel-head"><h2 id="t-publier">Aperçu avant publication</h2></div>
+  <p class="lg-alerte" role="status"><b>{{ nb_comptes }} compte{{ nb_comptes|pluralize }} actif{{ nb_comptes|pluralize }}</b> devr{{ nb_comptes|pluralize:"a,ont" }} accepter cette version de « {{ type_libelle }} » à {{ nb_comptes|pluralize:"sa,leur" }} prochaine connexion.</p>
+  <p class="muted">Résumé montré aux utilisateurs : {{ form.cleaned_data.resume_changements }}</p>
+  <div class="lg-texte lg-apercu">{{ apercu }}</div>
+  <form method="post" class="u-form-actions">{% csrf_token %}
+    {% for champ in form %}<input type="hidden" name="{{ champ.html_name }}" value="{{ champ.value|default_if_none:'' }}">{% endfor %}
+    <input type="hidden" name="etape" value="confirmer">
+    <a class="btn ghost" href="{% url 'utilisateurs:documents_legaux' %}">Annuler</a>
+    <button class="btn primary" type="submit">Publier la version {{ form.cleaned_data.version }}</button>
+  </form>
+</section>
+  {% else %}
+</section>
+{% comment %} Tâche 29 : formulaire replié derrière « Publier une nouvelle version » (ouvert d'office s'il y a des
+   erreurs). Sans JavaScript, <details> s'ouvre et se ferme seul. {% endcomment %}
+<details class="lg-publier-repli"{% if form.errors %} open{% endif %}>
+  <summary class="btn primary">{% include "partials/icon.html" with nom="plus" taille=16 %}Publier une nouvelle version</summary>
+  <section class="panel lg-publier" aria-label="Publier une nouvelle version">
+  <form method="post" class="form lg-form" novalidate>{% csrf_token %}<input type="hidden" name="etape" value="apercu">
+    {% for champ in form %}<div class="field">
+      <label for="{{ champ.id_for_label }}">{{ champ.label }}</label>{{ champ }}
+      {% if champ.help_text %}<p class="dr-aide">{{ champ.help_text }}</p>{% endif %}
+      {% for e in champ.errors %}<p class="dr-erreur" role="alert">{{ e }}</p>{% endfor %}
+    </div>{% endfor %}
+    <div class="u-form-actions"><button class="btn primary" type="submit">Voir l'aperçu</button></div>
+  </form>
+  </section>
+</details>
+  {% endif %}
+{% endblock %}

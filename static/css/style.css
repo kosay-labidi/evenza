@@ -85,7 +85,7 @@
 /* ---------- 2. BASE ---------- */
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;scrollbar-gutter:stable}   /* Tâche 29 (2.7) : pas de saut de mise en page entre pages courtes et longues */
 body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--color-background);color:var(--color-text);font-family:var(--font-body);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased;overflow-x:clip}
 img,svg,video{max-width:100%}
 img{display:block;height:auto}
@@ -219,7 +219,34 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:var(
 .field label{font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--color-primary-dark)}
 input,select,textarea{font:inherit;font-size:15px;color:var(--color-text);background:var(--color-surface);border:1px solid var(--color-border-strong);border-radius:var(--radius-sm);padding:12px 14px;width:100%;min-height:48px;transition:border-color .25s,box-shadow .25s,background .25s}
 textarea{min-height:130px;resize:vertical}
-select{appearance:none;-webkit-appearance:none;padding-right:42px;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%23512D3B' stroke-width='1.5'><path d='M1 1.5l5 5 5-5'/></svg>");background-repeat:no-repeat;background-position:right 16px center}
+/* ===== Listes déroulantes (Tâche 28) : un style commun à tout le site, clair et sombre =====
+   Champ fermé : mêmes hauteur, bordure, rayon, police et focus que les champs texte ; chevron SVG en variable
+   (couleur du thème). La liste native suit le thème grâce à color-scheme ; Chrome et Edge récents reçoivent une
+   liste entièrement stylée (appearance: base-select, plus bas). */
+:root{color-scheme:light;
+  --select-chevron:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%2338302C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M1 1.5l5 5 5-5'/></svg>")}
+html[data-theme=light]{color-scheme:light}
+html[data-theme=dark]{color-scheme:dark;
+  --select-chevron:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%23EDE3D6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M1 1.5l5 5 5-5'/></svg>")}
+select{appearance:none;-webkit-appearance:none;padding-right:42px;background-image:var(--select-chevron);background-repeat:no-repeat;background-position:right 16px center;background-size:12px 8px;cursor:pointer;text-overflow:ellipsis}
+select:focus-visible{border-color:var(--color-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--color-accent) 35%,transparent)}
+select:disabled{cursor:not-allowed;opacity:.55;background-color:var(--color-accent-soft)}
+select:disabled:hover{border-color:var(--color-border-strong)}
+select[aria-invalid=true],.has-error select{border-color:var(--err)}
+@supports (appearance: base-select){
+  select:not([multiple]):not([size]),select:not([multiple]):not([size])::picker(select){appearance:base-select}
+  select:not([multiple]):not([size]){display:flex;align-items:center;gap:10px;padding-right:16px;background-image:none}
+  select:not([multiple]):not([size])::picker-icon{content:"";width:12px;height:8px;margin-left:auto;background:var(--select-chevron) no-repeat center/12px 8px;transition:rotate var(--dur,.45s) var(--ease-out,ease)}
+  select:not([multiple]):not([size]):open::picker-icon{rotate:180deg}
+  select:not([multiple]):not([size])::picker(select){min-width:anchor-size(width);margin-block:6px;padding:6px;border:1px solid var(--color-border);border-radius:var(--radius);
+    background:var(--color-surface);color:var(--color-text);box-shadow:var(--shadow);font-family:var(--font-body);font-size:15px}
+  select:not([multiple]):not([size]) option{display:flex;align-items:center;gap:10px;min-height:42px;padding:8px 12px;border-radius:var(--radius-sm);color:var(--color-text);background:transparent;cursor:pointer}
+  select:not([multiple]):not([size]) option:is(:hover,:focus-visible){background:var(--color-accent-soft);color:var(--color-primary-dark);outline:none}
+  select:not([multiple]):not([size]) option:checked{font-weight:600}
+  select:not([multiple]):not([size]) option::checkmark{order:1;margin-left:auto;color:var(--color-accent-text);font-weight:700}
+  select:not([multiple]):not([size]) option:disabled{opacity:.5;cursor:not-allowed}
+  @media (prefers-reduced-motion:reduce){select::picker-icon{transition:none}}
+}
 select[multiple]{background-image:none;padding-right:14px;min-height:120px}
 input:hover,select:hover,textarea:hover{border-color:var(--color-text-muted)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--color-primary);box-shadow:0 0 0 4px rgba(56,48,44,.1);background:var(--cream)}

@@ -45,7 +45,7 @@ Projet réalisé dans le cadre du module **Génie logiciel** (ESPRIT, 3IA).
 git clone https://github.com/kosay-labidi/evenza.git && cd evenza
 python -m venv venv && venv\Scripts\activate   # ou: source venv/bin/activate
 pip install -r requirements.txt
-python manage.py migrate && python manage.py seed_demo
+python manage.py migrate && python manage.py publier_documents_initiaux && python manage.py seed_demo
 python manage.py runserver
 ```
 
@@ -66,6 +66,12 @@ Puis ouvrez http://127.0.0.1:8000/ et connectez-vous avec `organisateur` / `Demo
 - [Configuration](#configuration)
 - [Structure du projet](#structure-du-projet)
 - [Règles de gestion](#règles-de-gestion)
+- [Droits fins (Tâche 22)](#droits-fins-tâche-22)
+- [Actions groupées, export et import CSV (Tâche 23)](#actions-groupées-export-et-import-csv-tâche-23)
+- [Statistiques des comptes (Tâche 24)](#statistiques-des-comptes-tâche-24)
+- [Cycle de vie des comptes (Tâche 25)](#cycle-de-vie-des-comptes-tâche-25)
+- [Documents légaux et consentements (Tâche 26)](#documents-légaux-et-consentements-tâche-26)
+- [Voir en tant que (Tâche 27)](#voir-en-tant-que-tâche-27)
 - [Tests](#tests)
 - [Plan des URL](#plan-des-url)
 - [Interface et design](#interface-et-design)
@@ -157,6 +163,10 @@ cp .env.example .env           # macOS / Linux
 
 # 5. Créer la base de données (les migrations sont versionnées)
 python manage.py migrate
+
+# 5 bis. Publier la version 1.0 des documents légaux (CGU, confidentialité) : modèles à faire relire.
+#        Relancée, la commande ne crée rien et ne remplace jamais une version déjà publiée.
+python manage.py publier_documents_initiaux
 
 # 6. Charger les données de démonstration
 python manage.py seed_demo
@@ -287,6 +297,160 @@ Chaque application de gestion contient : `models.py`, `views.py`, `forms.py`, `u
 - Un compte prestataire est toujours rattaché à une fiche : il est créé par l'inscription publique (fiche en attente de validation) ou par l'invitation de l'agence depuis une fiche existante.
 - Une ressource ne peut pas être affectée au-delà de sa quantité sur un même créneau.
 - Une séance se déroule pendant son événement.
+
+## Droits fins (Tâche 22)
+
+Les cinq rôles restent fixes. Par-dessus, chaque gestion peut déclarer des **droits fins** que l'administrateur
+répartit entre les rôles (page *Utilisateurs → Rôles et droits*) ou accorde à un compte précis, éventuellement pour
+une durée limitée (section *Droits* de la fiche du compte). Avec les valeurs par défaut, rien ne change.
+
+**Une seule règle :** `core.permissions.a_droit(user, code, cible=None)`. Le menu, les mixins, les gabarits et la
+fiche des rôles l'interrogent tous. Elle refuse un compte inactif ou anonymisé, accorde tout au superutilisateur,
+applique le **plafond** du droit (un rôle hors plafond n'a jamais le droit, même accordé individuellement), puis la
+matrice, puis les accords individuels actifs. Avec `cible`, la hiérarchie des comptes (`peut_gerer_compte`) reste
+prioritaire.
+
+**Ajouter les droits d'une autre gestion (ex. `ressources`) :**
+
+1. Déclarer le droit dans `utilisateurs/droits.py` (`CATALOGUE`) : `code` « `<module>.<action>` » d'une action qui
+   existe déjà, `libelle`, `description`, `module` (titre du groupe dans la matrice), `par_defaut` (doit reproduire
+   **exactement** l'accès actuel), `plafond` (jamais un rôle externe pour un droit de gestion), `verrouille`,
+   `sensible`, `requiert`. `python manage.py check` refuse un catalogue incohérent (`par_defaut` hors `plafond`,
+   `verrouille` hors `par_defaut`…). Le droit apparaît aussitôt dans la matrice : aucune migration.
+2. Protéger la vue avec `core.mixins.DroitRequisMixin` :
+   ```python
+   class RessourceSupprimerView(DroitRequisMixin, DeleteView):
+       droit = "ressources.supprimer"
+   ```
+   ou, pour une règle qui porte sur un objet, appeler `a_droit(request.user, "ressources.supprimer")` dans la
+   fonction de `core/permissions.py` qui existe déjà.
+3. Dans les gabarits, afficher un bouton à partir d'un booléen préparé par la vue (`a_droit`), jamais à partir du
+   rôle.
+4. **Ne jamais tester un rôle directement** (`user.role == …`, `est_administrateur`) pour une action couverte par un
+   droit : le menu et la fiche des rôles ne refléteraient plus la matrice.
+
+Matrice et accords sont lus une fois par requête (cache sur l'objet `user`) : un administrateur (droits verrouillés) ou
+un rôle hors plafond ne coûte aucune requête. Chaque changement est journalisé (`DROITS_ROLE_MODIFIES`,
+`DROIT_ACCORDE`, `DROIT_RETIRE`, `DROITS_REINITIALISES`).
+
+## Actions groupées, export et import CSV (Tâche 23)
+
+Sur **Utilisateurs → Comptes**, avec les droits correspondants (Administrateur par défaut) :
+
+- **Actions groupées** (`utilisateurs.actions_groupees`) :
+  - cochez des comptes, 100 au plus, puis choisissez l'action : désactiver, réactiver, renvoyer l'invitation ou
+    envoyer un lien de réinitialisation ;
+  - une page de confirmation liste les comptes traités et les comptes ignorés, avec leur raison ;
+  - chaque compte passe par la même règle que l'action individuelle ;
+  - le journal reçoit une entrée par compte, plus un récapitulatif `ACTION_GROUPEE`.
+- **Exporter** (`utilisateurs.exporter`) : la liste filtrée en CSV (UTF-8 avec BOM, `;`), protégée contre
+  l'injection de formules, sans les comptes anonymisés.
+- **Importer** (`utilisateurs.importer` et `utilisateurs.inviter`) :
+  - un fichier `prenom;nom;email;telephone;role`, 200 lignes et 1 Mo au plus (le modèle est téléchargeable) ;
+  - l'aperçu ne crée rien ;
+  - à la confirmation, les lignes valides sont créées et invitées ;
+  - le rôle Prestataire est toujours refusé.
+
+## Statistiques des comptes (Tâche 24)
+
+**Utilisateurs → Statistiques** (droit `utilisateurs.statistiques`) :
+- période : 7 jours, 30 jours, 90 jours ou 12 mois ;
+- tuiles avec la variation par rapport à la période précédente ;
+- graphiques SVG rendus par le serveur, chacun avec son tableau de données (inscriptions, connexions, rôles,
+  méthodes de connexion) ;
+- sécurité (comptes protégés par la double authentification ou Face ID) et activité.
+
+Les comptes anonymisés ne sont jamais comptés. La vue d'ensemble affiche une carte « Utilisateurs » aux comptes qui
+ont ce droit.
+
+## Cycle de vie des comptes (Tâche 25)
+
+**Comptes inactifs.** Sans connexion depuis `EVENZA_INACTIVITE_JOURS` jours (365 par défaut), un compte est
+désactivé. Avant cela :
+- un e-mail de préavis part `EVENZA_INACTIVITE_PREAVIS_JOURS` jours avant (14 par défaut) ;
+- **se connecter une seule fois suffit** à annuler la désactivation.
+
+Ne sont jamais concernés :
+- les administrateurs, les comptes staff et les superutilisateurs ;
+- les comptes déjà désactivés ou anonymisés ;
+- les invitations en attente.
+
+**Invitations.** Le lien d'activation est valable `EVENZA_INVITATION_VALIDITE_JOURS` jours (14 par défaut).
+- Après ce délai, la liste affiche « Invitation expirée » (filtre « Invitations expirées »).
+- « Renvoyer l'invitation » redonne un délai complet.
+- Les liens « mot de passe oublié » gardent leur propre durée.
+
+Ces trois variables se règlent dans `.env` (voir `.env.example`).
+
+Le travail est fait par une commande, idempotente et à lancer **une fois par jour** :
+
+```bash
+python manage.py cycle_vie_comptes --simulation --verbosite 2   # aperçu, n'écrit rien
+python manage.py cycle_vie_comptes                              # envoie les préavis et désactive
+```
+
+**Windows (Planificateur de tâches)**, chaque jour à 3 h :
+
+```bat
+schtasks /Create /TN "Evenza cycle de vie" /SC DAILY /ST 03:00 ^
+  /TR ""C:\chemin\evenza\.venv\Scripts\python.exe" "C:\chemin\evenza\manage.py" cycle_vie_comptes"
+```
+
+**Linux ou macOS (cron)** : ajoutez cette ligne avec `crontab -e`.
+
+```cron
+0 3 * * * cd /chemin/evenza && .venv/bin/python manage.py cycle_vie_comptes >> logs/cycle_vie.log 2>&1
+```
+
+Les liens des e-mails envoyés par la commande utilisent `EVENZA_URL_PUBLIQUE` : la commande n'a pas de requête
+web d'où tirer l'adresse du site. La page « Statistiques » montre un encart « Cycle de vie » : comptes en préavis
+et invitations expirées.
+
+## Documents légaux et consentements (Tâche 26)
+
+- **Pages publiques** : `/comptes/conditions-utilisation/` et `/comptes/confidentialite/`, avec la version en
+  vigueur et les versions précédentes.
+- **Installation et déploiement** : les migrations ne créent **aucun** document. Après `migrate`, lancez une fois :
+
+  ```bash
+  python manage.py publier_documents_initiaux
+  ```
+
+  Elle crée la version 1.0 (un **modèle à faire relire**) de chaque document qui n'a encore aucune version.
+  - Relancée, elle ne crée rien de plus.
+  - Elle ne remplace jamais une version déjà publiée.
+  - En production (`DEBUG=False`), `python manage.py check` affiche l'avertissement `utilisateurs.W026` tant
+    qu'aucun document n'est en vigueur.
+  - Tant qu'aucun document n'est publié, aucun consentement n'est recueilli et les deux pages renvoient 404.
+- **Règle d'acceptation** : à **chaque requête** d'un compte connecté, s'il manque un consentement pour la version
+  en vigueur d'un document, toute page mène à « Mise à jour de nos conditions ». Cela vaut quels que soient
+  l'appareil, la session ou la méthode de connexion.
+  - Pages toujours permises : pages publiques, documents, déconnexion, fichiers statiques, Face ID, renforcement
+    de la connexion.
+- **Recueil du consentement :**
+  - case obligatoire à l'inscription et à l'activation d'une invitation ;
+  - acceptation demandée juste après la première connexion avec Google ;
+  - chaque consentement est conservé (document, version, date, méthode, adresse IP tronquée en /24).
+- **Nouvelle version** : **Utilisateurs → Documents légaux** (droit `utilisateurs.documents_legaux`,
+  administrateur). Le formulaire passe par un aperçu qui indique le nombre de comptes concernés, puis par une
+  publication. À leur requête suivante, y compris l'administrateur qui publie, les utilisateurs voient « Mise à
+  jour de nos conditions » et doivent accepter pour continuer.
+- **Transparence :**
+  - historique sur la fiche et dans « Mon profil → Mes données » ;
+  - consentements inclus dans l'export des données ;
+  - à l'anonymisation, les consentements sont conservés sans l'adresse IP.
+
+## Voir en tant que (Tâche 27)
+
+Sur la fiche d'un compte (ni administrateur, ni compte technique, actif), un administrateur connecté avec la
+**double authentification ou Face ID** peut cliquer sur **Voir en tant que**. Il choisit un motif, confirme, puis
+parcourt Évenza tel que ce compte le voit.
+
+- **Lecture seule :** aucun envoi de formulaire, aucun e-mail, aucun téléchargement de données personnelles.
+- **15 minutes au plus**, avec un bandeau permanent et le bouton « Revenir à mon compte ».
+- **Rien ne change pour le compte consulté :** ni sa dernière connexion, ni ses sessions.
+- **Traçabilité :** le début (motif) et la fin (durée, pages vues) sont journalisés. La personne consultée voit la
+  consultation dans son centre de sécurité.
 
 ## Tests
 

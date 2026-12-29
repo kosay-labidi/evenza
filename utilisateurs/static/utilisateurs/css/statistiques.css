@@ -1,0 +1,75 @@
+/* Tâche 24 : page « Statistiques ». Jetons de style.css uniquement, aucune couleur en dur, pas de vert. */
+.st-periode{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.st-periode label{font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--color-text-muted)}
+.st-periode select{width:auto;min-height:44px;padding:0 14px;border:1px solid var(--color-border-strong);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text);font:inherit;font-size:14px}
+.st-periode select:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+
+/* Tâche 29 (1.6) : 3 tuiles par ligne au-dessus de 1200 px, 2 en dessous (mobile compris) ; libellé à hauteur
+   réservée, chiffres alignés d'une tuile à l'autre, lien collé en bas. */
+.st-tuiles{list-style:none;margin:0 0 24px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (min-width:1200px){.st-tuiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.st-tuiles>li{min-width:0}
+.st-tuile{display:flex;flex-direction:column;gap:6px;height:100%;padding:18px 18px 16px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);color:var(--color-text);text-decoration:none;transition:border-color .2s var(--ease-out),transform .2s var(--ease-out)}
+a.st-tuile:hover{border-color:var(--color-accent);transform:translateY(-2px)}
+a.st-tuile:focus-visible{outline:2px solid var(--color-accent);outline-offset:3px}
+.st-tuile-titre{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--color-text-muted);line-height:1.35;min-height:calc(2 * 1.35em)}
+@media (min-width:1200px){.st-tuile-titre{min-height:1.35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.st-tuile-valeur{font-family:var(--font-display);font-size:38px;font-weight:500;line-height:1}
+.st-variation{font-size:13px;font-weight:600}
+.st-variation.is-hausse{color:var(--color-accent-text)}
+.st-variation.is-baisse,.st-variation.is-stable,.st-variation.is-etat{color:var(--color-text-muted)}
+.st-variation.is-inverse.is-hausse{color:var(--err)}
+.st-variation-ref{font-weight:400;color:var(--color-text-muted)}
+.st-tuile-aide{font-size:12.5px;color:var(--color-text-muted)}
+.st-tuile-lien{margin-top:auto;padding-top:6px;font-size:12.5px;font-weight:600;color:var(--color-accent-text)}
+
+.st-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:20px}
+.st-graphe{min-width:0}
+.st-svg{display:block;width:100%;height:auto;overflow:visible}
+.st-grille-ligne{stroke:var(--color-border);stroke-width:1}
+.st-axe,.st-libelle,.st-valeur{fill:var(--color-text-muted);font-family:var(--font-body);font-size:13px}
+.st-libelle{fill:var(--color-text);font-size:15px}
+.st-valeur{fill:var(--color-text);font-weight:700;font-size:15px}
+.st-ligne{fill:none;stroke:var(--color-accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.st-aire{fill:var(--color-accent);opacity:.14}
+.st-point{fill:var(--color-surface);stroke:var(--color-accent);stroke-width:2}
+.st-barre{fill:var(--color-accent)}
+.st-piste{fill:var(--color-border);opacity:.5}
+.st-point:hover,.st-barre:hover{fill:var(--bronze)}
+.st-donnees{margin-top:12px;font-size:14px}
+.st-donnees summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--color-accent-text)}
+.st-donnees summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.st-donnees .table{margin-top:6px}
+.st-vide{border:1px dashed var(--color-border-strong);border-radius:var(--radius);padding:16px;text-align:center;color:var(--color-text-muted);font-size:14px}
+.st-chiffres{margin:0;display:flex;flex-direction:column;gap:14px}
+.st-chiffres dt{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--color-text-muted)}
+.st-chiffres dd{margin:4px 0 0}
+.st-chiffres b{font-family:var(--font-display);font-size:26px;font-weight:500}
+.st-source{margin-top:18px}
+.st-bulle{position:fixed;z-index:30;pointer-events:none;padding:6px 10px;border-radius:var(--radius-sm);background:var(--color-primary);color:var(--color-on-dark);font-size:13px;font-weight:600;box-shadow:var(--shadow);transform:translate(-50%,calc(-100% - 10px))}
+
+/* carte de la vue d'ensemble */
+.st-carte{margin-top:24px}
+.st-carte dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}
+.st-carte dt{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--color-text-muted)}
+.st-carte dd{margin:4px 0 0;font-family:var(--font-display);font-size:30px}
+
+@media (max-width:600px){.st-carte dl{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.st-tuile{transition:none}a.st-tuile:hover{transform:none}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (max-width:560px){
+  .st-tuile{padding:14px 14px 12px}
+  .st-tuile-titre{font-size:11px;letter-spacing:.1em}
+  .st-tuile-valeur{font-size:32px}
+  .st-variation{font-size:12.5px}
+}
+
+/* Tâche 29 : finitions de la page Statistiques */
+.st-grille .panel-head{flex-direction:column;align-items:flex-start;gap:4px}     /* sous-titre sous le titre */
+.st-pleine{grid-column:1/-1}
+.st-chiffres dd{display:flex;flex-direction:column;gap:2px}
+.st-chiffres b{line-height:1.1}
+.st-desc{font-size:13.5px;color:var(--color-text-muted)}
+.st-barre.is-attenue{fill:var(--color-border-strong)}
+.st-libelle.is-attenue{fill:var(--color-text-muted);font-style:italic}
+.st-note{margin:10px 0 0;font-size:12.5px;color:var(--color-text-muted)}

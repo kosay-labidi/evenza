@@ -1,0 +1,4 @@
+{% comment %} Tâche 29 (2.1) : état vide unique de la gestion des utilisateurs (icône + texte à gauche, cadre en
+   pointillés). Usage : {% include "utilisateurs/_vide.html" with icone="document" texte="Aucune version publiée." %}
+   Option : balise="li" (dans une liste), role="status". {% endcomment %}
+<{{ balise|default:"p" }} class="u-vide"{% if role %} role="{{ role }}"{% endif %}>{% include "partials/icon.html" with nom=icone|default:"info" taille=18 %}<span>{{ texte }}</span></{{ balise|default:"p" }}>

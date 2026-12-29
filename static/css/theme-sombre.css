@@ -133,3 +133,13 @@ html[data-theme=dark] .pg-toast,html[data-theme=dark] .pg-bulk{border:1px solid 
 .evz-theme .sun,html[data-theme=dark] .evz-theme .moon{display:none}
 html[data-theme=dark] .evz-theme .sun{display:block}
 @media (prefers-reduced-motion:no-preference){html.theme-anim,html.theme-anim *{transition:background-color .35s,border-color .35s,color .35s!important}}
+
+/* Tâche 29 (1.1) : effet « calligraphie » des boutons en thème sombre. boutons.js classe « cal-sombre » tout bouton
+   à texte clair et lui donne l'italique --sand ; or --sand est foncé en thème sombre : le mot devenait invisible au
+   survol (boutons à contour, « Plus d'actions »…). En sombre, l'italique prend la couleur du texte du bouton, et
+   l'accent lisible (#CDAE7E, contraste ≥ 7:1 sur le fond) pour les boutons à texte clair. */
+html[data-theme=dark] .cal-btn,html[data-theme=dark] .cal-btn.cal-moyen{--cal-c:currentColor}
+html[data-theme=dark] .cal-btn.cal-sombre{--cal-c:var(--color-accent-text)}
+@media (prefers-reduced-motion:reduce){
+  html[data-theme=dark] .cal-btn.cal-sombre:hover,html[data-theme=dark] .cal-btn.cal-sombre:focus-visible{color:var(--color-accent-text)!important}
+}

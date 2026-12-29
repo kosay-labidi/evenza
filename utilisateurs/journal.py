@@ -53,7 +53,15 @@ ICONES = {A.CREATION: "plus", A.INVITATION: "document", A.INVITATION_RENVOYEE: "
           A.SESSION_FERMEE: "deconnexion", A.SESSIONS_FERMEES: "deconnexion", A.CONNEXION_LIEN: "enveloppe",
           A.EXPORT_DONNEES: "document", A.GOOGLE_ASSOCIE: "coche", A.GOOGLE_DISSOCIE: "fermer",
           A.CONNEXION_GOOGLE: "profil",
-          A.CARTE_VERIFIEE: "coche"}                                          # Tâche 19
+          A.CARTE_VERIFIEE: "coche",                                          # Tâche 19
+          # Tâche 22 : droits fins
+          A.DROITS_ROLE_MODIFIES: "cadenas", A.DROIT_ACCORDE: "cadenas", A.DROIT_RETIRE: "fermer",
+          A.DROITS_REINITIALISES: "cadenas",
+          # Tâche 23
+          A.ACTION_GROUPEE: "utilisateurs", A.EXPORT_UTILISATEURS: "document", A.IMPORT_COMPTES: "plus",
+          A.PREAVIS_INACTIVITE: "alerte",                                     # Tâche 25
+          A.DOCUMENT_PUBLIE: "document",                                      # Tâche 26
+          A.CONSULTATION_DEBUT: "voir", A.CONSULTATION_FIN: "voir"}           # Tâche 27
 
 
 def _role(valeur):
@@ -73,8 +81,25 @@ def phrase(entree):
         if d.get("photo") == "retirée":                                              # Tâche 21
             champs.append("photo retirée")
         return f"Compte modifié : {', '.join(champs)}" if champs else "Compte modifié"
+    if action == A.DESACTIVATION and d.get("motif") == "inactivite":                 # Tâche 25
+        return "Compte désactivé automatiquement (inactivité)"
     if action == A.DESACTIVATION and d.get("motif"):
         return f"Compte désactivé ({d['motif']})"
+    if action == A.DOCUMENT_PUBLIE:                                                 # Tâche 26
+        from .models import DocumentLegal
+        types = dict(DocumentLegal.Type.choices)
+        return f"{types.get(d.get('document'), 'Document légal')} : version {d.get('version', '?')} publiée"
+    if action == A.CONSULTATION_DEBUT:                                              # Tâche 27
+        from .consultation import libelle_motif
+        return f"Espace consulté en lecture seule (« Voir en tant que ») · motif : {libelle_motif(d).lower()}"
+    if action == A.CONSULTATION_FIN:
+        fin = {"retour": "retour au compte", "expiration": "15 minutes écoulées", "deconnexion": "déconnexion",
+               "compte_indisponible": "compte plus consultable"}.get(d.get("fin"), "terminée")
+        return (f"Fin de la consultation ({fin}) · {d.get('duree_min', '?')} min, "
+                f"{d.get('pages', 0)} page{'s' if d.get('pages', 0) > 1 else ''} vue{'s' if d.get('pages', 0) > 1 else ''}")
+    if action == A.PREAVIS_INACTIVITE:
+        return (f"Préavis d'inactivité envoyé (désactivation prévue le {_date_fr(d['echeance'])})"
+                if d.get("echeance") else "Préavis d'inactivité envoyé")
     if action in (A.CLE_AJOUTEE, A.CLE_RETIREE, A.CONNEXION_CLE):                  # Tâche 16 : nom de l'appareil
         debut = {A.CLE_AJOUTEE: "Face ID activé", A.CLE_RETIREE: "Appareil retiré",
                  A.CONNEXION_CLE: "Connexion avec Face ID"}[action]
@@ -85,6 +110,21 @@ def phrase(entree):
     if action == A.CARTE_VERIFIEE:                                                 # Tâche 19
         return ("Carte de membre vérifiée : compte actif" if d.get("resultat") == "valide"
                 else "Carte de membre vérifiée : carte non valide")
+    if action in (A.DROIT_ACCORDE, A.DROIT_RETIRE):                                # Tâche 22
+        return _phrase_droit(action, d)
+    if action == A.DROITS_ROLE_MODIFIES:
+        n = len(d.get("changements", []))
+        return f"Droits des rôles modifiés ({n} changement{'s' if n > 1 else ''})" if n else "Droits des rôles modifiés"
+    if action == A.DROITS_REINITIALISES:
+        return "Droits des rôles rétablis aux valeurs par défaut"
+    if action == A.ACTION_GROUPEE:                                                 # Tâche 23
+        from .actions_groupees import ACTIONS
+        nom = ACTIONS[d["operation"]].libelle.lower() if d.get("operation") in ACTIONS else d.get("operation", "?")
+        return f"Action groupée « {nom} » : {d.get('traites', 0)} traité(s), {d.get('ignores', 0)} ignoré(s)"
+    if action == A.EXPORT_UTILISATEURS:
+        return f"Liste des comptes exportée ({d.get('lignes', 0)} ligne(s))"
+    if action == A.IMPORT_COMPTES:
+        return f"Import de comptes : {d.get('crees', 0)} créé(s), {d.get('erreurs', 0)} ligne(s) en erreur"
     if action == A.SESSION_FERMEE:                                                 # Tâche 17
         return f"Session fermée : {d['appareil']}" if d.get("appareil") else "Session fermée"
     if action == A.SESSIONS_FERMEES:
@@ -111,6 +151,19 @@ def phrase(entree):
             A.CONNEXION_LIEN: "Connexion par lien e-mail", A.EXPORT_DONNEES: "Données du compte téléchargées",
             A.GOOGLE_ASSOCIE: "Compte Google associé", A.GOOGLE_DISSOCIE: "Compte Google dissocié",
             A.CONNEXION_GOOGLE: "Connexion avec Google"}.get(action, entree.get_action_display())
+
+
+def _phrase_droit(action, d):
+    from .droits import CATALOGUE
+    droit = CATALOGUE.get(d.get("code", ""))
+    nom = f"« {droit.libelle} »" if droit else d.get("code", "?")
+    if action == A.DROIT_RETIRE:
+        return f"Droit retiré : {nom}" + (f" ({d['raison']})" if d.get("raison") else "")
+    fin = d.get("date_fin")
+    if fin:
+        annee, mois, jour = fin.split("-")
+        return f"Droit accordé : {nom} jusqu'au {jour}/{mois}/{annee}"
+    return f"Droit accordé : {nom}"
 
 
 def auteur(entree):
@@ -149,3 +202,12 @@ def historique(compte, limite=None):
     qs = JournalAction.objects.filter(cible=compte).only(
         "date", "acteur_id", "acteur_libelle", "cible_id", "cible_libelle", "action", "details")
     return preparer(list(qs[:limite] if limite else qs))
+
+
+def _date_fr(iso):
+    """« 2026-03-14 » → « 14/03/2026 » (valeur stockée dans details, Tâche 25)."""
+    try:
+        a, m, j = iso.split("-")
+        return f"{j}/{m}/{a}"
+    except (AttributeError, ValueError):
+        return str(iso)

@@ -68,7 +68,8 @@
                                                         headers: { "X-Requested-With": "XMLHttpRequest" } });
         if (!rep.ok) throw new Error(rep.status);
         const html = await rep.text();
-        const remplacer = () => { panneau.innerHTML = html; panneau.classList.remove("is-chargement"); };
+        const remplacer = () => { panneau.innerHTML = html; panneau.classList.remove("is-chargement");
+          panneau.dispatchEvent(new CustomEvent("fv:contenu", {bubbles: true})); };   // Tâche 28 : boutons « copier »
         if (reduit.matches) remplacer(); else setTimeout(remplacer, 120);   // léger fondu
       } catch (e) {
         if (e.name !== "AbortError") window.location.href = opt.querySelector("a").href;   // repli : rechargement
@@ -162,6 +163,7 @@
       apercu.querySelector("[data-role-niveau]").textContent = r.niveau;
       remplir("[data-role-modules]", r.modules, "Aucun module de gestion");
       remplir("[data-role-espace]", [...r.espace_personnel, ...r.espaces_dedies], "—");
+      if (apercu.querySelector("[data-role-droits]")) remplir("[data-role-droits]", r.droits || [], "Aucun");
       remplir("[data-role-fonctions]", r.fonctions, "—");
       remplir("[data-role-restrictions]", r.restrictions, "—");
     };

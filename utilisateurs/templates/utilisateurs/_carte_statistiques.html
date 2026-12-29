@@ -1,0 +1,11 @@
+{% load static %}{% comment %} Tâche 24 : carte « Utilisateurs » de la vue d'ensemble (droit « utilisateurs.statistiques »,
+   décidé dans core.views ; aucun test de rôle ici). {% endcomment %}
+<link rel="stylesheet" href="{% static 'utilisateurs/css/statistiques.css' %}?v=29">
+<section class="panel st-carte" aria-labelledby="t-carte-utilisateurs">
+  <div class="panel-head"><h2 id="t-carte-utilisateurs">Utilisateurs</h2><a href="{% url 'utilisateurs:statistiques' %}">Statistiques <span aria-hidden="true">→</span></a></div>
+  <dl>
+    <div><dt>Comptes actifs</dt><dd>{{ c.actifs }}</dd></div>
+    <div><dt>Nouveaux (30 jours)</dt><dd>{{ c.nouveaux }}</dd></div>
+    <div><dt>Invitations en attente</dt><dd>{{ c.invitations }}</dd></div>
+  </dl>
+</section>

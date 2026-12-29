@@ -1,0 +1,15 @@
+{% load static %}{% comment %}
+  Tâche 27 : bandeau permanent « Voir en tant que », inséré après <body> par utilisateurs.consultation
+  (aucun gabarit d'une autre application n'est modifié). Fonctionne sans JS ; le JS ne fait que décompter.
+{% endcomment %}<link rel="stylesheet" href="{% static 'utilisateurs/css/consultation.css' %}?v=29">
+<div class="vt-bandeau" role="region" aria-label="Consultation en cours">
+  <p class="vt-texte" role="status">
+    <span class="vt-pastille" aria-hidden="true">{% include "partials/icon.html" with nom="voir" taille=18 %}</span>
+    <span>Vous voyez Évenza en tant que <b>{{ cible.get_full_name|default:cible.username }}</b> ({{ cible.get_role_display|lower }})
+      · <b>lecture seule</b> · reste <b data-vt-reste data-fin="{{ fin_iso }}">{{ reste }} min</b></span>
+  </p>
+  <form method="post" action="{% url 'utilisateurs:consultation_fin' %}">{% csrf_token %}
+    <button class="vt-retour" type="submit">Revenir à mon compte</button>
+  </form>
+</div>
+<script src="{% static 'utilisateurs/js/consultation.js' %}?v=29" defer></script>

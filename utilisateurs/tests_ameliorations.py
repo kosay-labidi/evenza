@@ -92,7 +92,8 @@ class ListeSimplifieeTests(Base):
 
     def test_plus_de_case_a_cocher_ni_fonction_retiree(self):
         html = self.client.get(LISTE).content.decode()
-        self.assertNotIn('type="checkbox"', html)
+        # Tâche 23 : les seules cases sont celles de la sélection multiple (une par ligne + « tout sélectionner »)
+        self.assertEqual(html.count('type="checkbox"'), html.count('class="ag-case"') + 1)
         self.assertNotIn('type="date"', html)
         for retire in ("Chiffres globaux", "Trier par", "Filtres avancés", "Par page", "Cartes"):
             self.assertNotIn(retire, html)
@@ -104,9 +105,10 @@ class ListeSimplifieeTests(Base):
             self.assertEqual(c.get(LISTE).status_code, 403, compte.role)
 
     def test_url_des_actions_groupees_supprimee(self):
+        # Tâche 23 : les actions groupées reviennent, mais jamais sans l'étape de confirmation rendue par le serveur
         url = LISTE + "actions-groupees/"
-        self.assertEqual(self.client.post(url, {"action": "desactiver", "ids": [self.part.pk]}).status_code, 404)
-        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.post(url, {"action": "desactiver", "ids": [self.part.pk]}).status_code, 200)
+        self.assertEqual(self.client.get(url).status_code, 302)
         self.assertTrue(Utilisateur.objects.get(pk=self.part.pk).is_active)
 
     def test_tri_par_nom_et_connexion_relative(self):
@@ -189,7 +191,8 @@ class ListeEquilibreeTests(Base):
     def test_pastille_par_role(self):
         for u in (self.admin, self.orga, self.part, self.client_, self.presta):
             r = self.client.get(reverse("utilisateurs:utilisateur_panneau", args=[u.pk]))
-            self.assertContains(r, f'class="u-role u-role-{u.role.lower()}">{u.get_role_display()}<')
+            # Tâche 28 : pastille de rôle du panneau = celle de la fiche (fv-pastille fv-role)
+            self.assertContains(r, f'u-role-{u.role.lower()}">{u.get_role_display()}<')
 
     def test_activite_selon_le_role(self):
         from decimal import Decimal
@@ -313,8 +316,10 @@ class PanneauTests(Base):
 
 # =============================================================== Amélioration 4 : fiche
 class FicheTests(Base):
-    def fiche(self, u):
-        r = self.client.get(reverse("utilisateurs:utilisateur_detail", args=[u.pk]))
+    def fiche(self, u, onglet=None):
+        # Tâche 28 : le contenu est réparti en onglets (?onglet=) ; sans onglet, l'onglet par défaut du rôle
+        r = self.client.get(reverse("utilisateurs:utilisateur_detail", args=[u.pk]),
+                            {"onglet": onglet} if onglet else {})
         self.assertEqual(r.status_code, 200)
         return r
 
@@ -325,25 +330,27 @@ class FicheTests(Base):
         Evenement.objects.create(titre="Gala", categorie=Categorie.objects.create(nom="C"), lieu=lieu,
                                  organisateur=self.orga, date_debut=d, date_fin=d + timedelta(hours=2), capacite=10)
         r = self.fiche(self.orga)
-        self.assertEqual(r.context["activite"]["nb_evenements"], 1)
+        self.assertEqual(r.context["activite"]["n"]["organises"], 1)
         self.assertContains(r, "Événements organisés")
+        r = self.fiche(self.orga, "acces")
         self.assertEqual(r.context["fiche_role"]["modules"], [m.label for m in navigation.modules()
                                                               if m.cle != "utilisateurs"])
 
     def test_participant(self):
         r = self.fiche(self.part)
-        self.assertEqual(r.context["activite"]["inscriptions"]["total"], 0)
-        self.assertContains(r, "Aucun module de gestion")
-        self.assertContains(r, "Depuis la dernière connexion")                  # vu il y a 2 jours
+        self.assertEqual(r.context["activite"]["n"]["inscriptions"], 0)
+        self.assertContains(r, "il y a 2 j")                                     # vu il y a 2 jours
+        self.assertContains(self.fiche(self.part, "acces"), "Aucun module de gestion")
         self.assertContains(self.fiche(self.client_), "Jamais connecté")
 
     def test_prestataire_avec_et_sans_fiche(self):
-        self.assertContains(self.fiche(self.presta), "Aucune fiche rattachée")
+        self.assertContains(self.fiche(self.presta), "Aucune fiche prestataire rattachée")
         from prestataires.models import Prestataire
         Prestataire.objects.create(nom="Son Pro", compte=self.presta, email="son@ex.tn")
         r = self.fiche(self.presta)
-        self.assertEqual(str(r.context["activite"]["prestataire"]["fiche"]), "Son Pro")
+        self.assertEqual(str(r.context["activite"]["fiche_prestataire"]), "Son Pro")
         # règles prestataire désormais appliquées : espace dédié, plus de section « préparées »
+        r = self.fiche(self.presta, "acces")
         self.assertContains(r, "Mes réservations")
         self.assertNotContains(r, "Préparées, pas encore appliquées")
 
@@ -351,6 +358,7 @@ class FicheTests(Base):
         r = self.fiche(self.client_)
         self.assertContains(r, "Demandes d'organisation")   # activité réelle du client (plus de texte fictif)
         # l'espace client existe désormais (« Mes demandes ») : plus de mention de fonctionnalité future
+        r = self.fiche(self.client_, "acces")
         self.assertContains(r, "Mes demandes")
         self.assertNotContains(r, "fonctionnalité future, non disponible")
 

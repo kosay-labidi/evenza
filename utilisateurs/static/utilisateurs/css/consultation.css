@@ -1,0 +1,18 @@
+/* Tâche 27 : « Voir en tant que ». Jetons de style.css uniquement, pas de vert ; contraste élevé (encre / clair). */
+.vt-bandeau{position:sticky;top:0;z-index:300;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:10px 20px;background:var(--color-primary-dark);color:var(--color-on-dark);border-bottom:3px solid var(--warn);font-family:var(--font-body);font-size:14px;line-height:1.4}
+.vt-texte{display:flex;align-items:center;gap:10px;margin:0}
+.vt-texte b{color:var(--color-on-dark)}
+.vt-pastille{display:inline-flex;flex:none;color:var(--warn-bg)}
+.vt-bandeau form{margin:0}
+.vt-retour{min-height:44px;padding:8px 18px;border-radius:var(--radius-pill);border:1px solid var(--color-on-dark);background:var(--color-on-dark);color:var(--color-primary-dark);font:inherit;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:12px;cursor:pointer}
+.vt-retour:hover{background:transparent;color:var(--color-on-dark)}
+.vt-retour:focus-visible{outline:3px solid var(--warn-bg);outline-offset:2px}
+.vt-panneau{max-width:760px}
+.vt-regles{margin:0 0 20px;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.vt-alerte{padding:12px 16px;border-radius:var(--radius-sm);background:var(--warn-bg);color:var(--warn)}
+.vt-motifs{border:0;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:8px}
+.vt-motifs legend{font-weight:600;margin-bottom:8px}
+.vt-motif{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.dr-aide{font-size:12.5px;color:var(--color-text-muted);margin:4px 0 0}
+.dr-erreur{font-size:13px;color:var(--err);margin:4px 0 0}
+@media (prefers-reduced-motion:reduce){.vt-retour{transition:none}}

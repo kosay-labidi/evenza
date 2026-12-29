@@ -98,3 +98,9 @@
   .nu-role,.nu-btn{transition:none}
   .nu-role:has(.nu-radio:checked){transform:none}
 }
+
+/* Tâche 22 : droits du rôle sur les comptes (aperçu) */
+.nu-droits{margin:10px 0 0;font-size:13px;line-height:1.5;color:var(--color-text-muted)}
+
+/* Tâche 29 : en thème sombre, --ink devient clair : l'or sur ce fond tombait à ~1,8:1. Texte crème foncé (≈ 14:1). */
+html[data-theme=dark] .nu-num{color:var(--cream)}

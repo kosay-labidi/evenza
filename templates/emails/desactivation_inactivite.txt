@@ -1,0 +1,9 @@
+{% autoescape off %}Bonjour {{ prenom }},
+
+Votre compte Évenza a été désactivé : aucune connexion depuis plus de {{ jours }} jours, malgré notre e-mail de préavis.
+
+Vos données sont conservées. Pour utiliser de nouveau votre compte, contactez l'agence : elle peut le réactiver.
+
+{% include "emails/_pied.txt" %}
+Vous recevez cet e-mail parce que votre compte Évenza a été désactivé.
+{% endautoescape %}

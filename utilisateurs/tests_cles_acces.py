@@ -236,8 +236,8 @@ class ClesAccesTests(TestCase):
     def test_revocation_par_admin(self):
         self.cle()
         self.client.force_login(self.admin)
-        detail = self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.u.pk]))
-        self.assertContains(detail, "1 appareil enregistré")
+        detail = self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.u.pk]), {"onglet": "securite"})
+        self.assertContains(detail, "1 appareil")                     # Tâche 28 : résumé, onglet Sécurité
         self.assertContains(detail, "Révoquer tous les appareils")
         self.client.post(reverse("utilisateurs:utilisateur_revoquer_cles", args=[self.u.pk]))
         self.assertFalse(CleAcces.objects.exists())

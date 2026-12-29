@@ -31,8 +31,7 @@ TEXTES = {
                       "Suit les inscrits, la liste d'attente et le contrôle d'entrée de ses événements",
                       "Réserve des prestataires et affecte des ressources à ses événements",
                       "Traite les demandes des clients : prise en charge, devis, création de l'événement"],
-        "restrictions": ["N'agit que sur les événements qu'il organise",
-                         "Aucun accès à la gestion des utilisateurs"],
+        "restrictions": ["N'agit que sur les événements qu'il organise"],   # gestion des comptes : calculée
     },
     R.CLIENT: {
         "description": "Commanditaire : confie l'organisation de son événement à l'agence.",
@@ -100,11 +99,22 @@ def espaces_dedies(role):
     return [m.label for m in navigation.espace_personnel() if m.cle not in communs and m.acces(u)]
 
 
+def droits_du_role(role):
+    """[(code, libellé)] des droits fins du rôle selon la matrice ACTUELLE (Tâche 22) : ``a_droit`` sur le compte
+    fictif, donc sans accord individuel. Aucune deuxième source de vérité."""
+    from .droits import CATALOGUE
+    u = _compte_fictif(role)
+    return [(d.code, d.libelle) for d in CATALOGUE.values() if permissions.a_droit(u, d.code)]
+
+
 def fiche_role(role):
     """Tout ce que l'interface affiche pour un rôle (dict sérialisable en JSON)."""
     textes = dict(TEXTES[role])
     u = _compte_fictif(role)
     dedies = espaces_dedies(role)
+    gestion_comptes = permissions.a_droit(u, "utilisateurs.voir")          # Tâche 22 : suit la matrice
+    if role == R.ORGANISATEUR and not gestion_comptes:
+        textes["restrictions"] = [*textes["restrictions"], "Aucun accès à la gestion des utilisateurs"]
     if role in ESPACES_A_VENIR and not dedies:
         textes["restrictions"] = [*textes["restrictions"],
                                   f"Pas encore d'{ESPACES_A_VENIR[role]} : fonctionnalité future, non disponible"]
@@ -112,7 +122,8 @@ def fiche_role(role):
         "code": role, "libelle": R(role).label, **textes, "espaces_dedies": dedies,
         "modules": [libelle for _, libelle in modules_accessibles(role)],
         "espace_personnel": espace_personnel(role),
-        "gestion_comptes": permissions.est_administrateur(u),
+        "gestion_comptes": gestion_comptes,
+        "droits": [libelle for _, libelle in droits_du_role(role)],
         "supervision_espaces": permissions.acces_espace_client(u) and role != R.CLIENT,
     }
 
@@ -122,13 +133,16 @@ def catalogue():
 
 
 def comparer_roles(ancien, nouveau):
-    """Modules gagnés / perdus lors d'un changement de rôle (calculés, pas déclarés)."""
+    """Modules et droits fins gagnés / perdus lors d'un changement de rôle (calculés, pas déclarés)."""
     avant = dict(modules_accessibles(ancien))
     apres = dict(modules_accessibles(nouveau))
+    d_avant, d_apres = dict(droits_du_role(ancien)), dict(droits_du_role(nouveau))
     return {
         "accordes": [apres[c] for c in apres if c not in avant],
         "retires": [avant[c] for c in avant if c not in apres],
         "conserves": [apres[c] for c in apres if c in avant],
+        "droits_accordes": [d_apres[c] for c in d_apres if c not in d_avant],
+        "droits_retires": [d_avant[c] for c in d_avant if c not in d_apres],
     }
 
 
@@ -159,4 +173,13 @@ def consequences_changement(compte, nouveau_role):
         if nouveau_role != R.PRESTATAIRE:
             avertissements.append(f"La fiche « {fiche} » sera détachée du compte ; elle reste dans le catalogue "
                                   "et pourra être rattachée de nouveau par une invitation.")
+    # Tâche 22 : droits accordés individuellement que le nouveau rôle ne peut pas recevoir
+    from .droits import accords_hors_plafond, droit
+    hors = accords_hors_plafond(compte, nouveau_role) if compte.pk else []
+    if hors:
+        noms = ", ".join(f"« {droit(a.code).libelle} »" for a in hors)
+        donnees["Droits accordés individuellement"] = len(hors)
+        avertissements.append(f"Le rôle {R(nouveau_role).label} ne peut pas recevoir {noms} : "
+                              f"{'ce droit sera retiré' if len(hors) == 1 else 'ces droits seront retirés'} "
+                              "à la validation (journalisé, titulaire prévenu par e-mail).")
     return donnees, avertissements

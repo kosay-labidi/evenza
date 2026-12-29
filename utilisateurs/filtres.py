@@ -11,7 +11,8 @@ from django.db.models.functions import Coalesce, Lower, NullIf
 from .models import Utilisateur
 
 PAR_PAGE = 20
-STATUTS = [("", "Tous les statuts"), ("actif", "Actifs"), ("inactif", "Désactivés")]
+STATUTS = [("", "Tous les statuts"), ("actif", "Actifs"), ("inactif", "Désactivés"),
+           ("invitation_expiree", "Invitations expirées")]                        # Tâche 25
 
 
 class FiltresForm(forms.Form):
@@ -38,6 +39,9 @@ def filtrer(qs, v):
         qs = qs.filter(is_active=v["statut"] == "actif")
     if v.get("connexion") == "jamais":
         qs = qs.filter(last_login__isnull=True)
+    if v.get("statut") == "invitation_expiree":                                     # Tâche 25
+        from .cycle_vie import invitations_expirees
+        qs = qs.filter(pk__in=invitations_expirees().values("pk"))
     return qs
 
 

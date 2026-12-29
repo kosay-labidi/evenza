@@ -1,6 +1,7 @@
 """Tâche 19 : carte de membre 3D (bouton « Ma carte », fenêtre, QR code, page de vérification)."""
 import re
 from datetime import datetime
+from unittest import mock
 
 from django.core import signing
 from django.test import TestCase, override_settings
@@ -87,7 +88,11 @@ class BoutonEtFenetreTests(Base):
 
 
 class QrCodeTests(Base):
-    def test_qr_svg_encode_l_adresse_de_verification_sans_donnee_personnelle(self):
+    # Tâche 29 : le jeton est signé avec horodatage (TimestampSigner, à la seconde). La page et la valeur attendue
+    # étaient signées à deux instants : sous charge, à une seconde d'écart, les adresses différaient. On fige
+    # l'horodatage le temps du test ; le code de la carte n'est pas modifié.
+    @mock.patch.object(signing.TimestampSigner, "timestamp", return_value=signing.b62_encode(1_766_000_000))
+    def test_qr_svg_encode_l_adresse_de_verification_sans_donnee_personnelle(self, _horodatage):
         self.client.force_login(self.sara)
         r = self.client.get(PROFIL)
         url = r.context["carte"]["url_verification"]

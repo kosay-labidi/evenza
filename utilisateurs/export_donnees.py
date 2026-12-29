@@ -104,6 +104,11 @@ def donnees(compte):
         } for e in JournalAction.objects.filter(cible=compte)],
     }
     resultat["compte_google"] = {"associe": _google_associe(compte)}
+    # Tâche 26 : consentements (document, version, date, méthode, adresse IP tronquée)
+    resultat["consentements"] = [{
+        "document": c.document.get_type_display(), "version": c.document.version, "accepte_le": _date(c.accepte_le),
+        "methode": c.get_methode_display(), "adresse_ip": c.adresse_ip or None,
+    } for c in compte.consentements.select_related("document").order_by("accepte_le", "pk")]
     return resultat
 
 

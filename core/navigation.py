@@ -14,10 +14,12 @@ from .permissions import est_connecte, peut_reserver_billet
 
 @dataclass(frozen=True)
 class Lien:
-    """Sous-lien affiché sous le module actif. ``urls`` = noms d'URL (du même namespace) qui l'activent."""
+    """Sous-lien affiché sous le module actif. ``urls`` = noms d'URL (du même namespace) qui l'activent.
+    ``acces`` (facultatif) : fonction(user) -> bool ; le sous-lien n'est affiché que si elle est vraie."""
     label: str
     url_name: str
     urls: tuple = ()
+    acces: Callable = None
 
 
 @dataclass(frozen=True)
@@ -98,7 +100,7 @@ def navigation_pour(request):
         sous = []
         if avec_sous_liens and m.cle == actif:
             sous = [{"label": l.label, "url_name": l.url_name, "actif": url in (l.urls or (l.url_name.split(":")[-1],))}
-                    for l in m.sous_liens]
+                    for l in m.sous_liens if l.acces is None or l.acces(user)]
         return {"cle": m.cle, "label": m.label, "url_name": m.url_name, "icone": m.icone,
                 "description": m.description, "actif": m.cle == actif, "sous_liens": sous}
 

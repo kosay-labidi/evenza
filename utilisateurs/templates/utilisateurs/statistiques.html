@@ -1,0 +1,102 @@
+{% extends "app_base.html" %}{% load static l10n %}{% block title %}Statistiques des comptes{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/statistiques.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/commun.css' %}?v=30">{% endblock %}
+{% block banner %}<section class="page-banner"><div><span class="eyebrow">Gestion des utilisateurs</span>
+  <h1>Statistiques des <em>comptes</em></h1>
+  <p>Chiffres agrégés sur les {{ periode.libelle }}, comparés {{ periode.libelle_precedente }}. Les comptes supprimés (anonymisés) ne sont jamais comptés.</p></div>
+  <form class="st-periode" method="get" data-st-periode>
+    <label for="st-periode">Période</label>
+    <select id="st-periode" name="periode">{% for cle, libelle, jours in periodes %}<option value="{{ cle }}"{% if cle == periode.cle %} selected{% endif %}>{{ libelle }}</option>{% endfor %}</select>
+    <button class="btn ghost sm" type="submit" data-st-afficher>Afficher</button>
+  </form></section>{% endblock %}
+{% block content %}
+{% if base_presque_vide %}{% include "utilisateurs/_vide.html" with icone="info" role="status" texte="La plateforme compte encore très peu de comptes : les graphiques se rempliront avec les premières inscriptions et connexions." %}{% endif %}
+
+<ul class="st-tuiles" aria-label="Chiffres clés">
+  {% for t in tuiles %}<li>{% if t.lien %}<a class="st-tuile" href="{{ t.lien }}">{% else %}<div class="st-tuile">{% endif %}
+    <span class="st-tuile-titre">{{ t.titre }}</span>
+    <b class="st-tuile-valeur">{{ t.valeur }}</b>
+    {% if t.variation %}<span class="st-variation is-{{ t.variation.sens }}{% if t.inverse %} is-inverse{% endif %}" title="{{ t.variation.texte }} par rapport {{ periode.libelle_precedente }}"><span aria-hidden="true">{{ t.variation.fleche }}</span> {{ t.variation.texte }}<span class="st-variation-ref" aria-hidden="true"> {{ periode.libelle_court }}</span><span class="sr-only"> par rapport {{ periode.libelle_precedente }}</span></span>
+    {% else %}<span class="st-variation is-etat">{{ t.aide }}</span>{% endif %}
+    {% if t.variation and t.aide %}<span class="st-tuile-aide">{{ t.aide }}</span>{% endif %}
+    {% if t.lien %}<span class="st-tuile-lien">Voir la liste <span aria-hidden="true">→</span></span></a>{% else %}</div>{% endif %}</li>{% endfor %}
+</ul>
+
+<div class="st-grille">
+  {% comment %} Courbe des inscriptions : SVG rendu par le serveur, résumé dans aria-label, données dans le tableau
+     repliable juste en dessous (lecture sans graphique). {% endcomment %}
+  <section class="panel st-graphe" aria-labelledby="t-insc">
+    <div class="panel-head"><h2 id="t-insc">Inscriptions</h2><span class="muted small">{{ g_inscriptions.total }} sur la période · par {% if periode.par_semaine %}semaine{% else %}jour{% endif %}</span></div>
+    {% if g_inscriptions.vide %}{% include "utilisateurs/_vide.html" with icone="profil" texte="Aucune inscription sur la période." %}{% else %}
+    {% localize off %}<svg class="st-svg" viewBox="0 0 {{ g_inscriptions.largeur }} {{ g_inscriptions.hauteur }}" role="img" aria-labelledby="svg-insc-titre" data-st-graphe>
+      <title id="svg-insc-titre">Inscriptions par {% if periode.par_semaine %}semaine{% else %}jour{% endif %} : {{ g_inscriptions.total }} au total sur les {{ periode.libelle }}</title>
+      {% for g in g_inscriptions.graduations %}<line class="st-grille-ligne" x1="{{ g_inscriptions.marge_g }}" x2="{{ g_inscriptions.largeur }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text class="st-axe" x="{{ g_inscriptions.marge_g|add:'-8' }}" y="{{ g.y }}" text-anchor="end" dominant-baseline="middle">{{ g.valeur }}</text>{% endfor %}
+      <path class="st-aire" d="{{ g_inscriptions.aire }}"/>
+      <polyline class="st-ligne" points="{{ g_inscriptions.trace }}"/>
+      {% for pt in g_inscriptions.points %}{% if pt.n %}<circle class="st-point" cx="{{ pt.x }}" cy="{{ pt.y }}" r="4" data-info="{{ pt.etiquette }} : {{ pt.n }} inscription{{ pt.n|pluralize }}"><title>{{ pt.etiquette }} : {{ pt.n }}</title></circle>{% endif %}{% endfor %}
+      {% for a in g_inscriptions.axe %}<text class="st-axe" x="{{ a.x }}" y="{{ g_inscriptions.hauteur|add:'-6' }}" text-anchor="middle">{{ a.texte }}</text>{% endfor %}
+    </svg>{% endlocalize %}{% endif %}
+    <details class="st-donnees"><summary>Données du graphique</summary>
+      <table class="table"><caption class="sr-only">Inscriptions par {% if periode.par_semaine %}semaine{% else %}jour{% endif %}</caption>
+        <thead><tr><th scope="col">{% if periode.par_semaine %}Semaine du{% else %}Jour{% endif %}</th><th scope="col">Inscriptions</th></tr></thead>
+        <tbody>{% for pt in g_inscriptions.points %}<tr><td>{{ pt.jour|date:"d/m/Y" }}</td><td>{{ pt.n }}</td></tr>{% endfor %}</tbody></table>
+    </details>
+  </section>
+
+  <section class="panel st-graphe" aria-labelledby="t-cnx">
+    <div class="panel-head"><h2 id="t-cnx">Connexions</h2><span class="muted small">{{ g_connexions.total }} sur la période</span></div>
+    {% if g_connexions.vide %}{% include "utilisateurs/_vide.html" with icone="ordinateur" texte="Aucune connexion enregistrée sur la période." %}{% else %}
+    {% localize off %}<svg class="st-svg" viewBox="0 0 {{ g_connexions.largeur }} {{ g_connexions.hauteur }}" role="img" aria-labelledby="svg-cnx-titre" data-st-graphe>
+      <title id="svg-cnx-titre">Connexions par {% if periode.par_semaine %}semaine{% else %}jour{% endif %} : {{ g_connexions.total }} au total</title>
+      {% for g in g_connexions.graduations %}<line class="st-grille-ligne" x1="{{ g_connexions.marge_g }}" x2="{{ g_connexions.largeur }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text class="st-axe" x="{{ g_connexions.marge_g|add:'-8' }}" y="{{ g.y }}" text-anchor="end" dominant-baseline="middle">{{ g.valeur }}</text>{% endfor %}
+      {% for b in g_connexions.barres %}<rect class="st-barre" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.l }}" height="{{ b.h }}" rx="2" data-info="{{ b.etiquette }} : {{ b.n }} connexion{{ b.n|pluralize }}"><title>{{ b.etiquette }} : {{ b.n }}</title></rect>{% endfor %}
+      {% for a in g_connexions.axe %}<text class="st-axe" x="{{ a.x }}" y="{{ g_connexions.hauteur|add:'-6' }}" text-anchor="middle">{{ a.texte }}</text>{% endfor %}
+    </svg>{% endlocalize %}{% endif %}
+    <details class="st-donnees"><summary>Données du graphique</summary>
+      <table class="table"><caption class="sr-only">Connexions par {% if periode.par_semaine %}semaine{% else %}jour{% endif %}</caption>
+        <thead><tr><th scope="col">{% if periode.par_semaine %}Semaine du{% else %}Jour{% endif %}</th><th scope="col">Connexions</th></tr></thead>
+        <tbody>{% for b in g_connexions.barres %}<tr><td>{{ b.jour|date:"d/m/Y" }}</td><td>{{ b.n }}</td></tr>{% endfor %}</tbody></table>
+    </details>
+  </section>
+
+  <section class="panel st-graphe" aria-labelledby="t-roles">
+    <div class="panel-head"><h2 id="t-roles">Comptes actifs par rôle</h2><span class="muted small">{{ g_roles.total }} compte{{ g_roles.total|pluralize }} actif{{ g_roles.total|pluralize }}</span></div>
+    {% include "utilisateurs/_barres_horizontales.html" with g=g_roles ident="roles" titre="Comptes actifs par rôle" unite="compte" %}
+  </section>
+
+  <section class="panel st-graphe" aria-labelledby="t-methodes">
+    <div class="panel-head"><h2 id="t-methodes">Connexions par méthode</h2><span class="muted small">{{ g_methodes.total }} sur la période</span></div>
+    {% include "utilisateurs/_barres_horizontales.html" with g=g_methodes ident="methodes" titre="Connexions par méthode" unite="connexion" %}
+    <p class="st-note">« Méthode non enregistrée » : sessions ouvertes avant le suivi des méthodes de connexion.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="t-secu">
+    <div class="panel-head"><h2 id="t-secu">Sécurité</h2></div>
+    <dl class="st-chiffres">
+      <div><dt>Comptes actifs protégés</dt><dd><b>{% if securite.part is None %}—{% else %}{{ securite.part }} %{% endif %}</b> <span class="st-desc">{{ securite.proteges }} compte{{ securite.proteges|pluralize }} sur {{ securite.actifs }}, double authentification ou Face ID</span></dd></div>
+      <div><dt>Administrateurs protégés</dt><dd><b>{% if securite.part_admins is None %}—{% else %}{{ securite.part_admins }} %{% endif %}</b> <span class="st-desc">{{ securite.admins_proteges }} administrateur{{ securite.admins_proteges|pluralize }} sur {{ securite.admins }}</span></dd></div>
+      <div><dt>Connexions bloquées</dt><dd><b>{{ securite.bloquees }}</b> <span class="st-desc">Sur la période (trop d'essais ou compte désactivé)</span></dd></div>
+    </dl>
+  </section>
+
+  <section class="panel" aria-labelledby="t-activite">
+    <div class="panel-head"><h2 id="t-activite">Activité</h2></div>
+    <dl class="st-chiffres">
+      <div><dt>Inactifs depuis plus de {{ jours_inactivite }} jours</dt><dd><b>{{ activite.inactifs }}</b> <span class="st-desc">Compte{{ activite.inactifs|pluralize }} actif{{ activite.inactifs|pluralize }} déjà connecté{{ activite.inactifs|pluralize }}, sans connexion récente</span></dd></div>
+      <div><dt>Invitations activées</dt><dd><b>{% if activite.taux_activation is None %}—{% else %}{{ activite.taux_activation }} %{% endif %}</b> <span class="st-desc">{{ activite.invites_actives }} compte{{ activite.invites_actives|pluralize }} invité{{ activite.invites_actives|pluralize }} sur {{ activite.invites }}</span></dd></div>
+      <div><dt>Invitations en attente</dt><dd><b>{{ chiffres.invitations_attente }}</b> <span class="st-desc">Compte{{ chiffres.invitations_attente|pluralize }} pas encore activé{{ chiffres.invitations_attente|pluralize }}</span></dd></div>
+    </dl>
+  </section>
+  {% if cycle_vie %}
+  <section class="panel st-pleine" aria-labelledby="t-cycle">
+    <div class="panel-head"><h2 id="t-cycle">Cycle de vie</h2><span class="muted small">Vérification automatique quotidienne</span></div>
+    <dl class="st-chiffres">
+      <div><dt>Comptes en préavis</dt><dd><b>{{ cycle_vie.en_preavis }}</b> <span class="st-desc">Prévenu{{ cycle_vie.en_preavis|pluralize }} par e-mail : désactivés s'ils ne se connectent pas (inactivité de {{ cycle_vie.inactivite_jours }} jours)</span></dd></div>
+      <div><dt>Invitations expirées</dt><dd><b>{{ cycle_vie.invitations_expirees }}</b> <span class="st-desc">Non activée{{ cycle_vie.invitations_expirees|pluralize }} après {{ cycle_vie.invitation_jours }} jours</span>{% if cycle_vie.invitations_expirees %} · <a href="{{ url_liste }}?statut=invitation_expiree">Voir et renvoyer</a>{% endif %}</dd></div>
+    </dl>
+  </section>
+  {% endif %}
+</div>
+<p class="muted small st-source">Sources : comptes, sessions de connexion ouvertes (une session fermée n'est plus comptée) et journal des actions.</p>
+<div class="st-bulle" hidden data-st-bulle role="presentation"></div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'utilisateurs/js/statistiques.js' %}?v=29" defer></script>{% endblock %}

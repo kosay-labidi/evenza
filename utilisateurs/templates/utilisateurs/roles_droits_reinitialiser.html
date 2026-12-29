@@ -1,0 +1,24 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}Rétablir les droits par défaut{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/droits.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/commun.css' %}?v=30">{% endblock %}
+{% block banner %}<section class="page-banner"><div><span class="eyebrow">Confirmation</span><h1>Rétablir les valeurs <em>par défaut</em> ?</h1>
+  <p>Chaque rôle retrouve exactement les accès d'origine. Les droits accordés individuellement ne changent pas.</p></div></section>{% endblock %}
+{% block content %}
+<section class="card narrow form-card">
+  {% if nb %}
+  <div class="rd-roles">
+    {% for r in roles_touches %}
+    <article class="rd-role"><h3>{{ r.libelle }}</h3>
+      <p class="rd-nb">{{ r.comptes }} compte{{ r.comptes|pluralize }} actif{{ r.comptes|pluralize }} concerné{{ r.comptes|pluralize }}</p>
+      <ul class="rd-liste">
+        {% for d in r.accordes %}<li class="is-ajout"><span class="rd-signe" aria-hidden="true">+</span><span><span class="sr-only">Accordé : </span>{{ d.libelle }}</span></li>{% endfor %}
+        {% for d in r.retires %}<li class="is-retrait"><span class="rd-signe" aria-hidden="true">−</span><span><span class="sr-only">Retiré : </span>{{ d.libelle }}</span></li>{% endfor %}
+      </ul></article>
+    {% endfor %}
+  </div>
+  {% else %}<p class="lead">La matrice est déjà aux valeurs par défaut : il n'y a rien à rétablir.</p>{% endif %}
+  <form method="post" class="actions center-actions">{% csrf_token %}
+    {% if nb %}<button class="btn danger" type="submit">Oui, rétablir</button>{% endif %}
+    <a class="btn ghost" href="{% url 'utilisateurs:roles_droits' %}">Annuler</a>
+  </form>
+</section>
+{% endblock %}

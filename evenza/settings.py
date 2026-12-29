@@ -51,8 +51,10 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "utilisateurs.sessions_actives.ComptesMiddleware",      # Tâche 17 : sessions actives, renforcement admin
+    "utilisateurs.consentements.ConsentementMiddleware",     # Tâche 26 : acceptation des documents légaux
     "allauth.account.middleware.AccountMiddleware",           # Tâche 17 : exigé par django-allauth
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "utilisateurs.consultation.ConsultationMiddleware",       # Tâche 27 : « Voir en tant que » (toujours en dernier)
 ]
 
 ROOT_URLCONF = "evenza.urls"
@@ -128,6 +130,11 @@ EVENZA_CONTACT = {
     "horaires": "Lundi – vendredi · 9 h – 18 h",
     "reseaux": [],
 }
+
+# ---- Cycle de vie des comptes (Tâche 25, commande « manage.py cycle_vie_comptes ») ----
+EVENZA_INACTIVITE_JOURS = int(os.environ.get("EVENZA_INACTIVITE_JOURS") or 365)
+EVENZA_INACTIVITE_PREAVIS_JOURS = int(os.environ.get("EVENZA_INACTIVITE_PREAVIS_JOURS") or 14)
+EVENZA_INVITATION_VALIDITE_JOURS = int(os.environ.get("EVENZA_INVITATION_VALIDITE_JOURS") or 14)
 
 # ---- Clés d'accès WebAuthn : Face ID, Touch ID, empreinte, Windows Hello (Tâche 16) ----
 # Aucune donnée biométrique n'arrive au serveur : il ne stocke qu'une clé publique (utilisateurs.CleAcces).
