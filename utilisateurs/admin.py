@@ -17,7 +17,7 @@ from core.permissions import peut_gerer_compte
 from .forms import (CoordonneesMixin, IdentifiantMixin, MotDePasseCreationMixin, MotDePasseNouveauMixin,
                     exclure_role_prestataire)
 from .journal import champs_modifies, journaliser
-from .models import JournalAction, Utilisateur
+from .models import DroitAccorde, DroitRole, JournalAction, Utilisateur
 from .securite import (admins_actifs, detacher_fiche_si_plus_prestataire, est_admin_actif, motif_refus_changement,
                        motif_refus_suppression)
 
@@ -165,3 +165,48 @@ class JournalActionAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+class LectureSeuleAdmin(admin.ModelAdmin):
+    """Tâche 22 : consultation seulement. Les droits se gèrent depuis la gestion des utilisateurs (« Rôles et droits »,
+    fiche d'un compte), qui applique les garde-fous et journalise chaque changement."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(DroitRole)
+class DroitRoleAdmin(LectureSeuleAdmin):
+    list_display = ("role", "code", "accorde", "modifie_par", "modifie_le")
+    list_filter = ("role", "accorde")
+
+
+@admin.register(DroitAccorde)
+class DroitAccordeAdmin(LectureSeuleAdmin):
+    list_display = ("utilisateur", "code", "accorde_par", "date_debut", "date_fin", "revoque_le")
+    list_filter = ("code",)
+    search_fields = ("utilisateur__username", "motif")
+
+
+# Tâche 26 : documents légaux et consentements, en lecture seule. Une nouvelle version se publie depuis la page
+# « Documents légaux » (droit utilisateurs.documents_legaux, journalisé) ; un consentement est une preuve.
+from .models import Consentement, DocumentLegal  # noqa: E402
+
+
+@admin.register(DocumentLegal)
+class DocumentLegalAdmin(LectureSeuleAdmin):
+    list_display = ("type", "version", "titre", "en_vigueur", "publie_le")
+    list_filter = ("type", "en_vigueur")
+
+
+@admin.register(Consentement)
+class ConsentementAdmin(LectureSeuleAdmin):
+    list_display = ("utilisateur", "document", "methode", "accepte_le", "adresse_ip")
+    list_filter = ("methode", "document__type")
+    search_fields = ("utilisateur__username", "utilisateur__email")

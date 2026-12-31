@@ -39,6 +39,11 @@
     pastille.textContent = r.libelle;
     $("[data-nu-libelle]").textContent = r.libelle;
     $("[data-nu-description]").textContent = r.description;
+    const droits = $("[data-nu-droits]");
+    if (droits) {
+      droits.hidden = !(r.droits && r.droits.length);
+      droits.textContent = droits.hidden ? "" : `Droits sur les comptes : ${r.droits.join(", ")}`;
+    }
     const ul = $("[data-nu-modules]");
     ul.replaceChildren(...(r.modules.length ? r.modules : ["Aucun module de gestion"]).map((m) => {
       const li = document.createElement("li");

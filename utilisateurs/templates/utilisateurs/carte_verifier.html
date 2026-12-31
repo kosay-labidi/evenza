@@ -1,5 +1,5 @@
 {% extends "app_base.html" %}{% load static %}{% block title %}Vérification de carte{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=11"><link rel="stylesheet" href="{% static 'utilisateurs/css/carte_membre.css' %}?v=1">{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/carte_membre.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/commun.css' %}?v=30">{% endblock %}
 {% comment %}Tâche 19 : adresse encodée dans le QR code d'une carte de membre (administrateur et organisateur).{% endcomment %}
 {% block content %}
 <div class="cm-verif{% if not valide %} cm-verif-refus{% endif %}" role="status">

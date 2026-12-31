@@ -1,0 +1,113 @@
+/* Tâche 22 : « Rôles et droits » (matrice) et section « Droits » de la fiche d'un compte.
+   Uniquement les jetons de style.css (DESIGN.md) : aucune couleur en dur, aucun vert. */
+
+/* ---------------------------------------------------------------- matrice */
+.rd-legende{display:flex;flex-wrap:wrap;gap:10px 22px;margin:0 0 18px;padding:0;list-style:none;font-size:13px;color:var(--color-text-muted)}
+.rd-legende li{display:inline-flex;align-items:center;gap:8px}
+#matrice{min-width:0;max-width:100%}
+.rd-defilement{max-width:100%;overflow-x:auto;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm)}
+.rd-defilement:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+.rd-table{width:100%;min-width:760px;border-collapse:separate;border-spacing:0;font-size:14px}
+.rd-table th,.rd-table td{padding:14px 16px;border-bottom:1px solid var(--color-border);text-align:center;vertical-align:middle}
+.rd-table tbody tr:last-child th,.rd-table tbody tr:last-child td{border-bottom:0}
+.rd-table thead th{font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--color-text-muted);background:var(--color-surface)}
+.rd-table th[scope="row"],.rd-table thead th:first-child{text-align:left;position:sticky;left:0;z-index:1;background:var(--color-surface);min-width:260px;max-width:340px;box-shadow:1px 0 0 var(--color-border)}
+.rd-table th[scope="row"]{font-weight:500;letter-spacing:0;text-transform:none;color:var(--color-text);font-size:14px}
+.rd-table tbody tr:hover th,.rd-table tbody tr:hover td{background:var(--color-background)}
+.rd-module th{background:var(--color-accent-soft)!important;text-align:left;font-size:11.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--color-primary)}
+.rd-droit{display:flex;flex-direction:column;gap:3px}
+.rd-droit-titre{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.rd-droit-desc{font-size:12.5px;line-height:1.5;color:var(--color-text-muted);font-weight:400}
+.rd-sensible{color:var(--warn);display:inline-flex}
+.rd-sensible-texte{font-size:12px;color:var(--warn);font-weight:600}
+.rd-code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--color-text-muted)}
+
+/* cellule : la case réelle reste dans le formulaire, à 44 px de cible */
+.rd-cellule{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:var(--radius-sm);cursor:pointer}
+.rd-cellule input{width:20px;height:20px;margin:0;accent-color:var(--color-accent);cursor:pointer}
+.rd-cellule input:focus-visible{outline:2px solid var(--color-accent);outline-offset:3px}
+.rd-cellule.is-verrouille{cursor:not-allowed;color:var(--color-text-muted)}
+.rd-cellule.is-verrouille input{cursor:not-allowed;opacity:.7}
+/* Tâche 29 : la case reste centrée sous l'en-tête ; le cadenas se pose à côté, sans la décaler */
+.rd-cadenas{position:absolute;left:calc(50% + 14px);top:50%;transform:translateY(-50%);display:inline-flex;color:var(--color-accent-text)}
+.rd-hors{display:inline-flex;min-width:44px;min-height:44px;align-items:center;justify-content:center;color:var(--color-text-muted)}
+.rd-modifie{position:absolute;top:6px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--bronze)}
+.rd-repere{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bronze)}
+
+.rd-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-top:22px}
+.rd-actions .groupe{display:flex;flex-wrap:wrap;gap:12px}
+
+/* étape de confirmation */
+.rd-confirmation{border:1px solid var(--color-accent);border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow);padding:clamp(22px,3vw,32px);margin-bottom:28px}
+.rd-confirmation h2{margin:0 0 6px}
+.rd-roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:18px 0}
+.rd-role{border:1px solid var(--color-border);border-radius:var(--radius);padding:16px 18px;background:var(--color-background)}
+.rd-role h3{margin:0 0 4px;font-size:var(--fs-h3)}
+.rd-role .rd-nb{font-size:13px;color:var(--color-text-muted);margin:0 0 10px}
+.rd-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.rd-liste li{display:flex;gap:8px;align-items:baseline}
+.rd-signe{font-weight:700;min-width:1.1em}
+.rd-liste .is-ajout .rd-signe{color:var(--color-accent-text)}
+.rd-liste .is-retrait{color:var(--err)}
+
+/* ---------------------------------------------------------------- fiche : section « Droits » */
+.dr-effectifs{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column}
+.dr-effectifs li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;padding:10px 0;border-bottom:1px dashed var(--color-border);font-size:14px}
+.dr-effectifs li:last-child{border-bottom:0}
+.dr-libelle{font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.dr-source{color:var(--color-text-muted);font-size:13px}
+.dr-source.is-individuel{color:var(--color-accent-text)}
+.dr-accords{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.dr-accord{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 16px;padding:12px 16px;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-background)}
+.dr-accord p{margin:2px 0 0;font-size:13px;color:var(--color-text-muted)}
+.dr-form{margin-top:18px;padding-top:18px;border-top:1px solid var(--color-border)}
+.dr-form fieldset{border:0;margin:0 0 14px;padding:0}
+.dr-form legend{font-size:13px;font-weight:600;color:var(--color-text);margin-bottom:8px;padding:0}
+.dr-choix{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+.dr-choix label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--color-border-strong);border-radius:var(--radius-pill);background:var(--color-surface);font-size:13.5px;cursor:pointer;transition:border-color var(--dur) var(--ease-out)}
+.dr-choix label:hover,.dr-choix label:has(input:checked){border-color:var(--color-accent);background:var(--color-accent-soft)}
+.dr-choix label:has(input:focus-visible){outline:2px solid var(--color-accent);outline-offset:2px}
+.dr-choix input{accent-color:var(--color-accent)}
+.dr-ligne{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dr-aide{font-size:12.5px;color:var(--color-text-muted);margin:4px 0 0}
+.dr-erreur{font-size:13px;color:var(--err);margin:4px 0 0}
+.dr-historique summary{cursor:pointer;font-weight:600;font-size:13.5px;min-height:44px;display:flex;align-items:center}
+.dr-historique summary:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px;border-radius:var(--radius-sm)}
+.dr-vide{border:1px dashed var(--color-border-strong);border-radius:var(--radius);padding:16px;text-align:center;color:var(--color-text-muted);font-size:14px}
+
+@media (max-width:700px){
+  .rd-table{min-width:620px}
+  .rd-table th[scope="row"],.rd-table thead th:first-child{min-width:170px;max-width:190px;padding:12px}
+  .rd-table th,.rd-table td{padding:10px 8px}
+  .rd-code{display:none}
+  .dr-ligne{grid-template-columns:1fr}
+  .rd-actions,.rd-actions .groupe{flex-direction:column;align-items:stretch}
+}
+@media (prefers-reduced-motion:reduce){
+  .dr-choix label{transition:none}
+}
+
+/* Tâche 28 : description des rôles (ancres #role-<code> depuis la fiche).
+   Tâche 29 (1.5) : titre et introduction au-dessus d'une grille de cartes alignées en haut, avec marge intérieure. */
+.rd-descriptions{margin-top:40px}
+.rd-roles-tete{margin:0 0 18px}
+.rd-roles-tete h2{margin:0;font-size:var(--fs-h3)}
+.rd-roles-tete p{margin:6px 0 0;max-width:70ch;font-size:14.5px;color:var(--color-text-muted)}
+.rd-roles-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;align-items:start}
+.rd-role{padding:clamp(20px,2.2vw,26px);border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm);scroll-margin-top:calc(var(--top-h,76px) + 16px)}
+.rd-role h3{margin:0 0 8px;font-family:var(--font-display);font-size:22px;font-weight:500}
+.rd-role h4{margin:16px 0 6px;font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--color-text-muted)}
+.rd-role p{margin:0;font-size:14px;line-height:1.6;color:var(--color-text-muted)}
+.rd-role ul{margin:0;padding-left:18px;font-size:14px;line-height:1.6}
+.rd-role li+li{margin-top:4px}
+.rd-role:target,.rd-role:focus-visible{outline:2px solid var(--color-accent);outline-offset:3px;border-color:var(--color-accent)}
+
+/* Tâche 29 : matrice sur mobile : première colonne figée et fondu à droite tant qu'il reste des colonnes */
+.rd-defilement-cadre{position:relative}
+.rd-defilement-cadre::after{content:"";position:absolute;top:1px;right:1px;bottom:1px;width:44px;pointer-events:none;border-radius:0 var(--radius-lg) var(--radius-lg) 0;
+  background:linear-gradient(to right,transparent,var(--color-surface));opacity:0;transition:opacity .25s var(--ease-out)}
+.rd-defilement-cadre.has-suite::after{opacity:1}
+html:not(.fv-js) .rd-defilement-cadre::after{opacity:1}
+@media (min-width:1101px){html:not(.fv-js) .rd-defilement-cadre::after{opacity:0}}
+.rd-table td{text-align:center}
+.rd-table td>.rd-cellule,.rd-table td>.rd-hors{margin-inline:auto}

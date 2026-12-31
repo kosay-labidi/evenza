@@ -1,0 +1,46 @@
+{% comment %} Tâche 22 : section « Droits » de la fiche d'un compte. Contexte préparé par droits_vues.contexte_fiche :
+   droits effectifs (avec leur source), accords ouverts et terminés, formulaire « Accorder un droit » seulement si
+   l'utilisateur connecté a le droit de gérer les droits de CE compte. Aucune règle ici. {% endcomment %}
+<section class="panel" aria-labelledby="t-droits" id="droits" style="margin-bottom:20px">
+  <div class="panel-head"><h2 id="t-droits">Droits</h2><span class="muted small">Gestion des utilisateurs</span></div>
+  <p class="u-sous-titre">Droits effectifs</p>
+  {% if droits_effectifs %}
+  <ul class="dr-effectifs">
+    {% for e in droits_effectifs %}
+    <li><span class="dr-libelle">{{ e.droit.libelle }}{% if e.droit.sensible %} <span class="rd-sensible" title="Droit sensible">{% include "partials/icon.html" with nom="alerte" taille=14 %}<span class="sr-only">(sensible)</span></span>{% endif %}</span>
+      <span class="dr-source{% if e.accord %} is-individuel{% endif %}">{{ e.source }}</span></li>
+    {% endfor %}
+  </ul>
+  {% elif role_sans_droit %}{% include "utilisateurs/_vide.html" with icone="cadenas" texte="Ce rôle ne peut pas recevoir de droits de gestion." %}
+  {% else %}{% include "utilisateurs/_vide.html" with icone="bouclier" texte="Aucun droit dans la gestion des utilisateurs." %}{% endif %}
+
+  {% if accords_ouverts %}
+  <p class="u-sous-titre">Droits accordés individuellement</p>
+  <ul class="dr-accords">
+    {% for a in accords_ouverts %}
+    <li class="dr-accord"><div><b>{{ a.libelle }}</b>{% if a.etat == "à venir" %} <span class="badge attente">À venir</span>{% endif %}
+        <p>Accordé par {{ a.accorde_par|default:"un compte supprimé" }} le {{ a.date_debut|date:"d/m/Y" }}{% if a.date_fin %} · jusqu'au {{ a.date_fin|date:"d/m/Y" }}{% else %} · sans date de fin{% endif %} · {{ a.motif }}</p></div>
+      {% if peut_gerer_droits %}<a class="btn sm ghost danger-text" href="{% url 'utilisateurs:utilisateur_droit_retirer' compte.pk a.pk %}">Retirer</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if form_accord %}
+  <p class="u-sous-titre" style="margin-top:20px">Accorder un droit</p>
+  <p class="muted small" style="margin:0">Seulement les droits que le rôle {{ compte.get_role_display }} peut recevoir et que ce compte n'a pas encore. Un droit sensible est toujours temporaire (90 jours au plus). Le titulaire est prévenu par e-mail.</p>
+  {% include "utilisateurs/_droit_form.html" with form=form_accord %}
+  {% endif %}
+
+  {% if accords_termines %}
+  <details class="dr-historique" style="margin-top:16px">
+    <summary>Historique des accords ({{ accords_termines|length }})</summary>
+    <ul class="dr-accords">
+      {% for a in accords_termines %}
+      <li class="dr-accord"><div><b>{{ a.libelle }}</b> <span class="badge {% if a.etat == 'retiré' %}annulee{% else %}termine{% endif %}">{{ a.etat|capfirst }}</span>
+        <p>Accordé par {{ a.accorde_par|default:"un compte supprimé" }} le {{ a.date_debut|date:"d/m/Y" }} · {{ a.motif }}{% if a.etat == "retiré" %} · retiré le {{ a.revoque_le|date:"d/m/Y" }}{% if a.revoque_par %} par {{ a.revoque_par }}{% endif %}{% elif a.date_fin %} · expiré le {{ a.date_fin|date:"d/m/Y" }}{% endif %}</p></div></li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>

@@ -1,7 +1,7 @@
 {% extends "app_base.html" %}{% load static %}
 {% block title %}Mes événements{% endblock %}
 {% block app_head %}<link rel="stylesheet" href="{% static 'css/events-stage.css' %}?v=5">{% endblock %}
-{% block extra_js %}<script src="{% static 'js/events-stage.js' %}?v=5" defer></script><script src="{% static 'js/programme-timeline.js' %}?v=2" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/events-stage.js' %}?v=5" defer></script>{% endblock %}
 {% block content %}
 <section class="es" id="es" aria-label="Mes événements">
   <div class="es-bg es-bg-a" aria-hidden="true"></div><div class="es-bg es-bg-b" aria-hidden="true"></div>
@@ -101,7 +101,8 @@
           </div>
         </div>
         <div class="es-pane" id="es-pane-{{ e.pk }}-prog" role="tabpanel" aria-labelledby="es-tab-{{ e.pk }}-prog" tabindex="0" data-pane="prog" hidden>
-          {% include "programmes/_panneau_evenement.html" with object=e seances=e.seances.all peut_modifier=True %}
+          {% with s=e.seances.all %}{% if s %}<ul class="es-tl">{% for x in s %}<li><time>{{ x.debut|date:"H:i" }} – {{ x.fin|date:"H:i" }}</time><div><b>{{ x.titre }}</b>{% if x.salle %}<small>{{ x.salle }}</small>{% endif %}</div></li>{% endfor %}</ul>
+          {% else %}<p class="es-none">Aucune séance. <a href="{% url 'evenements:gestion' e.pk %}">Ajouter le programme</a></p>{% endif %}{% endwith %}
         </div>
         <div class="es-pane" id="es-pane-{{ e.pk }}-tick" role="tabpanel" aria-labelledby="es-tab-{{ e.pk }}-tick" tabindex="0" data-pane="tick" hidden>
           {% with t=e.types_billet.all %}{% if t %}<div class="es-tk">{% for x in t %}<div class="es-tkr"><div><b>{{ x.nom }}</b><small>{% if x.prix %}{{ x.prix|floatformat:"-2" }} DT{% else %}Gratuit{% endif %}</small></div>

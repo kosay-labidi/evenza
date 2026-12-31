@@ -133,7 +133,7 @@ class JournalTests(TestCase):
         self.assertIsNone(e.acteur_id)
         self.assertEqual(e.acteur_libelle, "Adel Ayari")
         self.assertEqual(historique(self.sara)[0].auteur, "Adel Ayari")
-        self.assertContains(self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.sara.pk])),
+        self.assertContains(self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.sara.pk]) + "?onglet=historique"),
                             "Adel Ayari")
 
     def test_aucune_donnee_sensible(self):
@@ -151,7 +151,7 @@ class JournalTests(TestCase):
             self.assertNotIn(interdit, tout)
 
     def test_historique_sans_requete_par_entree(self):
-        url = reverse("utilisateurs:utilisateur_detail", args=[self.sara.pk])
+        url = reverse("utilisateurs:utilisateur_detail", args=[self.sara.pk]) + "?onglet=historique"
         for _ in range(2):
             journaliser(self.chef, self.sara, A.DESACTIVATION)
         with CaptureQueriesContext(connection) as peu:
@@ -166,7 +166,7 @@ class JournalTests(TestCase):
     def test_fiche_20_dernieres_et_voir_tout_pagine(self):
         for _ in range(25):
             journaliser(self.chef, self.sara, A.LIEN_REINITIALISATION)
-        r = self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.sara.pk]))
+        r = self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.sara.pk]) + "?onglet=historique")
         self.assertEqual(r.content.decode().count('class="u-frise-item"'), 20)
         tout = reverse("utilisateurs:utilisateur_historique", args=[self.sara.pk])
         self.assertContains(r, tout)
@@ -180,7 +180,7 @@ class JournalTests(TestCase):
     def test_phrases_et_auteurs(self):
         journaliser(self.chef, self.sara, A.CHANGEMENT_ROLE, ancien="PARTICIPANT", nouveau="ORGANISATEUR")
         journaliser(None, self.sara, A.CONNEXION_BLOQUEE)
-        r = self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.sara.pk]))
+        r = self.client.get(reverse("utilisateurs:utilisateur_detail", args=[self.sara.pk]) + "?onglet=historique")
         self.assertContains(r, "Rôle changé : Participant → Organisateur")
         self.assertContains(r, "Système")
         self.assertNotIn("u-frise-item ok", r.content.decode())

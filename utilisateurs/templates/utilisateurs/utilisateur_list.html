@@ -2,11 +2,11 @@
 {% comment %} Liste des comptes : chiffres clés, recherche, statut, onglets de rôle, puis la liste (à gauche) et le
    panneau du compte sélectionné (à droite). Les droits viennent du contexte (peut_gerer_compte). {% endcomment %}
 {% block title %}Utilisateurs{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=11">{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/actions_groupees.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/fiche.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/commun.css' %}?v=30">{% endblock %}
 {% block eyebrow %}Comptes{% endblock %}
 {% block heading %}Utilisateurs{% endblock %}
 {% block intro_wrap %}{% endblock %}
-{% block page_actions %}<a class="btn primary" href="{% url 'utilisateurs:utilisateur_creer' %}">+ Nouvel utilisateur</a>{% endblock %}
+{% block page_actions %}<div class="u-banniere-actions">{% if peut_exporter %}<a class="btn ghost" href="{% url 'utilisateurs:utilisateur_export' %}{% if filtres_courants %}?{{ filtres_courants }}{% endif %}" download>Exporter</a>{% endif %}{% if peut_importer %}<a class="btn ghost" href="{% url 'utilisateurs:utilisateur_import' %}">Importer</a>{% endif %}{% if peut_inviter %}<a class="btn primary u-banniere-principal" href="{% url 'utilisateurs:utilisateur_creer' %}">+ Nouvel utilisateur</a>{% endif %}</div>{% endblock %}
 
 {% block kpis %}
 <nav class="u-kpis" aria-label="Chiffres clés des comptes">
@@ -27,7 +27,7 @@
   </select>
 </form>
 
-<nav class="role-tabs u-onglets" aria-label="Filtrer par rôle">
+<nav class="role-tabs u-onglets fv-defile" aria-label="Filtrer par rôle" data-fv-defile>
   <a href="?{{ filtres_sans_role }}" class="role-tab{% if not role_actif %} is-active{% endif %}"{% if not role_actif %} aria-current="page"{% endif %}>Tous <span>{{ total_tous_roles }}</span></a>
   {% for val, nom, n in onglets_roles %}<a href="?{% if filtres_sans_role %}{{ filtres_sans_role }}&amp;{% endif %}role={{ val }}" class="role-tab{% if role_actif == val %} is-active{% endif %}"{% if role_actif == val %} aria-current="page"{% endif %}>{{ nom }} <span>{{ n }}</span></a>{% endfor %}
 </nav>
@@ -37,15 +37,22 @@
 {% if object_list %}
 <div class="u-maitre">
   <div class="u-col-liste">
-    <ul class="u-comptes" aria-label="Comptes" data-u-liste>
+    {% if actions_groupees %}<label class="ag-tout" hidden data-ag-tout><input type="checkbox" data-ag-tout-case> Tout sélectionner sur cette page</label>{% endif %}
+    <ul class="u-comptes{% if actions_groupees %} ag-avec-cases{% endif %}" aria-label="Comptes" data-u-liste>
     {% for u in object_list %}<li id="u-opt-{{ u.pk }}" class="u-opt{% if not u.is_active %} is-inactive{% endif %}{% if compte and u.pk == compte.pk %} is-selection{% endif %}" data-pk="{{ u.pk }}" data-panneau="{% url 'utilisateurs:utilisateur_panneau' u.pk %}" data-fiche="{% url 'utilisateurs:utilisateur_detail' u.pk %}">
+      {% if actions_groupees %}<input class="ag-case" type="checkbox" name="ids" value="{{ u.pk }}" form="ag-form" id="ag-{{ u.pk }}" aria-label="Sélectionner {{ u.get_full_name|default:u.username }}" data-ag-possibles="{% if u.boutons.statut %}{% if u.is_active %}desactiver{% else %}reactiver{% endif %}{% endif %}{% if u.invitation_a_renvoyer %} renvoyer{% endif %}{% if u.reinitialisable %} reinitialiser{% endif %}">{% endif %}
       <a class="u-opt-lien" href="{{ prefixe_selection }}{% if prefixe_selection != '?' %}&amp;{% endif %}selection={{ u.pk }}"{% if compte and u.pk == compte.pk %} aria-current="true"{% endif %}>
         <span class="u-avatar-cadre" aria-hidden="true"><span class="u-avatar u-avatar-sm{% if u.role == 'ADMIN' %} is-admin{% endif %}">{% if u.photo %}<img src="{{ u.photo.url }}" alt="" width="32" height="32" loading="lazy">{% else %}{{ u.initiales }}{% endif %}</span><i class="u-point {% if u.is_active %}is-actif{% else %}is-desactive{% endif %}"></i></span>
         <span class="u-ident">
           <span class="u-nom">{{ u.get_full_name|default:u.username }}{% if u.pk == user.pk %}<span class="u-vous"> · vous</span>{% endif %}</span>
           {% if u.email %}<small class="u-email">{{ u.email }}</small>{% endif %}
         </span>
-        {% if not u.is_active %}<span class="sr-only">(désactivé)</span>{% endif %}
+        {% comment %} Tâche 29 : pastille de rôle (même composant que la fiche) et statut s'il n'est pas « Actif » {% endcomment %}
+        <span class="u-opt-pastilles">
+          {% if not u.is_active %}<span class="fv-pastille fv-statut is-desactive">Désactivé</span>
+          {% elif u.invitation_expiree %}<span class="fv-pastille fv-statut is-expiree u-expiree">Invitation expirée</span>{% endif %}
+          <span class="fv-pastille fv-role u-role-{{ u.role|lower }}">{{ u.get_role_display }}</span>
+        </span>
       </a>
     </li>{% endfor %}
     </ul>
@@ -54,10 +61,32 @@
     {% include "utilisateurs/_panneau.html" %}
   </section>
 </div>
+{% if actions_groupees %}
+{% comment %} Tâche 23 : barre d'actions groupées. Sans JavaScript : formulaire toujours visible (sélection, puis
+   un bouton par action). Avec JavaScript : elle apparaît dès qu'un compte est coché. Le serveur revalide tout.
+   Tâche 28 : boutons d'action directs (name="action", value=…) au lieu d'une liste déroulante ; sur petit écran,
+   les mêmes boutons sont regroupés dans le menu « Actions » (même composant que « Plus d'actions » de la fiche). {% endcomment %}
+<form class="ag-barre" id="ag-form" method="post" action="{% url 'utilisateurs:utilisateur_actions_groupees' %}" data-ag-barre aria-label="Actions groupées">{% csrf_token %}
+  <input type="hidden" name="etape" value="verifier"><input type="hidden" name="retour" value="{{ filtres_courants }}">
+  <div class="ag-gauche">
+    <p class="ag-nombre" aria-live="polite" data-ag-nombre>Cochez des comptes ({{ max_groupe }} au plus), puis choisissez une action.</p>
+    <button class="ag-annuler" type="button" hidden data-ag-annuler>Annuler la sélection</button>
+  </div>
+  <div class="ag-boutons" role="group" aria-label="Appliquer une action aux comptes cochés">
+    {% for a in actions_groupees %}<button class="btn sm{% if a.cle == 'desactiver' %} ag-danger{% endif %}" type="submit" name="action" value="{{ a.cle }}" data-ag-action="{{ a.cle }}">{% if a.cle == "reinitialiser" %}Lien de réinitialisation{% else %}{{ a.libelle }}{% endif %}</button>{% endfor %}
+  </div>
+  <details class="fv-menu ag-menu" data-fv-menu>
+    <summary class="btn sm primary">Actions {% include "partials/icon.html" with nom="chevron" taille=14 %}</summary>
+    <ul class="fv-menu-liste" aria-label="Actions groupées">
+      {% for a in actions_groupees %}<li{% if a.cle == 'desactiver' %} class="is-danger"{% endif %}><button type="submit" name="action" value="{{ a.cle }}" data-fv-item data-ag-action="{{ a.cle }}">{% if a.cle == "reinitialiser" %}Lien de réinitialisation{% else %}{{ a.libelle }}{% endif %}</button></li>{% endfor %}
+    </ul>
+  </details>
+</form>
+{% endif %}
 {% elif q %}
   {% include "partials/empty_state.html" with icone="utilisateurs" titre="Aucun utilisateur trouvé." action_url=url_sans_recherche action_label="Effacer la recherche" %}
 {% else %}
   {% include "partials/empty_state.html" with icone="utilisateurs" titre="Aucun utilisateur trouvé." %}
 {% endif %}
 {% endblock %}
-{% block extra_js %}<script src="{% static 'utilisateurs/js/utilisateurs.js' %}" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'utilisateurs/js/utilisateurs.js' %}?v=29" defer></script><script src="{% static 'utilisateurs/js/fiche.js' %}?v=29" defer></script>{% if actions_groupees %}<script src="{% static 'utilisateurs/js/actions_groupees.js' %}?v=29" defer></script>{% endif %}{% endblock %}

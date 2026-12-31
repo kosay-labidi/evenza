@@ -1,0 +1,120 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}Rôles et droits{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/droits.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/commun.css' %}?v=30">{% endblock %}
+{% block banner %}
+<section class="page-banner">
+  <div><span class="eyebrow">Gestion des utilisateurs</span><h1>Rôles et <em>droits</em></h1>
+    <p>Les cinq rôles restent fixes. Choisissez ici ce que chaque rôle peut faire dans la gestion des comptes. Chaque enregistrement est vérifié, confirmé puis journalisé.</p></div>
+  <div class="actions">{% if nb_personnalisees %}<a class="btn ghost" href="{% url 'utilisateurs:roles_droits_reinitialiser' %}">Rétablir les valeurs par défaut</a>{% endif %}</div>
+</section>
+{% endblock %}
+{% block content %}
+{% if confirmation %}
+{# ---- Étape de confirmation rendue par le serveur : rien n'est encore enregistré ---- #}
+<section class="rd-confirmation" aria-labelledby="t-confirmer" id="confirmation">
+  <span class="eyebrow">Étape de confirmation</span>
+  <h2 id="t-confirmer">Vérifiez les changements</h2>
+  <p class="muted" style="margin:0">Rien n'est encore enregistré. Les comptes concernés auront leurs nouveaux accès dès leur prochaine page.</p>
+  <div class="rd-roles">
+    {% for r in confirmation.roles %}
+    <article class="rd-role">
+      <h3>{{ r.libelle }}</h3>
+      <p class="rd-nb">{{ r.comptes }} compte{{ r.comptes|pluralize }} actif{{ r.comptes|pluralize }} concerné{{ r.comptes|pluralize }}</p>
+      <ul class="rd-liste">
+        {% for d in r.accordes %}<li class="is-ajout"><span class="rd-signe" aria-hidden="true">+</span><span><span class="sr-only">Accordé : </span>{{ d.libelle }}{% if d.sensible %} <span class="rd-sensible-texte">· sensible</span>{% endif %}</span></li>{% endfor %}
+        {% for d in r.retires %}<li class="is-retrait"><span class="rd-signe" aria-hidden="true">−</span><span><span class="sr-only">Retiré : </span>{{ d.libelle }}</span></li>{% endfor %}
+      </ul>
+    </article>
+    {% endfor %}
+  </div>
+  {% for a in confirmation.ajouts %}<div class="msg info"><span>« {{ a.droit.libelle }} » est coché automatiquement pour le rôle {{ a.role }} : « {{ a.par.libelle }} » en a besoin.</span></div>{% endfor %}
+  {% if confirmation.roles|length %}{% for r in confirmation.roles %}{% if r.sensible %}
+  <div class="msg warning"><span>{% include "partials/icon.html" with nom="alerte" taille=16 %} Vous accordez au rôle {{ r.libelle }} un droit sensible : il pourra agir sur des comptes (Participant et Client seulement pour un rôle autre qu'Administrateur). Vérifiez que c'est bien voulu.</span></div>
+  {% endif %}{% endfor %}{% endif %}
+  <form method="post" class="rd-actions">{% csrf_token %}
+    <input type="hidden" name="etape" value="confirmer"><input type="hidden" name="empreinte" value="{{ empreinte }}">
+    {% for nom in confirmation.cochees %}<input type="hidden" name="{{ nom }}" value="1">{% endfor %}
+    <div class="groupe"><button class="btn primary" type="submit">Confirmer et enregistrer</button>
+      <a class="btn ghost" href="#matrice">Modifier encore</a></div>
+    <a class="btn ghost" href="{% url 'utilisateurs:roles_droits' %}">Annuler</a>
+  </form>
+</section>
+{% endif %}
+
+<form method="post" id="matrice" data-rd-matrice>{% csrf_token %}
+  <input type="hidden" name="etape" value="verifier">
+  <ul class="rd-legende" aria-label="Légende">
+    <li>{% include "partials/icon.html" with nom="cadenas" taille=16 %} Verrouillé : ne peut pas être retiré</li>
+    <li><span aria-hidden="true">—</span> Ce rôle ne peut pas recevoir ce droit</li>
+    <li><span class="rd-repere" aria-hidden="true"></span> Modifié par rapport aux valeurs par défaut</li>
+    <li><span class="rd-sensible">{% include "partials/icon.html" with nom="alerte" taille=16 %}</span> Droit sensible</li>
+  </ul>
+  {% comment %} Tâche 29 : fondu à droite tant qu'il reste des colonnes à voir (fiche.js, .fv-defile) {% endcomment %}
+  <div class="rd-defilement-cadre" data-rd-cadre>
+  <div class="rd-defilement" tabindex="0" role="region" aria-labelledby="t-matrice" data-rd-defilement>
+    <table class="rd-table">
+      <caption class="sr-only" id="t-matrice">Matrice des droits par rôle : une ligne par droit, une colonne par rôle</caption>
+      <thead><tr><th scope="col">Droit</th>{% for code, libelle in roles %}<th scope="col" id="col-{{ code|lower }}">{{ libelle }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for module, lignes in groupes %}
+        <tr class="rd-module"><th scope="colgroup" colspan="{{ roles|length|add:1 }}">{{ module }}</th></tr>
+        {% for ligne in lignes %}{% with d=ligne.droit %}
+        <tr>
+          <th scope="row" id="l-{{ forloop.parentloop.counter }}-{{ forloop.counter }}">
+            <span class="rd-droit">
+              <span class="rd-droit-titre" title="Code technique : {{ d.code }}">{{ d.libelle }}{% if d.sensible %}<span class="rd-sensible" title="Droit sensible">{% include "partials/icon.html" with nom="alerte" taille=16 %}<span class="sr-only">(droit sensible)</span></span>{% endif %}</span>
+              <span class="rd-droit-desc">{{ d.description }}</span>
+              {% if d.sensible %}<span class="rd-sensible-texte">Sensible : agit sur des comptes</span>{% endif %}
+            </span>
+          </th>
+          {% for c in ligne.cellules %}
+          <td>
+            {% if c.etat == "hors_plafond" %}<span class="rd-hors" title="Ce rôle ne peut pas recevoir ce droit"><span aria-hidden="true">—</span><span class="sr-only">{{ c.libelle_role }} : ce rôle ne peut pas recevoir ce droit</span></span>
+            {% elif c.etat == "verrouille" %}<label class="rd-cellule is-verrouille" for="{{ c.id }}" title="Verrouillé : ce droit ne peut pas être retiré à ce rôle">
+              <input type="checkbox" id="{{ c.id }}" checked disabled aria-describedby="col-{{ c.role|lower }}"><input type="hidden" name="{{ c.nom }}" value="1">
+              <span class="rd-cadenas">{% include "partials/icon.html" with nom="cadenas" taille=14 %}</span>
+              <span class="sr-only">{{ d.libelle }} · {{ c.libelle_role }} : verrouillé</span></label>
+            {% else %}<label class="rd-cellule" for="{{ c.id }}">
+              <input type="checkbox" id="{{ c.id }}" name="{{ c.nom }}" value="1"{% if c.coche %} checked{% endif %}{% if c.requiert %} data-requiert="{{ c.requiert }}"{% endif %}>
+              <span class="sr-only">{{ d.libelle }} · {{ c.libelle_role }}{% if c.modifie %} (modifié){% endif %}</span>
+              {% if c.modifie %}<span class="rd-modifie" title="Modifié par rapport aux valeurs par défaut" aria-hidden="true"></span>{% endif %}</label>
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endwith %}{% endfor %}
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  </div>
+  <div class="rd-actions">
+    <p class="muted small" style="margin:0">Un droit d'action coche automatiquement « Consulter les comptes ». « Gérer les rôles et les droits » reste réservé à l'Administrateur.</p>
+    <div class="groupe"><button class="btn{% if not confirmation %} primary{% endif %}" type="submit">Enregistrer</button></div>
+  </div>
+</form>
+
+{% comment %} Tâche 28 : description des rôles. Ancre #role-<code> : la fiche d'un compte (onglet Accès) y renvoie
+   au lieu de répéter le texte complet du rôle. {% endcomment %}
+<section class="rd-descriptions" aria-labelledby="t-descriptions">
+  <div class="rd-roles-tete"><h2 id="t-descriptions">Description des rôles</h2>
+    <p>Ce que chaque rôle permet de faire sur la plateforme. Les droits de gestion des comptes se règlent dans la matrice ci-dessus.</p></div>
+  <div class="rd-roles-grille">
+  {% for r in descriptions_roles %}
+  <article class="rd-role" id="role-{{ r.code|lower }}" aria-labelledby="t-role-{{ r.code|lower }}" tabindex="-1">
+    <h3 id="t-role-{{ r.code|lower }}">{{ r.libelle }}</h3>
+    <p>{{ r.description }}</p>
+    {% if r.fonctions %}<h4>Fonctions</h4><ul>{% for f in r.fonctions %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+    {% if r.restrictions %}<h4>Restrictions</h4><ul>{% for f in r.restrictions %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+  </article>
+  {% endfor %}
+  </div>
+</section>
+
+{% if dernieres %}
+<section class="panel" aria-labelledby="t-dernieres" style="margin-top:28px">
+  <div class="panel-head"><h2 id="t-dernieres">Dernières modifications</h2></div>
+  {% include "utilisateurs/_historique.html" with entrees=dernieres compact=True %}
+</section>
+{% endif %}
+<script src="{% static 'utilisateurs/js/droits.js' %}?v=29" defer></script><script src="{% static 'utilisateurs/js/commun.js' %}?v=29" defer></script>
+{% endblock %}

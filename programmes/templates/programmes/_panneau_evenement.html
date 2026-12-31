@@ -3,7 +3,7 @@
   <div hidden data-programme-csrf>{% csrf_token %}</div>
   <div class="sec-head"><h2>Programme</h2></div>
   <div class="programme-filters">
-    <label class="programme-search-label"><span class="sr-only">Rechercher un programme</span><input class="programme-search" type="search" placeholder="Titre..." aria-label="Rechercher un programme" autocomplete="off"></label>
+    {% if not sans_recherche %}<label class="programme-search-label"><span class="sr-only">Rechercher un programme</span><input class="programme-search" type="search" placeholder="Titre..." aria-label="Rechercher un programme" autocomplete="off"></label>{% endif %}
     <label>Date de début <input {% if is_reference or legacy_id %}id="programme-start"{% else %}id="programme-start-{{ object.pk }}"{% endif %} data-programme-start type="datetime-local" value="{{ object.date_debut|date:'Y-m-d\TH:i' }}" min="{{ object.date_debut|date:'Y-m-d\TH:i' }}" max="{{ object.date_fin|date:'Y-m-d\TH:i' }}"></label>
     <label>Date de fin <input {% if is_reference or legacy_id %}id="programme-end"{% else %}id="programme-end-{{ object.pk }}"{% endif %} data-programme-end type="datetime-local" value="{{ object.date_fin|date:'Y-m-d\TH:i' }}" min="{{ object.date_debut|date:'Y-m-d\TH:i' }}" max="{{ object.date_fin|date:'Y-m-d\TH:i' }}"></label>
     <button class="programme-reset" type="button" data-programme-reset {% if is_reference %}id="programme-reset"{% endif %} aria-label="Réinitialiser" title="Réinitialiser"><img src="{% static 'images/reset.png' %}" alt="" aria-hidden="true"></button>
@@ -19,7 +19,8 @@
     </ol>
   </div></div>
   {% if peut_modifier or show_empty_period %}<p class="muted programme-empty-period" data-programme-empty-period hidden>Aucun programme dans cette période</p>{% endif %}
-  <div class="programme-export"><a class="btn primary" href="{% url 'programmes:export_pdf' object.pk %}">⇩ Exporter le programme en PDF</a></div>
+  <div class="programme-export"><a class="btn primary" href="{% url 'programmes:export_pdf' object.pk %}">⇩ Exporter le programme en PDF</a> <button class="btn primary" type="button" data-summary-open data-summary-url="{% url 'programmes:resume_programme' object.pk %}">Résumer ce programme</button></div>
+  {% include "programmes/_resume_modal.html" %}
   <div class="programme-modal" data-programme-modal {% if is_reference %}id="programme-modal"{% endif %} hidden role="dialog" aria-modal="true" {% if peut_modifier %}aria-label="Modifier la séance"{% else %}aria-labelledby="programme-modal-title-{{ object.pk }}"{% endif %}>
     <div class="programme-modal-inner"><button class="programme-modal-close" type="button" aria-label="Fermer">×</button>
       {% if peut_modifier %}<form data-programme-form method="post">{% csrf_token %}<label>Titre<input name="titre" maxlength="30" required></label><label>Date et heure<input name="date" type="datetime-local" required min="{{ object.date_debut|date:'Y-m-d\TH:i' }}" max="{{ object.date_fin|date:'Y-m-d\TH:i' }}"></label><label>Description<textarea name="description" rows="3"></textarea></label><p class="form-error" data-programme-error hidden></p><div class="row-actions"><button class="btn primary" type="submit">Valider</button><button class="btn ghost" data-programme-clear type="button">Vider</button><button class="btn ghost" type="button" data-close-modal>Retour</button><button class="btn ghost danger-text" data-programme-delete type="button">Supprimer</button></div></form>

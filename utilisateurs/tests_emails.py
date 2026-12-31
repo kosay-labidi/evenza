@@ -273,7 +273,8 @@ class InvitationCompteTests(EmailsTestMixin, TestCase):
         self.assertEqual((m.subject, m.to), ("Évenza : activez votre compte", ["karim@ex.tn"]))
         self.assertIn("L'équipe Évenza vous a créé un compte organisateur. Il ne vous reste qu'à choisir votre "
                       "mot de passe.", m.body)
-        self.assertIn("Ce lien est personnel et expire dans 3 jours. Si vous n'attendiez pas cette invitation, "
+        # Tâche 25 : validité propre aux invitations (EVENZA_INVITATION_VALIDITE_JOURS, 14 par défaut)
+        self.assertIn("Ce lien est personnel et expire dans 14 jours. Si vous n'attendiez pas cette invitation, "
                       "ignorez simplement cet e-mail.", m.body)
         self.assertIn("Choisir mon mot de passe", self.html(m))
         # le lien permet de choisir le mot de passe
@@ -471,7 +472,9 @@ class GabaritsEmailsTests(TestCase):
                                    "alerte_mot_de_passe", "alerte_blocage", "compte_supprime",
                                    "nouvel_appareil",                       # Tâche 16 : clé d'accès ajoutée
                                    # Tâche 17 : code à 6 chiffres, lien magique (et son refus sans lien)
-                                   "code_verification", "lien_connexion", "lien_connexion_refuse"})
+                                   "code_verification", "lien_connexion", "lien_connexion_refuse",
+                                   "acces_modifies",                        # Tâche 22 : droit accordé ou retiré
+                                   "preavis_inactivite", "desactivation_inactivite"})   # Tâche 25
         for m in modeles:
             self.assertTrue((dossier / f"{m}.txt").exists(), m)
             self.assertTrue((dossier / f"{m}.html").exists(), m)

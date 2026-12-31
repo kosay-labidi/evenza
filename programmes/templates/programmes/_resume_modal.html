@@ -1,0 +1,20 @@
+<div class="programme-modal" data-programme-summary-modal hidden role="dialog" aria-modal="true" aria-labelledby="programme-summary-title">
+  <div class="programme-modal-inner">
+    <button class="programme-modal-close" type="button" data-summary-close aria-label="Fermer">×</button>
+    <h3 id="programme-summary-title">Résumé du programme</h3>
+    <label for="programme-summary-language">Langue</label>
+    <select id="programme-summary-language" data-summary-language>
+      <option value="fr">Français</option><option value="en">Anglais</option><option value="ar">Arabe</option>
+    </select>
+    <p class="muted programme-search-status" data-summary-status role="status" aria-live="polite" hidden>
+      <span class="programme-search-spinner" data-summary-spinner aria-hidden="true" hidden></span>
+      <span data-summary-message></span>
+    </p>
+    <p data-summary-result hidden></p>
+    <div class="row-actions">
+      <button class="btn primary" type="button" data-summary-generate>Générer le résumé</button>
+      <button class="btn ghost" type="button" data-summary-close>Fermer</button>
+    </div>
+    <div hidden data-summary-csrf>{% csrf_token %}</div>
+  </div>
+</div>

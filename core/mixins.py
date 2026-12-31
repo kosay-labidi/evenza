@@ -76,6 +76,24 @@ class AgenceDemandesMixin(PermissionRequiseMixin):
     permission = permissions.peut_traiter_demandes
 
 
+class DroitRequisMixin(PermissionRequiseMixin):
+    """Tâche 22 : accès soumis à un droit fin du catalogue (``utilisateurs.droits``), vérifié par
+    ``core.permissions.a_droit``. Anonyme → connexion ; connecté sans le droit → 403.
+
+    ``droit_sur_objet = True`` : le droit porte sur l'objet de la vue (un compte), qui doit aussi être gérable par
+    l'utilisateur (``peut_gerer_compte`` ou délégation) ; la vue fournit ``get_cible()`` (par défaut ``get_object()``).
+    """
+    droit = "utilisateurs.voir"
+    droit_sur_objet = False
+
+    def get_cible(self):
+        return self.get_object()
+
+    def test_func(self):
+        return permissions.a_droit(self.request.user, self.droit,
+                                   self.get_cible() if self.droit_sur_objet else None)
+
+
 class ModuleRequiredMixin(PermissionRequiseMixin):
     """Accès à la page d'entrée d'un module : applique la règle déclarée dans ``<app>/navigation.py``.
 

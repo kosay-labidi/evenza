@@ -1,0 +1,9 @@
+{% autoescape off %}Bonjour {{ participant.get_full_name|default:participant.username }},
+
+L'organisateur de « {{ evenement.titre }} » ({{ evenement.date_debut|date:"d/m/Y" }}) n'a pas pu retenir votre demande.
+Aucun montant n'a été enregistré pour cette réservation.
+
+Découvrez les autres événements sur Évenza.
+
+L'équipe Évenza
+{% endautoescape %}

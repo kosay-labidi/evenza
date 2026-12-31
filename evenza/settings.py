@@ -14,10 +14,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # dépendent pas du poste (adresse publique, identifiants Gmail…).
 if sys.argv[1:2] != ["test"]:
     load_dotenv(BASE_DIR / ".env", override=False)
-GROQ_API_KEY_SEARCH = os.getenv("GROQ_API_KEY_SEARCH")
-GROQ_SEARCH_MODEL = os.getenv("GROQ_SEARCH_MODEL", "qwen/qwen3.8-27b")
-GROQ_SEARCH_RATE_LIMIT = int(os.getenv("GROQ_SEARCH_RATE_LIMIT", "8"))
-GROQ_SEARCH_RATE_WINDOW = int(os.getenv("GROQ_SEARCH_RATE_WINDOW", "60"))
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-evenza-cle-a-changer-en-production")
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
@@ -55,8 +51,10 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "utilisateurs.sessions_actives.ComptesMiddleware",      # Tâche 17 : sessions actives, renforcement admin
+    "utilisateurs.consentements.ConsentementMiddleware",     # Tâche 26 : acceptation des documents légaux
     "allauth.account.middleware.AccountMiddleware",           # Tâche 17 : exigé par django-allauth
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "utilisateurs.consultation.ConsultationMiddleware",       # Tâche 27 : « Voir en tant que » (toujours en dernier)
 ]
 
 ROOT_URLCONF = "evenza.urls"
@@ -110,7 +108,7 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
-STATICFILES_DIRS = [BASE_DIR / "static", BASE_DIR / "programmes"]
+STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 MEDIA_URL = "/media/"
@@ -132,6 +130,11 @@ EVENZA_CONTACT = {
     "horaires": "Lundi – vendredi · 9 h – 18 h",
     "reseaux": [],
 }
+
+# ---- Cycle de vie des comptes (Tâche 25, commande « manage.py cycle_vie_comptes ») ----
+EVENZA_INACTIVITE_JOURS = int(os.environ.get("EVENZA_INACTIVITE_JOURS") or 365)
+EVENZA_INACTIVITE_PREAVIS_JOURS = int(os.environ.get("EVENZA_INACTIVITE_PREAVIS_JOURS") or 14)
+EVENZA_INVITATION_VALIDITE_JOURS = int(os.environ.get("EVENZA_INVITATION_VALIDITE_JOURS") or 14)
 
 # ---- Clés d'accès WebAuthn : Face ID, Touch ID, empreinte, Windows Hello (Tâche 16) ----
 # Aucune donnée biométrique n'arrive au serveur : il ne stocke qu'une clé publique (utilisateurs.CleAcces).

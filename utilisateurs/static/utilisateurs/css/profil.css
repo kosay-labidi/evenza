@@ -116,3 +116,6 @@
 /* Tâche 20 : identifiant en lecture seule */
 .pf-champ-lecture input[readonly]{background:transparent;border-style:dashed;color:var(--color-text-muted);cursor:default}
 .pf-champ-lecture input[readonly]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* Tâche 26 : mes consentements */
+.pf-consentements{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}

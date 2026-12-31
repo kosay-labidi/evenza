@@ -1,17 +1,18 @@
 """Invitation : l'agence crée un compte (tous les rôles), son titulaire choisit lui-même son mot de passe.
 
-Le lien envoyé est celui de la réinitialisation du mot de passe (``default_token_generator`` et la page
-``utilisateurs:password_reset_confirm``) : rien de nouveau à sécuriser. Le jeton dépend du mot de passe
+Le lien envoyé mène à la page de réinitialisation du mot de passe (``utilisateurs:password_reset_confirm``) avec un
+jeton d'invitation (Tâche 25 : ``cycle_vie.jeton_invitation``, même construction que le jeton de Django, sel et
+durée propres : ``EVENZA_INVITATION_VALIDITE_JOURS``). Le jeton dépend du mot de passe
 du compte ; il devient donc invalide dès que le titulaire a choisi le sien, et il expire après
 ``PASSWORD_RESET_TIMEOUT``. Les liens ne partent que vers une origine de confiance
 (``securite.origine_de_confiance``). L'e-mail part après la validation de la transaction (``emails.envoyer``).
 """
 from django.conf import settings
-from django.contrib.auth.tokens import default_token_generator
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
+from .cycle_vie import jeton_invitation, marquer_invitation_envoyee
 from .emails import Envoi, envoyer, prenom_ou_identifiant
 from .securite import origine_de_confiance
 
@@ -23,8 +24,10 @@ MSG_ENVOI_ECHOUE = ("Le compte est créé, mais l'invitation n'a pas pu être en
 
 
 def jours_validite():
-    """Durée de validité du lien, en jours (au moins 1), d'après PASSWORD_RESET_TIMEOUT."""
-    return max(1, settings.PASSWORD_RESET_TIMEOUT // 86400)
+    """Durée de validité du lien d'invitation, en jours (Tâche 25 : EVENZA_INVITATION_VALIDITE_JOURS ; les liens
+    « mot de passe oublié » gardent PASSWORD_RESET_TIMEOUT)."""
+    from .cycle_vie import invitation_jours
+    return invitation_jours()
 
 
 def lien_activation(request, compte):
@@ -35,7 +38,7 @@ def lien_activation(request, compte):
     protocole, hote = origine
     chemin = reverse("utilisateurs:password_reset_confirm",
                      kwargs={"uidb64": urlsafe_base64_encode(force_bytes(compte.pk)),
-                             "token": default_token_generator.make_token(compte)})
+                             "token": jeton_invitation.make_token(compte)})
     return f"{protocole}://{hote}{chemin}"
 
 
@@ -51,6 +54,7 @@ def envoyer_invitation(request, compte, fiche=None):
         envoi = Envoi()
         envoi.reussi = False
         return envoi
+    marquer_invitation_envoyee(compte)                    # Tâche 25 : point de départ d'un délai complet
     contexte = {"compte": compte, "fiche": fiche, "lien": lien, "prenom": prenom_ou_identifiant(compte),
                 "role_libelle": compte.get_role_display(), "jours": jours_validite()}
     return envoyer("invitation", compte.email, contexte, SUJET_INVITATION)

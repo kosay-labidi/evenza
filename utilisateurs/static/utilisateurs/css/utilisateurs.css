@@ -40,11 +40,11 @@
   color:var(--color-text);text-decoration:none}
 .u-opt:hover{background:color-mix(in srgb,var(--sand) 35%,var(--cream))}
 .u-opt.is-inactive .u-opt-lien{opacity:.5}
-.u-opt.is-selection{background:var(--ink)}
+/* Tâche 29 : compte AFFICHÉ dans le panneau = surlignage discret (bordure gauche or + fond léger). La case à
+   cocher reste réservée à la sélection pour une action groupée : les deux ne se confondent plus. */
+.u-opt.is-selection{background:color-mix(in srgb,var(--color-accent) 12%,transparent);box-shadow:inset 3px 0 0 var(--color-accent)}
 .u-opt.is-selection .u-opt-lien{opacity:1}
-.u-opt.is-selection .u-nom{color:var(--cream)}
-.u-opt.is-selection .u-email,.u-opt.is-selection .u-vous{color:var(--sand)}
-.u-opt.is-selection .u-point{border-color:var(--ink)}
+.u-opt.is-selection .u-nom{color:var(--color-primary-dark);font-weight:700}
 .u-opt.is-active-clavier{box-shadow:0 0 0 2px var(--color-accent)}
 .u-user{display:flex;align-items:center;gap:12px;min-width:0}
 /* Avatar : cercle parfait (taille fixe, jamais étiré par le flex ni par la photo). Le point de statut est
@@ -56,10 +56,9 @@
 .u-avatar-lg{width:52px;height:52px;font-size:19px}
 .u-avatar-xl{width:88px;height:88px;font-size:32px;border:3px solid color-mix(in srgb,var(--gold) 55%,transparent)}
 .u-avatar.is-admin{background:var(--ink);color:var(--cream)}
-.u-opt.is-selection .u-avatar.is-admin{box-shadow:0 0 0 1px var(--bronze)}
 .u-avatar img{width:100%;height:100%;max-width:none;object-fit:cover;display:block}
 .u-point{position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;border:2px solid var(--color-surface)}
-.u-point.is-actif{background:var(--ok)}
+.u-point.is-actif{background:var(--color-accent-text)}
 .u-point.is-desactive{background:var(--err)}
 .u-ident{display:flex;flex-direction:column;min-width:0;line-height:1.35}
 .u-nom{font-weight:600;color:var(--color-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -124,7 +123,7 @@
 .u-revoquer{margin-top:12px}
 .u-statut{display:inline-flex;align-items:center;gap:6px;font-weight:600}
 .u-statut::before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:currentColor}
-.u-statut.is-actif{color:var(--ok)}
+.u-statut.is-actif{color:var(--color-accent-text)}
 .u-statut.is-desactive{color:var(--err)}
 .u-activite{display:inline-flex;align-items:center;gap:8px}
 .u-activite svg{flex:none;color:var(--bronze)}
@@ -134,7 +133,7 @@
   .u-maitre{grid-template-columns:1fr}
   html:not(.no-js) .u-panneau{display:none}
   .u-panneau{position:static}
-  .u-opt.is-selection{background:transparent}
+  .u-opt.is-selection{background:transparent;box-shadow:none}
   .u-opt.is-selection .u-nom{color:var(--color-primary)}
   .u-opt.is-selection .u-email,.u-opt.is-selection .u-vous{color:var(--color-text-muted)}
   .u-opt.is-selection .u-point{border-color:var(--color-surface)}
@@ -144,7 +143,7 @@
   .u-barre{flex-direction:column;align-items:stretch}
   .u-recherche{flex:none;max-width:none}
   .u-barre .u-statut-select{width:100%}
-  .u-onglets{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+  .u-onglets{flex-wrap:nowrap;padding-bottom:2px}
   .u-onglets .role-tab{flex:none}
   .u-pan-infos{grid-template-columns:1fr}
 }
@@ -162,7 +161,7 @@
 .u-puces-roles{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 12px;padding:0}
 .u-puces-roles li{padding:3px 10px;border-radius:var(--radius-pill);background:var(--color-accent-soft);color:var(--color-primary);font-size:12.5px;font-weight:600}
 .u-puces-roles.is-off li{background:var(--err-bg);color:var(--err);text-decoration:line-through}
-.u-puces-roles.is-on li{background:var(--ok-bg);color:var(--ok)}
+.u-puces-roles.is-on li{background:var(--color-accent-soft);color:var(--color-primary)}
 .u-sous-titre{margin:14px 0 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted)}
 .u-points{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:4px}
 
@@ -182,3 +181,42 @@
 /* identifiant en lecture seule (modification d'un compte) */
 .u-champ-lecture input[readonly]{background:transparent;border-style:dashed;color:var(--color-text-muted);cursor:default}
 .u-champ-lecture input[readonly]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* Tâche 25 : invitation expirée (liste, panneau) et alertes de cycle de vie (fiche). Pas de vert. */
+.u-expiree{flex:none;display:inline-flex;align-items:center;padding:3px 9px;border-radius:var(--radius-pill);background:var(--warn-bg);color:var(--warn);font-size:11.5px;font-weight:600;white-space:nowrap}
+.u-alerte{color:var(--warn)}
+
+/* Tâche 29 (1.2) : boutons de la bannière de la liste (Exporter, Importer, Nouvel utilisateur). Les boutons ont
+   overflow:hidden (effet calligraphie) : leur largeur minimale automatique tombait à 0 et le texte était rogné.
+   Ici : jamais plus étroits que leur texte, passage à la ligne propre ; sous 480 px, « Nouvel utilisateur » en
+   premier sur toute la largeur, Exporter et Importer se partagent la ligne suivante. */
+.u-banniere-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end}
+.u-banniere-actions .btn{flex:0 0 auto;min-width:max-content}
+@media (max-width:760px){
+  .app .page-banner .actions:has(.u-banniere-actions){width:100%}
+  .u-banniere-actions{justify-content:stretch}
+  .u-banniere-actions .btn{flex:1 1 auto}
+}
+@media (max-width:480px){
+  .u-banniere-principal{order:-1;flex:1 1 100%!important}
+  .u-banniere-actions .btn:not(.u-banniere-principal){flex:1 1 0;min-width:0;padding-inline:12px}
+}
+@media (min-width:761px){.u-onglets.fv-defile{overflow:visible;-webkit-mask-image:none;mask-image:none}}   /* ordinateur : les puces passent à la ligne */
+
+/* Tâche 29 : pastilles à droite de chaque ligne de la liste */
+.u-opt-pastilles{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;flex:none;max-width:55%}
+.u-opt-pastilles .fv-pastille{font-size:11px;padding:3px 9px}
+.u-opt-pastilles .u-expiree{background:transparent;color:var(--color-text)}
+.u-opt.is-inactive .u-opt-lien{opacity:.75}
+@media (max-width:420px){.u-opt-pastilles .fv-role{display:none}}
+
+/* Tâche 29 : panneau collant (sous la barre du haut, hauteur maximale = écran, défilement interne) */
+@media (min-width:1024px){
+  .u-panneau{align-self:start;max-height:calc(100vh - var(--top-h) - 32px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--color-border-strong) transparent}
+}
+.u-pan-actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px}
+.u-pan-actions>.btn,.u-pan-actions .u-pan-menu>summary{min-height:40px}
+.u-pan-menu{flex:0 1 auto}
+.u-pan-menu .fv-menu-liste{position:static;min-width:0;margin-top:8px;box-shadow:none}
+.u-pan-menu[open]{flex-basis:100%}
+.fv-super{background:transparent;border:1px solid var(--color-border-strong);color:var(--color-text)}

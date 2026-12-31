@@ -51,7 +51,10 @@ class EvenementTests(TestCase):
         self.client.force_login(self.org)
         response = self.client.get(reverse("evenements:mes_evenements"))
         gestion_url = reverse("evenements:gestion", args=[self.e.pk])
-        self.assertContains(response, f'href="{gestion_url}">Gérer')
+        # page « programme » : le lien « Gérer » de la fiche est construit à partir de ce gabarit d'URL
+        donnees = response.context["programme_json"]
+        self.assertEqual(donnees["urls"]["gestion"].replace("/0/", f"/{self.e.pk}/"), gestion_url)
+        self.assertIn(self.e.pk, [e["id"] for e in donnees["events"]])
         self.assertNotContains(response, f'{self.e.get_absolute_url()}?sans_programmes=1')
         gestion = self.client.get(gestion_url)
         self.assertEqual(gestion.context["object"].pk, self.e.pk)
@@ -174,15 +177,17 @@ class ScenePageTests(EvenementTests):
         Inscription.objects.create(evenement=self.e, participant=self.part, quantite=2, montant=40)
         self.client.login(username="org", password="Test12345!")
         r = self.client.get(reverse("evenements:mes_evenements"))
-        self.assertContains(r, "es-card")
-        self.assertContains(r, "Test")
-        self.assertContains(r, 'data-n="2"')      # inscrits
-        self.assertContains(r, "40 DT")           # recettes
+        self.assertContains(r, 'id="evz-data"')
+        ev = next(e for e in r.context["programme_json"]["events"] if e["id"] == self.e.pk)
+        self.assertEqual(ev["titre"], self.e.titre)
+        nom, billet, places, statut, date, montant, pk = ev["ins"][0]
+        self.assertEqual((places, statut, montant), (2, "CONFIRMEE", 40.0))   # inscrits et recettes
 
     def test_page_sans_evenement(self):
         Evenement.objects.all().delete()
         self.client.login(username="org", password="Test12345!")
-        self.assertContains(self.client.get(reverse("evenements:mes_evenements")), "Créez le premier")
+        r = self.client.get(reverse("evenements:mes_evenements"))
+        self.assertEqual(r.context["programme_json"]["events"], [])   # le JS affiche « Créez le premier »
 
     def test_participant_refuse(self):
         self.client.login(username="part", password="Test12345!")

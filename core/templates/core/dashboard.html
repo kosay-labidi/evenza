@@ -118,5 +118,6 @@
 </div>
 {% endif %}
 {% endif %}{# fin : ancien tableau de bord (rôles autres qu'administrateur) #}
+{% if carte_utilisateurs %}{% include "utilisateurs/_carte_statistiques.html" with c=carte_utilisateurs %}{% endif %}
 {% endblock %}
 {% block extra_js %}{{ block.super }}{% if user.est_admin %}<script src="{% static 'js/dashboard-admin.js' %}?v=1" defer></script>{% endif %}{% endblock %}

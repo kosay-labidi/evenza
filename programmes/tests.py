@@ -90,6 +90,98 @@ class ProgrammesPdfPermissionsTests(TestCase):
             self.assertEqual(self.client.get(url).status_code, 404)
 
 
+class ProgrammeSummaryApiTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = Utilisateur.objects.create_user("summary-owner", password="x", role="ORGANISATEUR")
+        cls.other = Utilisateur.objects.create_user("summary-other", password="x", role="ORGANISATEUR")
+        lieu = Lieu.objects.create(nom="Salle résumé", adresse="1 rue", ville="Tunis", capacite=100)
+        categorie = Categorie.objects.create(nom="Résumé")
+        cls.start = timezone.now() + timedelta(days=4)
+        cls.event = Evenement.objects.create(
+            titre="Forum complet", description="Rencontre", organisateur=cls.owner,
+            lieu=lieu, categorie=categorie, date_debut=cls.start,
+            date_fin=cls.start + timedelta(hours=3), capacite=50,
+            statut=Evenement.Statut.PUBLIE,
+        )
+        cls.first = Seance.objects.create(evenement=cls.event, titre="Ouverture", description="Accueil",
+                                          date=cls.start + timedelta(minutes=10))
+        cls.second = Seance.objects.create(evenement=cls.event, titre="Atelier final", description="Synthèse",
+                                           date=cls.start + timedelta(hours=2))
+        cls.draft = Evenement.objects.create(
+            titre="Brouillon privé", organisateur=cls.owner, lieu=lieu, categorie=categorie,
+            date_debut=cls.start, date_fin=cls.start + timedelta(hours=1), capacite=10,
+        )
+
+    def test_sends_database_event_and_all_sessions_in_chronological_order(self):
+        self.client.force_login(self.owner)
+        url = reverse("programmes:resume_programme", args=[self.event.pk])
+        with patch("programmes.services.summarize_event_programme", return_value="Résumé bref") as summarize:
+            response = self.client.post(url, data=json.dumps({"language": "fr"}), content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"summary": "Résumé bref", "language": "fr"})
+        data, language = summarize.call_args.args
+        self.assertEqual(language, "fr")
+        self.assertEqual(data["evenement"]["titre"], "Forum complet")
+        self.assertEqual([s["titre"] for s in data["seances"]], ["Ouverture", "Atelier final"])
+
+    def test_language_is_validated_and_no_session_is_supported(self):
+        self.client.force_login(self.owner)
+        url = reverse("programmes:resume_programme", args=[self.draft.pk])
+        bad = self.client.post(url, data=json.dumps({"language": "de"}), content_type="application/json")
+        self.assertEqual(bad.status_code, 400)
+        with patch("programmes.services.summarize_event_programme", return_value="A concise event summary") as summarize:
+            response = self.client.post(url, data=json.dumps({"language": "en"}), content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(summarize.call_args.args[0]["seances"], [])
+
+    def test_draft_permissions_match_pdf_export(self):
+        url = reverse("programmes:resume_programme", args=[self.draft.pk])
+        response = self.client.post(url, data=json.dumps({"language": "ar"}), content_type="application/json")
+        self.assertEqual(response.status_code, 404)
+        self.client.force_login(self.other)
+        response = self.client.post(url, data=json.dumps({"language": "ar"}), content_type="application/json")
+        self.assertEqual(response.status_code, 404)
+
+
+class ProgrammeSummaryPromptTests(SimpleTestCase):
+    @override_settings(GROQ_API_KEY_SEARCH="PRIVATE_API_KEY_SENTINEL", GROQ_SEARCH_MODEL="qwen/qwen3.8-27b")
+    @patch("groq.Groq")
+    def test_prompt_guides_short_synthesis_for_simple_and_complex_programmes_in_all_languages(self, groq_client):
+        from programmes.services import summarize_event_programme
+
+        groq_client.return_value.chat.completions.create.return_value = SimpleNamespace(choices=[SimpleNamespace(
+            finish_reason="stop", message=SimpleNamespace(content="Résumé synthétique du programme.")
+        )])
+        programmes = [
+            {"evenement": {"titre": "Petit concert", "description": "Musique acoustique"},
+             "seances": [{"titre": "Concert", "description": "Set acoustique", "date": "18:00"}]},
+            {"evenement": {"titre": "Forum scientifique", "description": "Sciences et innovation"},
+             "seances": [
+                 {"titre": "Conférence", "description": "Recherche récente", "date": "09:00", "lieu": "Auditorium"},
+                 {"titre": "Atelier A", "description": "Exercices en groupe", "date": "10:00", "lieu": "Salle B"},
+                 {"titre": "Atelier B", "description": "Pratique collaborative", "date": "11:00", "lieu": "Salle B"},
+                 {"titre": "Présentation finale", "description": "Démonstrations", "date": "14:00", "lieu": "Auditorium"},
+             ]},
+        ]
+
+        for programme in programmes:
+            for language, language_name in (("fr", "French"), ("en", "English"), ("ar", "Modern Standard Arabic")):
+                with self.subTest(programme=programme["evenement"]["titre"], language=language):
+                    summarize_event_programme(programme, language)
+                    kwargs = groq_client.return_value.chat.completions.create.call_args.kwargs
+                    system_prompt = kwargs["messages"][0]["content"]
+                    user_payload = kwargs["messages"][1]["content"]
+                    self.assertIn("exactly one short", system_prompt)
+                    self.assertIn("40-70 words at most", system_prompt)
+                    self.assertIn("grouping similar sessions", system_prompt)
+                    self.assertIn("chronological order", system_prompt)
+                    self.assertIn("no language mixing", system_prompt)
+                    self.assertIn(language_name, system_prompt)
+                    self.assertIn(programme["evenement"]["titre"], user_payload)
+                    self.assertEqual(kwargs["max_completion_tokens"], 350)
+
+
 class ProgrammeSearchApiTests(TestCase):
     @classmethod
     def setUpTestData(cls):

@@ -1,0 +1,9 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Votre compte a été désactivé après {{ jours }} jours sans connexion.{% endblock %}
+{% block surtitre %}Votre compte{% endblock %}
+{% block titre %}Votre compte a été désactivé, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 12px 0;">Votre compte Évenza a été désactivé : aucune connexion depuis plus de <strong>{{ jours }} jours</strong>, malgré notre e-mail de préavis.</p>
+<p style="margin:0 0 20px 0;">Vos données sont conservées. Pour utiliser de nouveau votre compte, contactez l'agence : elle peut le réactiver.</p>
+{% endblock %}
+{% block raison %}Vous recevez cet e-mail parce que votre compte Évenza a été désactivé.{% endblock %}

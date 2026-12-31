@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Connectez-vous avant le {{ echeance|date:"j F Y" }} pour garder votre compte.{% endblock %}
+{% block surtitre %}Votre compte{% endblock %}
+{% block titre %}Votre compte va être désactivé, <em style="font-style:italic;text-transform:none;color:#7A6346;">{{ prenom }}</em>{% endblock %}
+{% block contenu %}
+<p style="margin:0 0 12px 0;">Vous ne vous êtes pas connecté à Évenza depuis longtemps. Sans connexion de votre part, votre compte sera désactivé le <strong>{{ echeance|date:"j F Y" }}</strong>.</p>
+<p style="margin:0 0 12px 0;">Pour le garder, il suffit de vous connecter une fois avant cette date : rien d'autre à faire.</p>
+<p style="margin:0 0 20px 0;">Si vous n'utilisez plus Évenza, vous pouvez ignorer cet e-mail. Un compte désactivé peut être réactivé par l'agence.</p>
+{% endblock %}
+{% block raison %}Vous recevez cet e-mail parce qu'un compte Évenza sans connexion depuis {{ jours }} jours est désactivé.{% endblock %}

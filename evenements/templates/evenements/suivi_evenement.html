@@ -1,4 +1,4 @@
-{% extends "detail_base.html" %}{% load static %}{% block title %}Suivi · {{ object }}{% endblock %}
+{% extends "detail_base.html" %}{% block title %}Suivi · {{ object }}{% endblock %}
 {% block eyebrow %}Suivi de l'événement{% endblock %}
 {% block heading %}{{ object.titre }}{% endblock %}
 {% block intro_wrap %}<p><span class="badge {{ object.statut|lower }}">{{ object.get_statut_display }}</span> · {{ object.date_debut|date:"d/m/Y H:i" }} → {{ object.date_fin|date:"d/m/Y H:i" }} · {{ object.lieu }}</p>{% endblock %}
@@ -10,7 +10,12 @@
 <p class="muted">Organisé par {{ object.organisateur }}{% if object.client %} pour {{ object.client }}{% endif %}.</p>
 {% endblock %}
 {% block related %}
-{% include "programmes/_panneau_evenement.html" with legacy_id=True peut_modifier=False %}
+<section class="panel">
+  <div class="panel-head"><h2>Programme</h2></div>
+  {% if seances %}
+  <ul class="timeline">{% for s in seances %}<li><time>{{ s.date|date:"d/m H:i" }}</time><span>{{ s }}</span></li>{% endfor %}</ul>
+  {% else %}{% include "partials/empty_state.html" with icone="programmes" titre="Programme en préparation" %}{% endif %}
+</section>
 <section class="panel">
   <div class="panel-head"><h2>Prestataires</h2></div>
   {% if reservations %}
@@ -28,4 +33,3 @@
   {% else %}{% include "partials/empty_state.html" with icone="ressources" titre="Aucune ressource affectée pour l'instant" %}{% endif %}
 </section>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/programme-timeline.js' %}?v=2" defer></script>{% endblock %}

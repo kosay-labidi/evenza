@@ -201,16 +201,16 @@ def peut_renvoyer_invitation(user, fiche):
 
 
 def peut_renvoyer_invitation_compte(acteur, cible):
-    """Renvoyer le lien d'activation d'un compte (gestion des utilisateurs) : l'admin qui gère ce compte,
-    tant que son titulaire ne l'a pas activé."""
-    return peut_gerer_compte(acteur, cible) and compte_non_active(cible)
+    """Renvoyer le lien d'activation d'un compte (gestion des utilisateurs) : droit « utilisateurs.inviter » sur ce
+    compte (Tâche 22 ; par défaut : l'admin qui gère ce compte), tant que son titulaire ne l'a pas activé."""
+    return a_droit(acteur, "utilisateurs.inviter", cible) and compte_non_active(cible)
 
 
 def peut_envoyer_lien_reinitialisation(acteur, cible):
     """Envoyer un lien « choisir un nouveau mot de passe » (même mécanisme que « Mot de passe oublié ») :
-    l'admin qui gère ce compte, s'il est actif, déjà activé et doté d'une adresse e-mail. L'admin ne voit
+    droit « utilisateurs.reinitialiser » sur ce compte (par défaut : l'admin qui gère ce compte), s'il est actif, déjà activé et doté d'une adresse e-mail. L'admin ne voit
     jamais le lien."""
-    return (peut_gerer_compte(acteur, cible) and cible.is_active and bool(cible.email)
+    return (a_droit(acteur, "utilisateurs.reinitialiser", cible) and cible.is_active and bool(cible.email)
             and cible.has_usable_password())
 
 
@@ -240,9 +240,9 @@ def peut_traiter_reservation(user, reservation, statut=None):
 
 # ================================================================== clés d'accès (Face ID, WebAuthn, Tâche 16)
 def peut_revoquer_cles(acteur, cible):
-    """Révoquer tous les appareils d'un compte depuis la gestion des utilisateurs : même règle que la gestion
-    du compte (``peut_gerer_compte``)."""
-    return peut_gerer_compte(acteur, cible)
+    """Révoquer tous les appareils d'un compte depuis la gestion des utilisateurs : droit « utilisateurs.revoquer_cles »
+    sur ce compte (Tâche 22 ; par défaut : même règle que la gestion du compte, ``peut_gerer_compte``)."""
+    return a_droit(acteur, "utilisateurs.revoquer_cles", cible)
 
 
 def incitation_cle_acces(user):
@@ -254,3 +254,122 @@ def incitation_cle_acces(user):
 def peut_verifier_carte(user):
     """Scanner le QR code d'une carte de membre : administrateur ou organisateur (accueil des événements)."""
     return peut_organiser(user)
+
+
+# ================================================================== droits fins (Tâche 22, RBAC dynamique)
+# Catalogue, matrice et accords individuels : utilisateurs.droits. La RÈGLE est ici, et nulle part ailleurs :
+# menu, mixins, gabarits et fiche des rôles interrogent tous a_droit().
+def roles_attribuables_par_delegation():
+    """Comptes sur lesquels un rôle NON administrateur peut agir avec un droit délégué (ex. un organisateur avec
+    « utilisateurs.inviter ») : les rôles externes qui ne gèrent rien (Participant, Client)."""
+    from utilisateurs.models import Utilisateur
+    return (Utilisateur.Role.PARTICIPANT, Utilisateur.Role.CLIENT)
+
+
+def peut_agir_par_delegation(acteur, cible):
+    """Cible d'un droit délégué à un non-administrateur. Jamais plus large que ``peut_gerer_compte`` : pas soi-même,
+    pas de compte technique, pas de compte anonymisé, et seulement un Participant ou un Client."""
+    from utilisateurs.securite import est_anonymise
+    return (acteur.pk != cible.pk and niveau_technique(cible) == 0 and not est_anonymise(cible)
+            and cible.role in roles_attribuables_par_delegation())
+
+
+def a_droit(user, code, cible=None):
+    """Vrai si ``user`` possède le droit ``code`` (rôle ou accord individuel actif), dans le plafond du droit.
+    Si ``cible`` est donnée, ``peut_gerer_compte(user, cible)`` doit aussi être vrai.
+
+    Ordre d'évaluation :
+      1. non connecté, inactif ou anonymisé : faux ;
+      2. superutilisateur : vrai (puis la règle ``cible``) ;
+      3. rôle hors du plafond : faux, même avec un accord individuel ;
+      4. droit du rôle : ligne ``DroitRole`` si elle existe, sinon ``par_defaut`` ; un rôle verrouillé l'a toujours ;
+      5. sinon, accord individuel actif ;
+      6. droits requis (``requiert``) : présents eux aussi ;
+      7. ``cible`` : ``peut_gerer_compte`` pour un administrateur ; pour un rôle qui a reçu le droit par délégation,
+         ``peut_agir_par_delegation`` (Participant ou Client, jamais un compte technique ni soi-même).
+    Un code inconnu lève ``DroitInconnu``. Matrice et accords sont lus une fois par objet ``user`` (par requête).
+    """
+    from utilisateurs import droits
+    from utilisateurs.securite import est_anonymise
+
+    d = droits.droit(code)                                       # erreur bruyante si le code n'existe pas
+    if not est_connecte(user) or not user.is_active or est_anonymise(user):
+        return False
+    if not user.is_superuser:
+        if not droits.droit_brut(user, code):
+            return False
+        if any(not droits.droit_brut(user, dep) for dep in d.requiert):
+            return False
+    if cible is None:
+        return True
+    if est_administrateur(user):
+        return peut_gerer_compte(user, cible)
+    return peut_agir_par_delegation(user, cible)
+
+
+def acces_gestion_utilisateurs(user):
+    """Module « Utilisateurs » de la barre latérale (et page d'entrée) : droit « utilisateurs.voir »."""
+    return a_droit(user, "utilisateurs.voir")
+
+
+def acces_roles_droits(user):
+    """Sous-lien et page « Rôles et droits »."""
+    return a_droit(user, "utilisateurs.gerer_droits")
+
+
+def acces_statistiques(user):
+    """Sous-lien et page « Statistiques » des comptes (Tâche 24)."""
+    return a_droit(user, "utilisateurs.statistiques")
+
+
+def acces_documents_legaux(user):
+    """Sous-lien et page « Documents légaux » (Tâche 26)."""
+    return a_droit(user, "utilisateurs.documents_legaux")
+
+
+# ---------------------------------------------------------------- Tâche 27 : « Voir en tant que »
+REFUS_AUTH_FORTE = ("Pour voir Évenza en tant qu'un autre compte, connectez-vous avec la double authentification ou "
+                    "Face ID.")
+
+
+def refus_voir_en_tant_que(acteur, cible, session=None):
+    """Raison du refus (None : consultation possible). Toutes les conditions de la Tâche 27 sont ici.
+    ``session`` : session Django de l'acteur (authentification forte et consultation déjà en cours)."""
+    from utilisateurs.securite import est_anonymise
+    if session is not None and session.get("consultation"):
+        return "Une consultation est déjà en cours : revenez d'abord à votre compte."
+    if not a_droit(acteur, "utilisateurs.voir_en_tant_que", cible):
+        return "Vous n'avez pas le droit de voir Évenza en tant que ce compte."
+    if acteur.pk == cible.pk:
+        return "Vous ne pouvez pas vous consulter vous-même."
+    if not cible.is_active or est_anonymise(cible):
+        return "Ce compte est désactivé ou anonymisé."
+    if cible.est_admin or cible.is_staff or cible.is_superuser:
+        return "Les comptes administrateurs et techniques ne peuvent pas être consultés."
+    if session is None or not _authentification_forte(acteur, session):
+        return REFUS_AUTH_FORTE
+    return None
+
+
+def _authentification_forte(acteur, session):
+    """Vrai si la session courante de l'acteur a été ouverte avec la double authentification ou Face ID."""
+    from utilisateurs.models import SessionActive
+    M = SessionActive.Methode
+    return SessionActive.objects.filter(utilisateur=acteur, cle_session=session.session_key,
+                                        methode__in=(M.DOUBLE_AUTH, M.FACE_ID, M.GOOGLE_CODE)).exists()
+
+
+def peut_voir_en_tant_que(acteur, cible, session=None):
+    """Bouton, formulaire et démarrage de « Voir en tant que » (Tâche 27)."""
+    return refus_voir_en_tant_que(acteur, cible, session) is None
+
+
+def roles_creables(user):
+    """Rôles qu'un compte peut créer depuis « Nouvel utilisateur » (Prestataire est exclu par le formulaire) :
+    tous pour un administrateur, Participant et Client pour un rôle qui a reçu « utilisateurs.inviter »."""
+    from utilisateurs.models import Utilisateur
+    if not a_droit(user, "utilisateurs.inviter"):
+        return ()
+    if est_administrateur(user):
+        return tuple(Utilisateur.Role.values)
+    return roles_attribuables_par_delegation()

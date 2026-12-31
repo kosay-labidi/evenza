@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#38302C">
   <title>{% block title %}Évenza{% endblock %} · Évenza</title>
   <script>document.documentElement.classList.remove('no-js')</script>
+  <script>/* thème clair/sombre appliqué avant le premier rendu (pas de flash) : choix gardé, sinon préférence du système */(()=>{let t=null;try{t=localStorage.getItem("evz-theme")}catch(e){}if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})()</script>
   <link rel="icon" href="{% static 'img/favicon.png' %}?v=ev3" type="image/png" sizes="64x64">
   <link rel="icon" href="{% static 'img/favicon.ico' %}?v=ev3" sizes="any">
   <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}?v=ev3">
@@ -14,10 +15,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&display=swap">
   <link rel="stylesheet" href="{% static 'css/fonts.css' %}?v=5">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=16">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=18">
   <link rel="stylesheet" href="{% static 'css/boutons.css' %}?v=2">
   <link rel="stylesheet" href="{% static 'css/notifications.css' %}?v=1">
   {% block extra_head %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'css/theme-sombre.css' %}?v=5">
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip" href="#contenu">Aller au contenu</a>
@@ -36,5 +38,6 @@
   <script src="{% static 'js/motion.js' %}?v=5"></script>
   <script src="{% static 'js/boutons.js' %}?v=3"></script>
   {% block extra_js %}{% endblock %}
+  <script src="{% static 'js/theme.js' %}?v=3"></script>
 </body>
 </html>

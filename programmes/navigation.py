@@ -11,6 +11,9 @@ MODULE = Module(
     namespace="programmes",
     description="Séances et horaires de chaque événement.",
     sous_liens=(
-        Lien("Séances", "programmes:index", ("index", "seance_creer", "seance_modifier", "seance_supprimer")),
+        Lien("Mes programmes", "programmes:index", ("index",)),
+        Lien("Planning et séances", "programmes:planning",
+             ("planning", "seance_creer", "seance_modifier", "seance_supprimer")),
+        Lien("Recherche intelligente", "programmes:recherche", ("recherche",)),
     ),
 )

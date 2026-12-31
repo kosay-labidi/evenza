@@ -139,3 +139,38 @@ def envoyer_lien_connexion_refuse(compte):
     """Compte qui ne peut pas utiliser le lien magique : aucun lien, seulement l'explication."""
     contexte = {"compte": compte, "prenom": prenom_ou_identifiant(compte)}
     return envoyer("lien_connexion_refuse", compte.email, contexte, SUJET_LIEN_CONNEXION)
+
+
+# ---------------------------------------------------------------- Tâche 22 : droits fins
+SUJET_ACCES_MODIFIES = "Évenza : vos accès ont changé"
+
+
+def envoyer_acces_modifies(request, compte, droits, accorde, date_fin=None):
+    """E-mail informatif au titulaire quand un droit lui est accordé ou retiré (jamais pour une simple expiration).
+    Libellés des droits, date de fin, lien vers la plateforme ; ni motif ni nom de l'auteur."""
+    contexte = {"compte": compte, "prenom": prenom_ou_identifiant(compte), "accorde": accorde,
+                "droits": [d.libelle for d in droits],
+                "date_fin": timezone.localtime(date_fin) if date_fin else None,
+                "bouton_texte": "Ouvrir Évenza", "bouton_url": url_absolue(request, "core:dashboard")}
+    return envoyer("acces_modifies", compte.email, contexte, SUJET_ACCES_MODIFIES)
+
+
+# ======================================================================= Tâche 25 : cycle de vie
+SUJET_PREAVIS_INACTIVITE = "Évenza : votre compte va être désactivé"
+SUJET_DESACTIVATION_INACTIVITE = "Évenza : votre compte a été désactivé"
+
+
+def envoyer_preavis_inactivite(compte, echeance):
+    """Préavis avant désactivation pour inactivité : se connecter suffit à l'annuler (aucune requête : commande)."""
+    from .cycle_vie import inactivite_jours
+    contexte = {"compte": compte, "prenom": prenom_ou_identifiant(compte), "echeance": timezone.localtime(echeance),
+                "jours": inactivite_jours(), "bouton_texte": "Se connecter",
+                "bouton_url": url_absolue(None, "utilisateurs:login")}
+    return envoyer("preavis_inactivite", compte.email, contexte, SUJET_PREAVIS_INACTIVITE)
+
+
+def envoyer_desactivation_inactivite(compte):
+    """Information : compte désactivé pour inactivité ; l'agence peut le réactiver."""
+    from .cycle_vie import inactivite_jours
+    contexte = {"compte": compte, "prenom": prenom_ou_identifiant(compte), "jours": inactivite_jours()}
+    return envoyer("desactivation_inactivite", compte.email, contexte, SUJET_DESACTIVATION_INACTIVITE)

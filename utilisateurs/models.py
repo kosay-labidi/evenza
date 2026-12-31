@@ -31,6 +31,9 @@ class Utilisateur(AbstractUser):
     photo = models.ImageField("photo de profil", upload_to=chemin_photo, blank=True, validators=[valider_photo])
     # Tâche 17 : double authentification par code à 6 chiffres envoyé par e-mail (voir utilisateurs.double_auth)
     double_auth_active = models.BooleanField("double authentification", default=False)
+    # Tâche 25 : cycle de vie (utilisateurs.cycle_vie). Préavis d'inactivité : remis à vide à chaque connexion.
+    preavis_inactivite_le = models.DateTimeField("préavis d'inactivité envoyé le", null=True, blank=True)
+    invitation_envoyee_le = models.DateTimeField("dernière invitation envoyée le", null=True, blank=True)
 
     class Meta:
         verbose_name = "utilisateur"
@@ -142,6 +145,19 @@ class JournalAction(models.Model):
         GOOGLE_DISSOCIE = "GOOGLE_DISSOCIE", "Compte Google dissocié"
         CONNEXION_GOOGLE = "CONNEXION_GOOGLE", "Connexion avec Google"
         CARTE_VERIFIEE = "CARTE_VERIFIEE", "Carte de membre vérifiée"        # Tâche 19
+        # Tâche 22 : droits fins. details : codes, rôles, date de fin et motif seulement.
+        DROITS_ROLE_MODIFIES = "DROITS_ROLE_MODIFIES", "Droits des rôles modifiés"
+        DROIT_ACCORDE = "DROIT_ACCORDE", "Droit accordé"
+        DROIT_RETIRE = "DROIT_RETIRE", "Droit retiré"
+        DROITS_REINITIALISES = "DROITS_REINITIALISES", "Droits des rôles rétablis"
+        # Tâche 23 : récapitulatifs (une entrée par compte est écrite en plus, avec les actions existantes)
+        ACTION_GROUPEE = "ACTION_GROUPEE", "Action groupée"
+        EXPORT_UTILISATEURS = "EXPORT_UTILISATEURS", "Export de la liste des comptes"
+        IMPORT_COMPTES = "IMPORT_COMPTES", "Import de comptes"
+        PREAVIS_INACTIVITE = "PREAVIS_INACTIVITE", "Préavis d'inactivité envoyé"           # Tâche 25
+        DOCUMENT_PUBLIE = "DOCUMENT_PUBLIE", "Document légal publié"                       # Tâche 26
+        CONSULTATION_DEBUT = "CONSULTATION_DEBUT", "« Voir en tant que » commencé"         # Tâche 27
+        CONSULTATION_FIN = "CONSULTATION_FIN", "« Voir en tant que » terminé"              # Tâche 27
 
     date = models.DateTimeField(auto_now_add=True, db_index=True)
     acteur = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True,
@@ -259,3 +275,143 @@ class LienConnexion(models.Model):
     def __str__(self):
         return f"Lien de connexion · {self.utilisateur}"
 
+
+
+# ======================================================================= Tâche 22 : droits fins (RBAC dynamique)
+# Le catalogue des droits est déclaré dans le code (utilisateurs.droits.CATALOGUE) ; ces tables ne gardent que les
+# décisions de l'administrateur. Le nom « Permission » est évité (déjà pris par django.contrib.auth).
+class DroitRole(models.Model):
+    """Cellule de la matrice rôles × droits modifiée par un administrateur. Absence de ligne : valeur par défaut du
+    catalogue (la table peut rester vide)."""
+    role = models.CharField("rôle", max_length=15, choices=Utilisateur.Role.choices)
+    code = models.CharField("droit", max_length=60)
+    accorde = models.BooleanField("accordé")
+    modifie_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+", verbose_name="modifié par")
+    modifie_le = models.DateTimeField("modifié le", auto_now=True)
+
+    class Meta:
+        verbose_name = "droit d'un rôle"
+        verbose_name_plural = "droits des rôles"
+        ordering = ["role", "code"]
+        constraints = [models.UniqueConstraint(fields=["role", "code"], name="droit_role_unique")]
+
+    def __str__(self):
+        return f"{self.get_role_display()} · {self.code} : {'oui' if self.accorde else 'non'}"
+
+
+class DroitAccorde(models.Model):
+    """Droit accordé à un compte précis, éventuellement temporaire. Actif si non retiré, commencé, et sans date de fin
+    ou avec une date de fin dans le futur : l'expiration est calculée à la lecture (aucune tâche planifiée).
+    Jamais supprimé : un retrait remplit ``revoque_le`` et ``revoque_par``."""
+    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name="droits_accordes")
+    code = models.CharField("droit", max_length=60)
+    accorde_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+", verbose_name="accordé par")
+    motif = models.CharField(max_length=200)
+    date_debut = models.DateTimeField("début", default=timezone.now)
+    date_fin = models.DateTimeField("fin", null=True, blank=True)
+    revoque_le = models.DateTimeField("retiré le", null=True, blank=True)
+    revoque_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+", verbose_name="retiré par")
+
+    class Meta:
+        verbose_name = "droit accordé"
+        verbose_name_plural = "droits accordés"
+        ordering = ["-date_debut", "-pk"]
+        constraints = [models.UniqueConstraint(fields=["utilisateur", "code"], condition=models.Q(revoque_le__isnull=True),
+                                               name="droit_accorde_un_seul_ouvert")]
+
+    def __str__(self):
+        return f"{self.code} · {self.utilisateur}"
+
+    def est_actif(self, moment=None):
+        moment = moment or timezone.now()
+        return (self.revoque_le is None and self.date_debut <= moment
+                and (self.date_fin is None or self.date_fin > moment))
+
+    @property
+    def libelle(self):
+        """Libellé du droit dans le catalogue (le code s'il a disparu du catalogue)."""
+        from .droits import CATALOGUE
+        d = CATALOGUE.get(self.code)
+        return d.libelle if d else self.code
+
+    @property
+    def etat(self):
+        """« actif », « à venir », « expiré » ou « retiré » (affichage)."""
+        moment = timezone.now()
+        if self.revoque_le is not None:
+            return "expiré" if (self.date_fin is not None and self.revoque_le >= self.date_fin
+                                and self.revoque_par_id is None) else "retiré"
+        if self.date_fin is not None and self.date_fin <= moment:
+            return "expiré"
+        return "à venir" if self.date_debut > moment else "actif"
+
+
+# ======================================================================= Tâche 26 : documents légaux et consentements
+class DocumentLegal(models.Model):
+    """Conditions d'utilisation ou politique de confidentialité, versionnées. Une seule version EN VIGUEUR par type
+    (contrainte conditionnelle). Une nouvelle version se publie depuis « Documents légaux » (journalisé)."""
+
+    class Type(models.TextChoices):
+        CGU = "CGU", "Conditions d'utilisation"
+        CONFIDENTIALITE = "CONFIDENTIALITE", "Politique de confidentialité"
+
+    type = models.CharField(max_length=16, choices=Type.choices)
+    version = models.CharField(max_length=20)
+    titre = models.CharField(max_length=160)
+    contenu = models.TextField(help_text="Markdown simple : # titre, ## sous-titre, - liste, **gras**. HTML ignoré.")
+    resume_changements = models.TextField("résumé des changements", blank=True)
+    publie_le = models.DateTimeField("publié le", default=timezone.now)
+    en_vigueur = models.BooleanField("en vigueur", default=False)
+    publie_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="documents_publies")
+
+    class Meta:
+        verbose_name = "document légal"
+        verbose_name_plural = "documents légaux"
+        ordering = ["type", "-publie_le", "-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["type"], condition=models.Q(en_vigueur=True),
+                                    name="document_legal_un_seul_en_vigueur"),
+            models.UniqueConstraint(fields=["type", "version"], name="document_legal_version_unique"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_type_display()} {self.version}"
+
+
+class Consentement(models.Model):
+    """Acceptation d'une version d'un document : preuve, jamais modifiée ni supprimée (seule l'anonymisation du compte
+    efface l'adresse IP, par une mise à jour en masse). Adresse IP tronquée (/24 ou /48) dès l'enregistrement."""
+
+    class Methode(models.TextChoices):
+        INSCRIPTION = "INSCRIPTION", "Inscription"
+        INVITATION = "INVITATION", "Activation d'une invitation"
+        GOOGLE = "GOOGLE", "Première connexion avec Google"
+        MISE_A_JOUR = "MISE_A_JOUR", "Acceptation à la connexion"
+
+    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name="consentements")
+    document = models.ForeignKey(DocumentLegal, on_delete=models.PROTECT, related_name="consentements")
+    accepte_le = models.DateTimeField("accepté le", default=timezone.now)
+    adresse_ip = models.CharField("adresse IP (tronquée)", max_length=45, blank=True)
+    methode = models.CharField("méthode", max_length=12, choices=Methode.choices)
+
+    class Meta:
+        verbose_name = "consentement"
+        verbose_name_plural = "consentements"
+        ordering = ["-accepte_le", "-pk"]
+        constraints = [models.UniqueConstraint(fields=["utilisateur", "document"],
+                                               name="consentement_unique_par_document")]
+
+    def __str__(self):
+        return f"{self.document} · {self.utilisateur}"
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise ValueError("Un consentement ne se modifie pas : c'est une preuve.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Un consentement ne se supprime pas : c'est une preuve.")

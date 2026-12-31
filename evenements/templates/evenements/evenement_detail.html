@@ -58,11 +58,16 @@
     </section>
 
     {% if not request.GET.sans_programmes %}
-    <section class="ed-sec ed-programme">
-      {% include "programmes/_panneau_evenement.html" with legacy_id=True show_empty_period=True %}
+    <section class="ed-sec">
+      <h2>Programme</h2>
+      <ol class="ed-prog" id="programme-timeline">
+        {% for s in seances %}<li><time datetime="{{ s.date|date:'c' }}">{% if multi_jours %}{{ s.date|date:"j M" }} · {% endif %}{{ s.date|date:"H:i" }}</time><b>{{ s.titre }}</b>{% if s.description %}<p>{{ s.description }}</p>{% endif %}</li>
+        {% empty %}<li class="ed-vide"><p>Programme à venir.</p></li>{% endfor %}
+      </ol>
+      {% if seances %}<a class="btn ghost sm ed-pdf" href="{% url 'programmes:export_pdf' object.pk %}">Télécharger le programme (PDF)</a> <button class="btn ghost sm ed-pdf" type="button" data-summary-open data-summary-url="{% url 'programmes:resume_programme' object.pk %}">Résumer ce programme</button>{% include "programmes/_resume_modal.html" %}{% endif %}
     </section>
     {% endif %}
   </div>
 </main>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/programme-timeline.js' %}?v=2" defer></script><script src="{% static 'js/evenement-detail.js' %}?v=1" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/evenement-detail.js' %}?v=1" defer></script><script src="{% static 'programmes/js/resume.js' %}?v=1" defer></script>{% endblock %}

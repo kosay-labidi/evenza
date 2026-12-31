@@ -1,0 +1,63 @@
+{% extends "app_base.html" %}{% load static %}{% block title %}Importer des comptes{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/actions_groupees.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/commun.css' %}?v=30">{% endblock %}
+{% block banner %}<section class="page-banner"><div><span class="eyebrow">Gestion des utilisateurs</span>
+  <h1>Importer des <em>comptes</em></h1>
+  <p>Invitez plusieurs personnes à la fois depuis un fichier CSV. Chaque compte est créé sans mot de passe : son titulaire reçoit l'invitation habituelle.</p></div>
+  <div class="actions"><a class="btn ghost" href="{% url 'utilisateurs:utilisateur_liste' %}">← Liste</a></div></section>{% endblock %}
+{% block content %}
+<ol class="imp-etapes" aria-label="Étapes"><li{% if not apercu %} aria-current="step"{% endif %}>1. Fichier</li><li aria-hidden="true">→</li><li{% if apercu %} aria-current="step"{% endif %}>2. Aperçu et confirmation</li></ol>
+{% if apercu %}
+<section class="panel" aria-labelledby="t-apercu">
+  <div class="panel-head"><h2 id="t-apercu">Aperçu</h2><span class="muted small">{{ nb_ok }} à créer · {{ nb_erreurs }} en erreur</span></div>
+  <p class="muted" style="margin-top:0">Rien n'est encore créé. Seules les lignes « Sera créé » le seront ; corrigez les autres dans votre fichier puis importez-les de nouveau.</p>
+  <div class="table-wrap flat"><table class="table imp-tableau">
+    <caption class="sr-only">Aperçu de l'import, ligne par ligne</caption>
+    <thead><tr><th scope="col">Ligne</th><th scope="col">Prénom et nom</th><th scope="col">E-mail</th><th scope="col">Rôle</th><th scope="col">Identifiant</th><th scope="col">Statut</th></tr></thead>
+    <tbody>{% for l in apercu %}<tr>
+      <td>{{ l.numero }}</td><td>{{ l.valeurs.prenom }} {{ l.valeurs.nom }}</td><td>{{ l.valeurs.email|default:"—" }}</td>
+      <td>{{ l.role_libelle|default:l.valeurs.role|default:"—" }}</td><td>{% if l.identifiant %}@{{ l.identifiant }}{% else %}—{% endif %}</td>
+      <td>{% if l.ok %}<span class="badge termine">Sera créé</span>{% else %}<span class="badge annulee">Erreur</span><ul class="imp-raisons">{% for r in l.raisons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}</td>
+    </tr>{% endfor %}</tbody></table></div>
+  <form method="post" class="u-form-actions">{% csrf_token %}
+    <input type="hidden" name="etape" value="confirmer"><input type="hidden" name="jeton" value="{{ jeton }}">
+    <a class="btn ghost" href="{% url 'utilisateurs:utilisateur_import' %}">Choisir un autre fichier</a>
+    {% if nb_ok %}<button class="btn primary" type="submit">Créer et inviter {{ nb_ok }} compte{{ nb_ok|pluralize }}</button>{% endif %}
+  </form>
+</section>
+{% else %}
+{% comment %} Tâche 29 : formulaire à gauche, carte « Format attendu » à droite (exemple et modèle). Champ fichier :
+   vrai <input type="file"> (clavier, lecteurs d'écran) habillé d'un bouton du design ; glisser-déposer et nom du
+   fichier choisi ajoutés par commun.js. {% endcomment %}
+<div class="imp-grille">
+<section class="panel" aria-labelledby="t-fichier">
+  <div class="panel-head"><h2 id="t-fichier">Fichier</h2></div>
+  <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+    <div class="field">
+      <span class="imp-libelle" id="l-fichier">{{ form.fichier.label }}</span>
+      <div class="u-fichier" data-u-fichier>
+        {{ form.fichier }}
+        <label class="btn sm u-fichier-btn" for="{{ form.fichier.id_for_label }}">{% include "partials/icon.html" with nom="document" taille=16 %}Choisir un fichier</label>
+        <span class="u-fichier-nom" data-u-fichier-nom aria-live="polite">Aucun fichier choisi</span>
+        <p class="u-fichier-aide" id="a-fichier">{{ form.fichier.help_text }} <span class="imp-glisser">Vous pouvez aussi glisser le fichier ici.</span></p>
+      </div>
+      {% for e in form.fichier.errors %}<p class="dr-erreur" role="alert">{{ e }}</p>{% endfor %}
+    </div>
+    <div class="u-form-actions"><button class="btn primary" type="submit">Voir l'aperçu</button></div>
+  </form>
+</section>
+<aside class="panel imp-format" aria-labelledby="t-format">
+  <div class="panel-head"><h2 id="t-format">Format attendu</h2></div>
+  <p class="imp-sous">Une ligne d'en-tête, puis une ligne par compte. Colonnes :</p>
+  <ul class="imp-colonnes" aria-label="Colonnes attendues">{% for c in liste_colonnes %}<li><code>{{ c }}</code></li>{% endfor %}</ul>
+  <div class="table-wrap imp-exemple"><table class="table">
+    <caption class="sr-only">Exemple de fichier, deux lignes</caption>
+    <thead><tr>{% for c in liste_colonnes %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+    <tbody><tr><td>Salma</td><td>Trabelsi</td><td>salma@exemple.tn</td><td></td><td>Participant</td></tr>
+      <tr><td>Karim</td><td>Jaziri</td><td>karim@exemple.tn</td><td>+216 20 000 000</td><td>Client</td></tr></tbody></table></div>
+  <p class="imp-sous">Rôle : le code ou le libellé (ex. « Participant »). Les rôles proposés sont ceux du formulaire « Nouvel utilisateur » ; Prestataire n'est jamais accepté.</p>
+  <a class="btn ghost sm" href="{% url 'utilisateurs:utilisateur_import_modele' %}" download>{% include "partials/icon.html" with nom="document" taille=16 %}Télécharger le modèle</a>
+</aside>
+</div>
+{% endif %}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'utilisateurs/js/commun.js' %}?v=29" defer></script>{% endblock %}

@@ -54,9 +54,6 @@
 .ed-sec h2{margin:0 0 16px;font:400 clamp(26px,2.6vw,36px)/1.1 var(--font-display,"Bodoni Moda",serif);color:var(--ed-ink)}
 .ed-lead{margin:0;font:400 clamp(18px,1.5vw,21px)/1.6 var(--font-display,"Bodoni Moda",serif);max-width:60ch}
 
-/* Page publique uniquement : fond blanc sur la zone de la timeline, pas sur ses filtres ni ses séances. */
-.ed-programme .programme-timeline-viewport,.ed-programme .programme-timeline-track{background:#FFFFFF}
-
 /* programme : frise verticale dorée */
 .ed-prog{list-style:none;position:relative;margin:0;padding:0 0 0 26px}
 .ed-prog::before{content:"";position:absolute;left:6px;top:8px;bottom:8px;width:1px;background:var(--ed-gold)}

@@ -1,0 +1,20 @@
+{% comment %}
+  Tâche 28 : résumé d'un compte (fiche et panneau latéral). Contexte : compte, connexion, cycle_vie, nb_cles,
+  consentements_a_jour, documents_en_vigueur. Boutons « copier » : cachés sans JS (affichés par fiche.js).
+{% endcomment %}
+<dl class="fv-dl">
+  <dt>E-mail</dt><dd>{% if compte.email %}<a href="mailto:{{ compte.email }}">{{ compte.email }}</a><button class="fv-copier" type="button" data-fv-copier="{{ compte.email }}" aria-label="Copier l'adresse e-mail" hidden>{% include "partials/icon.html" with nom="copier" taille=15 %}</button>{% else %}<span class="muted">Non renseigné</span>{% endif %}</dd>
+  <dt>Téléphone</dt><dd>{% if compte.telephone %}<span>{{ compte.telephone }}</span><button class="fv-copier" type="button" data-fv-copier="{{ compte.telephone }}" aria-label="Copier le téléphone" hidden>{% include "partials/icon.html" with nom="copier" taille=15 %}</button>{% else %}<span class="muted">Non renseigné</span>{% endif %}</dd>
+  <dt>Identifiant</dt><dd>@{{ compte.username }}</dd>
+  <dt>Créé le</dt><dd>{{ compte.date_joined|date:"d/m/Y" }} · il y a {% if compte.anciennete %}{{ compte.anciennete }}{% else %}{{ compte.date_joined|timesince }}{% endif %}</dd>
+  <dt>Dernière connexion</dt><dd>{% if compte.last_login %}{{ compte.last_login|date:"d/m/Y à H:i" }} · {{ connexion|lower }}{% else %}Jamais connecté{% endif %}</dd>
+  {% if cycle_vie.desactive_inactivite_le %}<dt>Cycle de vie</dt><dd>Désactivé automatiquement pour inactivité le {{ cycle_vie.desactive_inactivite_le|date:"d/m/Y" }}</dd>{% endif %}
+  {% if cycle_vie.desactivation_prevue_le %}<dt>Cycle de vie</dt><dd><span class="fv-alerte">Sera désactivé le {{ cycle_vie.desactivation_prevue_le|date:"d/m/Y" }} s'il ne se connecte pas</span></dd>{% endif %}
+  {% if cycle_vie.invitation_expiree %}<dt>Invitation</dt><dd><span class="fv-erreur">Expirée depuis le {{ cycle_vie.invitation_expire_le|date:"d/m/Y" }} : renvoyez l'invitation</span></dd>
+  {% elif cycle_vie.invitation_expire_le %}<dt>Invitation</dt><dd>Lien valable jusqu'au {{ cycle_vie.invitation_expire_le|date:"d/m/Y" }}</dd>{% endif %}
+</dl>
+<ul class="fv-indic" aria-label="Sécurité en bref">
+  <li{% if not compte.double_auth_active %} class="is-non"{% endif %}><span class="fv-ico" aria-hidden="true">{% include "partials/icon.html" with nom="bouclier" taille=15 %}</span>Double authentification<b>{% if compte.double_auth_active %}Oui{% else %}Non{% endif %}</b></li>
+  <li><span class="fv-ico" aria-hidden="true">{% include "partials/icon.html" with nom="empreinte" taille=15 %}</span>Face ID<b>{% if nb_cles %}{{ nb_cles }} appareil{{ nb_cles|pluralize }}{% else %}Aucun{% endif %}</b></li>
+  <li{% if documents_en_vigueur and not consentements_a_jour %} class="is-non"{% endif %}><span class="fv-ico" aria-hidden="true">{% include "partials/icon.html" with nom="document" taille=15 %}</span>Consentements<b>{% if not documents_en_vigueur %}Aucun document{% elif consentements_a_jour %}À jour{% else %}À accepter{% endif %}</b></li>
+</ul>

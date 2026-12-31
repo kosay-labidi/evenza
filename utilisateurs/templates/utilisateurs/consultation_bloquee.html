@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Action désactivée{% endblock %}
+{% block content %}
+<section class="container" style="max-width:720px;padding:56px 20px">
+  <span class="eyebrow">Voir en tant que</span>
+  <h1>Lecture seule</h1>
+  <p role="alert">{{ message }}</p>
+  <p><a class="btn ghost" href="{% url 'core:dashboard' %}">Retour à l'espace</a></p>
+</section>
+{% endblock %}

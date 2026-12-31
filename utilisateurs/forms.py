@@ -213,7 +213,16 @@ class ChangementMotDePasseForm(MotDePasseNouveauMixin, auth_forms.PasswordChange
 
 
 class NouveauMotDePasseForm(MotDePasseNouveauMixin, auth_forms.SetPasswordForm):
-    """Réinitialisation par lien e-mail."""
+    """Réinitialisation par lien e-mail. Tâche 26 : à l'activation d'une invitation, case « conditions » (non
+    pré-cochée, ``required`` dans la page) ; voir NouveauMotDePasseView.form_valid."""
+    consentement = forms.BooleanField(required=False, label="J'accepte les conditions d'utilisation et la politique "
+                                                            "de confidentialité d'Évenza")
+
+    def __init__(self, user, *args, activation=False, **kwargs):
+        super().__init__(user, *args, **kwargs)
+        self.activation = activation
+        if not activation:
+            del self.fields["consentement"]
 
 
 # ======================================================================= gestion par l'administrateur
@@ -254,11 +263,19 @@ class UtilisateurCreationAdminForm(CoordonneesMixin, IdentifiantGenereMixin, for
 
     noms_obligatoires = True
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, acteur=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.preparer_coordonnees()
         exclure_role_prestataire(self.fields["role"])
         self.fields["role"].choices = [(v, l) for v, l in self.fields["role"].choices if v]   # pas de « --------- »
+        if acteur is not None:
+            # Tâche 22 : un rôle qui a reçu « utilisateurs.inviter » par délégation ne crée que des comptes Participant
+            # ou Client (core.permissions.roles_creables) ; un rôle envoyé de force est refusé par la validation.
+            from core.permissions import roles_creables
+            permis = roles_creables(acteur)
+            self.fields["role"].choices = [(v, l) for v, l in self.fields["role"].choices if v in permis]
+            if Utilisateur.Role.PARTICIPANT not in permis and self.fields["role"].choices:
+                self.fields["role"].initial = self.fields["role"].choices[0][0]
 
     def cartes_roles(self):
         """(valeur, libellé, icône, phrase) pour chaque rôle proposé par le champ (aucune règle recopiée)."""
@@ -332,3 +349,70 @@ class ConfirmationSuppressionCompteForm(forms.Form):
         if not self.compte.check_password(mdp):
             raise ValidationError("Mot de passe incorrect.")
         return mdp
+
+
+# ======================================================================= Tâche 22 : accorder un droit individuel
+class AccordDroitForm(forms.Form):
+    """« Accorder un droit » (fiche d'un compte). Les garde-fous (plafond, soi-même, droit sensible, 90 jours) sont
+    revérifiés par utilisateurs.droits.motif_refus_accord au moment d'enregistrer."""
+    code = forms.ChoiceField(label="Droit", widget=forms.RadioSelect)
+    motif = forms.CharField(label="Motif", max_length=200,
+                            help_text="Obligatoire. Visible dans l'historique du compte (200 caractères au plus).",
+                            widget=forms.TextInput(attrs={"maxlength": 200,
+                                                          "placeholder": "ex. Accueil des invités du gala"}))
+    duree = forms.ChoiceField(label="Durée", required=False, widget=forms.RadioSelect)
+    date_fin = forms.DateField(label="Jusqu'au (inclus)", required=False,
+                               widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                               help_text="Facultative, sauf pour un droit sensible (90 jours au plus).")
+
+    def __init__(self, *args, droits_proposes=(), **kwargs):
+        from django.utils import timezone
+
+        from .droits import DUREE_MAX_SENSIBLE, RACCOURCIS_DUREE, date_fin_max
+        super().__init__(*args, **kwargs)
+        self.droits_proposes = {d.code: d for d in droits_proposes}
+        self.fields["code"].choices = [(d.code, d.libelle) for d in droits_proposes]
+        self.fields["duree"].choices = ([("", "Date choisie")] +
+                                        [(str(j), f"{j} jours") for j in RACCOURCIS_DUREE])
+        self.fields["date_fin"].widget.attrs.update(min=timezone.localdate().isoformat(),
+                                                    max=date_fin_max().isoformat())
+        self.duree_max = DUREE_MAX_SENSIBLE
+
+    def options_droits(self):
+        """[(bouton radio, Droit)] : le gabarit affiche l'avertissement « sensible » sans rien décider."""
+        return [(w, self.droits_proposes[w.data["value"]]) for w in self["code"]]
+
+    def clean(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from .droits import date_fin_max, fin_de_journee
+        cleaned = super().clean()
+        duree, jour = cleaned.get("duree"), cleaned.get("date_fin")
+        if duree:
+            jour = timezone.localdate() + timedelta(days=int(duree))
+        d = self.droits_proposes.get(cleaned.get("code"))
+        if jour is not None:
+            if jour < timezone.localdate():
+                self.add_error("date_fin", "La date de fin doit être aujourd'hui ou plus tard.")
+            elif jour > date_fin_max():
+                self.add_error("date_fin", f"La date de fin ne peut pas dépasser {self.duree_max} jours.")
+        elif d is not None and d.sensible:
+            self.add_error("date_fin", f"« {d.libelle} » est un droit sensible : choisissez une date de fin "
+                                       f"({self.duree_max} jours au plus).")
+        cleaned["fin"] = fin_de_journee(jour) if jour is not None else None
+        return cleaned
+
+
+# ======================================================================= Tâche 23 : import CSV
+class ImportComptesForm(forms.Form):
+    """Envoi du fichier d'import (contrôles de contenu : utilisateurs.actions_groupees.lire_fichier)."""
+    fichier = forms.FileField(label="Fichier CSV", help_text="UTF-8, séparateur « ; » ou « , », 200 lignes et 1 Mo au plus.",
+                              widget=forms.ClearableFileInput(attrs={"accept": ".csv,text/csv", "aria-labelledby": "l-fichier", "aria-describedby": "a-fichier"}))
+
+    def clean_fichier(self):
+        f = self.cleaned_data["fichier"]
+        if not f.name.lower().endswith(".csv"):
+            raise ValidationError("Choisissez un fichier .csv.")
+        return f

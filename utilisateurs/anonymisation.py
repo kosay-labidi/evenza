@@ -79,6 +79,8 @@ def anonymiser(compte):
     # Le journal ne garde pas non plus l'ancien nom : les libellés de ce compte deviennent anonymes.
     JournalAction.objects.filter(cible=compte).update(cible_libelle=LIBELLE_ANONYME)
     JournalAction.objects.filter(acteur=compte).update(acteur_libelle=LIBELLE_ANONYME)
+    # Tâche 26 : les consentements restent (preuve légale), sans adresse IP
+    compte.consentements.update(adresse_ip="")
     # 5. trace de l'anonymisation
     journaliser(compte, compte, JournalAction.Action.ANONYMISATION)
     return None

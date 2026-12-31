@@ -58,7 +58,7 @@
     {% include "partials/auth_field.html" with field=form.password1 eye=1 %}
     <div class="meter" aria-hidden="true"><i id="meter"></i></div><small class="muted" id="meterTxt">8 caractères minimum, pas uniquement des chiffres, sans votre nom ni votre identifiant.</small>
     {% include "partials/auth_field.html" with field=form.password2 eye=1 %}
-    <label class="check"><input type="checkbox" name="cgu" id="id_cgu" required{% if form.cgu.value %} checked{% endif %}{% if form.cgu.errors %} aria-invalid="true" aria-describedby="cgu-err"{% endif %}> J'accepte les conditions d'utilisation d'Évenza</label>
+    <label class="check"><input type="checkbox" name="cgu" id="id_cgu" required{% if form.cgu.value %} checked{% endif %}{% if form.cgu.errors %} aria-invalid="true" aria-describedby="cgu-err"{% endif %}> <span>J'accepte les <a href="{% url 'utilisateurs:conditions_utilisation' %}" target="_blank" rel="noopener">conditions d'utilisation</a> et la <a href="{% url 'utilisateurs:confidentialite' %}" target="_blank" rel="noopener">politique de confidentialité</a> d'Évenza</span></label>
     {% for e in form.cgu.errors %}<small class="err" id="cgu-err">{{ e }}</small>{% endfor %}
   </fieldset>
   <div class="actions">

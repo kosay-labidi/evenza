@@ -1,6 +1,6 @@
 {% extends "app_base.html" %}{% load static %}
 {% block title %}Nouvel utilisateur{% endblock %}
-{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=12"><link rel="stylesheet" href="{% static 'utilisateurs/css/carte_membre.css' %}?v=1"><link rel="stylesheet" href="{% static 'utilisateurs/css/nouvel_utilisateur.css' %}?v=2">{% endblock %}
+{% block app_head %}<link rel="stylesheet" href="{% static 'utilisateurs/css/utilisateurs.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/carte_membre.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/nouvel_utilisateur.css' %}?v=29"><link rel="stylesheet" href="{% static 'utilisateurs/css/commun.css' %}?v=30">{% endblock %}
 {% comment %}
   Tâche 21 : page « Nouvel utilisateur » (maquette validée). Formulaire en trois cartes (Identité, Contact, Rôle),
   barre d'action, aperçu à droite (mini carte de membre, accès du rôle). Les règles ne changent pas : rôles proposés
@@ -97,6 +97,7 @@
       <h3 data-nu-libelle>{{ role_apercu.libelle }}</h3>
       <p data-nu-description>{{ role_apercu.description }}</p>
       <ul class="nu-modules" data-nu-modules>{% for m in role_apercu.modules %}<li>{{ m }}</li>{% empty %}<li class="is-vide">Aucun module de gestion</li>{% endfor %}</ul>
+      <p class="nu-droits" data-nu-droits{% if not role_apercu.droits %} hidden{% endif %}>Droits sur les comptes : {{ role_apercu.droits|join:", " }}</p>
     </section>
 
     <p class="nu-note">{% include "partials/icon.html" with nom="photo" taille=18 %}<span>La photo, c'est le membre qui l'ajoute lui-même dans « Mon profil ». En attendant, ses initiales s'affichent.</span></p>
@@ -104,4 +105,4 @@
 </div>
 {{ catalogue_roles|json_script:"catalogue-roles" }}
 {% endblock %}
-{% block extra_js %}<script src="{% static 'utilisateurs/js/nouvel_utilisateur.js' %}?v=1" defer></script><script src="{% static 'js/identifiant_apercu.js' %}?v=2" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'utilisateurs/js/nouvel_utilisateur.js' %}?v=29" defer></script><script src="{% static 'js/identifiant_apercu.js' %}?v=2" defer></script>{% endblock %}

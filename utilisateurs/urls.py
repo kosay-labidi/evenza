@@ -1,7 +1,8 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
-from . import carte_membre, cles_acces, double_auth, export_donnees, google, lien_magique, sessions_actives, views
+from . import (actions_groupees, carte_membre, consentements_vues, consultation_vues, statistiques_vues, cles_acces, double_auth, droits_vues, export_donnees, google, lien_magique, sessions_actives,
+               views)
 
 app_name = "utilisateurs"
 urlpatterns = [
@@ -58,6 +59,34 @@ urlpatterns = [
          name="utilisateur_renvoyer_invitation"),
     path("utilisateurs/<int:pk>/lien-reinitialisation/", views.LienReinitialisationView.as_view(),
          name="utilisateur_lien_reinitialisation"),
+    # Tâche 27 : « Voir en tant que »
+    path("utilisateurs/<int:pk>/voir-en-tant-que/", consultation_vues.ConsultationDebutView.as_view(),
+         name="consultation_debut"),
+    path("consultation/fin/", consultation_vues.ConsultationFinView.as_view(), name="consultation_fin"),
+    # Tâche 26 : documents légaux et consentements
+    path("conditions-utilisation/", consentements_vues.DocumentPublicView.as_view(type_document="CGU"),
+         name="conditions_utilisation"),
+    path("confidentialite/", consentements_vues.DocumentPublicView.as_view(type_document="CONFIDENTIALITE"),
+         name="confidentialite"),
+    path("conditions/mise-a-jour/", consentements_vues.ConditionsMajView.as_view(), name="conditions_maj"),
+    path("utilisateurs/documents-legaux/", consentements_vues.DocumentsLegauxView.as_view(), name="documents_legaux"),
+    # Tâche 24 : statistiques
+    path("utilisateurs/statistiques/", statistiques_vues.StatistiquesView.as_view(), name="statistiques"),
+    # Tâche 23 : actions groupées, export et import CSV
+    path("utilisateurs/actions-groupees/", actions_groupees.ActionsGroupeesView.as_view(),
+         name="utilisateur_actions_groupees"),
+    path("utilisateurs/exporter/", actions_groupees.ExportView.as_view(), name="utilisateur_export"),
+    path("utilisateurs/importer/", actions_groupees.ImportView.as_view(), name="utilisateur_import"),
+    path("utilisateurs/importer/modele.csv", actions_groupees.ModeleImportView.as_view(),
+         name="utilisateur_import_modele"),
+    # Tâche 22 : droits fins (matrice des rôles, droits individuels)
+    path("utilisateurs/roles-et-droits/", droits_vues.RolesDroitsView.as_view(), name="roles_droits"),
+    path("utilisateurs/roles-et-droits/retablir/", droits_vues.RolesDroitsReinitialiserView.as_view(),
+         name="roles_droits_reinitialiser"),
+    path("utilisateurs/<int:pk>/droits/accorder/", droits_vues.AccorderDroitView.as_view(),
+         name="utilisateur_droit_accorder"),
+    path("utilisateurs/<int:pk>/droits/<int:accord>/retirer/", droits_vues.RetirerDroitView.as_view(),
+         name="utilisateur_droit_retirer"),
     # Tâche 16 : clés d'accès (Face ID, WebAuthn)
     path("utilisateurs/<int:pk>/revoquer-cles/", views.RevoquerClesView.as_view(), name="utilisateur_revoquer_cles"),
     path("cles-acces/enregistrement/options/", cles_acces.options_enregistrement, name="cle_options_enregistrement"),
